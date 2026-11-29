@@ -1,16 +1,54 @@
 ---
-title: Aceleradores de desempenho
-description: Os comportamentos de desempenho do solver de PDDE (SDDP) do Novo Modelo que o usuário configura ou observa — salvaguardas do solver, escalonamento do PL, gerenciamento de cortes e execução paralela.
+title: Desempenho e ajuste
+description: Onde o treinamento do Novo Modelo gasta seu tempo, como diagnosticá-lo a partir das saídas, o que o layout de execução altera, quais parâmetros do estudo também alteram o tempo e os comportamentos do solver por trás dos tempos.
 ---
 
-Este capítulo documenta os comportamentos de desempenho do solver de PDDE (SDDP) do Novo Modelo que o
-usuário configura ou observa: o que ajustar e o que ler na saída.
-Cada acelerador atua sobre um fator de custo específico do laço de treinamento (training) e
-está ativo por padrão, salvo indicação em contrário. Compreendê-los ajuda a
-interpretar as estatísticas de tempo, configurar as estratégias de gerenciamento de cortes e diagnosticar
-regressões de desempenho. As estruturas de dados internas aos crates e a disciplina
-de alocação que sustentam esses comportamentos estão documentadas na documentação
+Esta página trata do tempo que um estudo leva: onde o treinamento (training) o
+gasta, como ler isso nas saídas e o que o altera. Dois tipos de configuração o
+alteram:
+
+- O **layout de execução** — os nós, os processos MPI (ranks) por nó, as threads de
+  trabalho (workers) por rank, os núcleos em que cada rank é executado e a
+  interconexão — altera a velocidade com que um caso é executado e nada mais. Para
+  um mesmo binário em uma mesma imagem de sistema, as saídas numéricas são idênticas
+  bit a bit em qualquer layout, nas condições que
+  [Verificação da configuração](/running/hpc-deployment/#verificacao-da-configuracao)
+  enuncia.
+- Os **parâmetros do estudo**, no `config.json` e no caso, alteram o que o caso
+  calcula, de modo que alterar um deles altera juntos o tempo e os resultados.
+
+As seções seguintes documentam os comportamentos do solver por trás dos tempos:
+salvaguardas do solver, escalonamento do PL, o processo de gerenciamento de cortes e o
+modelo de execução paralela. As estruturas de dados internas aos crates e a disciplina
+de alocação que os sustentam estão documentadas na documentação
 para desenvolvedores do novomodelo — veja [Veja também](#veja-tambem).
+
+---
+
+## Para onde vai o tempo
+
+O treinamento divide seu tempo em três parcelas de tempo de relógio, que o resumo do
+treinamento imprime no bloco `Time split`: a simulação forward, a simulação backward
+e o trabalho serial entre elas (o limite inferior, a seleção de cortes e, em execuções
+MPI, as operações coletivas). O tempo de relógio de cada fase se divide entre o tempo
+que os workers passam resolvendo PLs e o tempo em que aguardam o fechamento da fase.
+[Leitura do detalhamento `Time split`](/running/interpreting-results/#leitura-do-detalhamento-time-split)
+explica o bloco, e
+[`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet)
+traz a mesma divisão por iteração.
+
+Os números desta página vêm de um caso grande treinado em nós de dois soquetes com
+192 núcleos: 72 estágios, 20 aberturas por estágio, 200 simulações forward por
+iteração e 20 iterações, com o escalonador `by_node` da simulação backward. Cada
+número é relativo ao layout com que é comparado, e execuções repetidas de um mesmo
+layout diferiram em cerca de 0,3%. Os números mostram o que medir em um caso, e não
+quanto outro caso ganha.
+
+Nesse caso, a simulação backward ocupou perto de 90% do tempo de treinamento em um nó
+e em dois, a simulação forward de 8 a 10%, o limite inferior de 1 a 2% e a seleção
+de cortes menos de 1%. Dentro da simulação backward, os workers aguardaram durante 23%
+do tempo de treinamento em um nó, com 192 workers, e durante 39% em dois, com 384;
+[Workers e trajetórias](#workers-e-trajetorias) explica essa espera.
 
 ---
 
@@ -24,17 +62,120 @@ o tempo em que um rank aguarda que pares mais lentos concluam as resoluções de
 explica como ler o bloco impresso. Uma simulação backward enumerada registra zero em
 `cut_sync_ms`, `state_exchange_ms` e `bwd_load_imbalance_ms`.
 
-| Sintoma                                                        | Métrica                                                                                                                                                                                                                                                                                                                                                                                       | Parâmetro de ajuste                                                                                                                                                                                                                                                                                                                                                                          |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| O tempo da simulação backward cresce a cada iteração           | `time_backward_ms` e `cuts_active` em [`training/convergence.parquet`](/reference/output/training/#trainingconvergenceparquet); `cuts_active_after` e `active_after_budget` em [`training/cut_selection/iterations.parquet`](/reference/output/training/#trainingcut_selectioniterationsparquet)                                                                                              | [`training.cut_selection.selection`](/running/configuration/#trainingcut_selection) e [`training.cut_selection.max_active_per_stage`](/running/configuration/#trainingcut_selection)                                                                                                                                                                                                       |
-| As resoluções com seleção preguiçosa carregam muitas linhas    | `mean_rows_in_lp` em `training/convergence.parquet` (0 quando não houve seleção preguiçosa); `lazy_scoring_ms` em [`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet)                                                                                                                                                                         | Os parâmetros do método `dynamic` em [`training.cut_selection.selection`](/running/configuration/#trainingcut_selection)                                                                                                                                                                                                                                                                    |
-| Workers aguardam dentro de uma fase                            | `fwd_load_imbalance_ms` e `bwd_load_imbalance_ms` em `training/timing/iterations.parquet`; a parcela de espera de cada fase no time split impresso                                                                                                                                                                                                                                             | Simulação backward: `by_node` com `block_size` em [`training.parallelism.backward_scheduler`](/running/configuration/#trainingparallelism), veja [Escalonamento por nó](#escalonamento-por-no) (sem efeito enquanto a seleção preguiçosa estiver ativa). Simulação forward: um [`training.selection.forward_passes`](/running/configuration/#trainingselection) múltiplo do número de workers (ranks vezes `--threads`) |
-| Workers ociosos por falta de trajetórias                       | `forward_passes` em `training/convergence.parquet` comparado a `distribution.world_size` e `distribution.threads_per_rank` em [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson)                                                                                                                                                                                     | Aumente [`training.selection.forward_passes`](/running/configuration/#trainingselection), ou execute menos ranks ou menos threads por rank; veja [Modelo de execução paralela](#modelo-de-execucao-paralela)                                                                                                                                                                                   |
-| Tempo de operações coletivas em execuções com vários ranks     | `cut_sync_ms`, `state_exchange_ms` e `mpi_allreduce_ms` em `training/timing/iterations.parquet`                                                                                                                                                                                                                                                                                               | Balanceie o trabalho como nas duas linhas acima, ou execute menos ranks com mais `--threads` cada, tipicamente [um rank por nó](/running/hpc-deployment/#dimensionamento-e-escalabilidade); veja [Modelo de execução paralela](#modelo-de-execucao-paralela)                                                                                                                                                 |
-| A avaliação do limite inferior ocupa uma parcela crescente do tempo da iteração | `lower_bound_ms` em `training/timing/iterations.parquet`                                                                                                                                                                                                                                                                                                                     | Nenhum: a avaliação é serial no rank 0, com uma resolução de PL por abertura do estágio 0; veja [Avaliação do limite inferior](#avaliacao-do-limite-inferior)                                                                                                                                                                                                                                   |
-| As resoluções são repetidas                                    | `lp_retries` e `retry_attempts` em [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet); `retry_level` em [`training/solver/retry_histogram.parquet`](/reference/output/training/#trainingsolverretry_histogramparquet); os diagnósticos de pré-escalonamento do PL em [`training/scaling_report.json`](/reference/output/training/#trainingscaling_reportjson) | Os perfis de solver por fase [`training.solver.backward`](/running/configuration/#trainingsolver), [`training.solver.forward`](/running/configuration/#trainingsolver) e [`simulation.solver`](/running/configuration/#campos-do-perfil-do-solver); [`modeling.cost_scale_factor`](/running/configuration/#modelingcost_scale_factor)                                                          |
-| Os balanços recalculados a partir das saídas não fecham | `lp_row_violations` em [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet) e [`simulation/solver/iterations.parquet`](/reference/output/simulation/#simulationsolveriterationsparquet) | Nenhum: reporte o caso com as contagens |
-| Início lento                                                   | `setup.load_seconds`, `setup.stochastic_fit_seconds`, `setup.production_fit_seconds`, `setup.evaporation_fit_seconds` e `setup.broadcast_seconds` em `training/metadata.json` (coletados no rank 0)                                                                                                                                                                                           | Para o ajuste estocástico, exporte uma vez os artefatos ajustados e reutilize-os: [`exports.stochastic`](/running/configuration/#exports) e [Exportação de artefatos estocásticos](/running/running-studies/#exportando-os-artefatos-estocasticos)                                                                                                                                                |
+| Sintoma | Métrica | Configurações que o alteram |
+| --- | --- | --- |
+| O tempo da simulação backward cresce a cada iteração | `time_backward_ms` e `cuts_active` em [`training/convergence.parquet`](/reference/output/training/#trainingconvergenceparquet); `cuts_active_after` e `active_after_budget` em [`training/cut_selection/iterations.parquet`](/reference/output/training/#trainingcut_selectioniterationsparquet) | **Parâmetro do estudo:** [`training.cut_selection.selection`](/running/configuration/#trainingcut_selection) e [`training.cut_selection.max_active_per_stage`](/running/configuration/#trainingcut_selection) |
+| As resoluções com seleção preguiçosa carregam muitas linhas | `mean_rows_in_lp` em `training/convergence.parquet` (0 quando não houve seleção preguiçosa); `lazy_scoring_ms` em [`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet) | **Parâmetro do estudo:** os parâmetros do método `dynamic` em [`training.cut_selection.selection`](/running/configuration/#trainingcut_selection) |
+| Cada PL é resolvido mais devagar do que em outro layout do mesmo caso | `solve_time_ms` dividido por `lp_solves` em uma `phase` de [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet) | **Layout:** um rank por domínio NUMA, associado aos núcleos do domínio; veja [Ranks por nó e posicionamento NUMA](#ranks-por-no-e-posicionamento-numa) |
+| Workers aguardam dentro de uma fase | `fwd_load_imbalance_ms` e `bwd_load_imbalance_ms` em `training/timing/iterations.parquet`; a parcela de espera de cada fase no time split impresso | **Layout:** o número de workers comparado às unidades de trabalho da fase; veja [Workers e trajetórias](#workers-e-trajetorias). **Parâmetro do estudo:** na simulação backward, `by_node` com `block_size` em [`training.parallelism.backward_scheduler`](/running/configuration/#trainingparallelism), veja [Escalonamento por nó](#escalonamento-por-no) (sem efeito enquanto a seleção preguiçosa estiver ativa); na simulação forward, [`training.selection.forward_passes`](/running/configuration/#trainingselection) comparado ao número de workers (ranks vezes `--threads`) |
+| Workers ociosos por falta de trajetórias | `forward_passes` em `training/convergence.parquet` comparado a `distribution.world_size` e `distribution.threads_per_rank` em [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson) | **Layout:** menos ranks ou menos threads por rank. **Parâmetro do estudo:** [`training.selection.forward_passes`](/running/configuration/#trainingselection); veja [Partição do trabalho](#particao-do-trabalho) |
+| Tempo de operações coletivas em execuções com vários ranks | `cut_sync_ms`, `state_exchange_ms` e `mpi_allreduce_ms` em `training/timing/iterations.parquet` | **Layout:** balanceie o trabalho como nas duas linhas acima; veja [Interconexão](#interconexao) e [Comunicação e threads](#comunicacao-e-threads) |
+| A avaliação do limite inferior ocupa uma parcela crescente do tempo da iteração | `lower_bound_ms` em `training/timing/iterations.parquet` | Nenhuma: a avaliação é serial no rank 0, com uma resolução de PL por abertura do estágio 0; veja [Avaliação do limite inferior](#avaliacao-do-limite-inferior) |
+| As resoluções são repetidas | `lp_retries` e `retry_attempts` em [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet); `retry_level` em [`training/solver/retry_histogram.parquet`](/reference/output/training/#trainingsolverretry_histogramparquet); os diagnósticos de pré-escalonamento do PL em [`training/scaling_report.json`](/reference/output/training/#trainingscaling_reportjson) | **Parâmetro do estudo:** os perfis de solver por fase [`training.solver.backward`](/running/configuration/#trainingsolver), [`training.solver.forward`](/running/configuration/#trainingsolver) e [`simulation.solver`](/running/configuration/#campos-do-perfil-do-solver); [`modeling.cost_scale_factor`](/running/configuration/#modelingcost_scale_factor) |
+| Os balanços recalculados a partir das saídas não fecham | `lp_row_violations` em [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet) e [`simulation/solver/iterations.parquet`](/reference/output/simulation/#simulationsolveriterationsparquet) | Nenhuma: reporte o caso com as contagens |
+| Início lento | `setup.load_seconds`, `setup.stochastic_fit_seconds`, `setup.production_fit_seconds`, `setup.evaporation_fit_seconds` e `setup.broadcast_seconds` em `training/metadata.json` (coletados no rank 0) | Para o ajuste estocástico, exporte uma vez os artefatos ajustados e reutilize-os: [`exports.stochastic`](/running/configuration/#exports) e [Exportação de artefatos estocásticos](/running/running-studies/#exportando-os-artefatos-estocasticos) |
+
+---
+
+## Layout de execução
+
+O layout de execução é a forma como uma execução é posicionada no hardware: o número
+de nós, os ranks MPI por nó, as threads de trabalho por rank (`--threads`), os
+núcleos em que as threads de cada rank são executadas e a interconexão entre os nós.
+Um layout altera quanto tempo uma execução leva, nunca o que ela calcula, de modo que
+pode ser escolhido apenas pelo tempo.
+[Implantação em HPC e clusters](/running/hpc-deployment/#execucao-sob-slurm)
+mostra como lançar cada layout abaixo.
+
+### Ranks por nó e posicionamento NUMA
+
+Um nó de dois soquetes tem pelo menos dois domínios NUMA, cada um com seus próprios
+núcleos e sua própria memória, e um núcleo lê a memória do seu domínio mais rápido do
+que a de outro. As threads de um rank que ocupa um nó assim compartilham a cópia do
+caso e o conjunto de cortes do rank, de modo que as threads de um soquete leem dados
+mantidos na memória do outro soquete. Um rank por domínio NUMA, com `--threads` igual
+aos núcleos do domínio e suas threads associadas a eles, mantém os dados de cada rank
+na memória local.
+
+No caso acima, dois ranks de 96 threads por nó, cada um associado a um soquete,
+treinaram 8,7% mais rápido do que um rank de 192 threads em um nó e 5,3% mais rápido
+em dois nós, e a resolução média de um PL da simulação backward levou 12% menos
+tempo. Cada rank mantém sua própria cópia dos dados do caso, da árvore de aberturas e
+do conjunto de cortes ([Memória e acesso ao caso](#memoria-e-acesso-ao-caso)), de
+modo que o segundo rank em um nó dobra o uso de memória do nó para eles.
+
+Os ranks por nó e sua associação são definidos no lançamento:
+[Um rank por domínio NUMA](/running/hpc-deployment/#um-rank-por-dominio-numa)
+traz o lançamento e uma verificação de que cada rank é executado nos núcleos do seu
+próprio domínio. Para comparar o tempo por PL de dois layouts em um mesmo caso, divida
+`solve_time_ms` por `lp_solves` em uma `phase` de
+[`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet).
+
+### Workers e trajetórias
+
+Uma execução tem tantos workers quanto seus ranks vezes o seu `--threads`. Cada
+estágio da simulação backward entrega aos workers de um rank as unidades de trabalho
+dos estados visitados do próprio rank: uma unidade por estado visitado ou, com
+`by_node`, uma por estado visitado e bloco de aberturas
+([Escalonamento da simulação backward](#escalonamento-da-simulacao-backward)). O
+estágio se fecha quando sua última unidade é resolvida e, sob MPI, quando todos os
+ranks chegam à troca de cortes. Um worker que fica sem unidades aguarda, de modo que a
+espera cresce à medida que os workers superam em número as unidades de um estágio. No
+caso acima, com 200 simulações forward, os workers aguardaram durante 23% do tempo de
+treinamento com 192 workers e durante 39% com 384, e dois nós treinaram 1,63 vez mais
+rápido do que um.
+
+Com uma simulação forward amostrada, a simulação forward dá a cada worker uma parcela
+fixa das trajetórias ([Partição do trabalho](#particao-do-trabalho)): um worker além
+do número de trajetórias não tem trabalho na simulação forward e, quando esse número
+não é múltiplo do número de workers, alguns workers resolvem uma trajetória a mais do
+que outros.
+
+A espera aparece em `bwd_load_imbalance_ms` e `fwd_load_imbalance_ms` de
+[`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet),
+e como o `wait` do tempo de relógio de cada fase no `Time split` impresso.
+
+### Interconexão
+
+Os ranks trocam os estados visitados no início de cada estágio da simulação backward e
+os novos cortes ao seu final, por meio de operações coletivas bloqueantes
+([Comunicação e threads](#comunicacao-e-threads)). No caso acima, em dois nós, as
+operações coletivas (`cut_sync_ms`, `state_exchange_ms` e `mpi_allreduce_ms`)
+ocuparam 0,2% do tempo de treinamento sobre EFA e 1,0% sobre TCP, e o treinamento
+sobre TCP levou 0,9% a mais. Essas colunas refletem a visão do rank 0, que inclui o
+tempo em que o rank 0 aguarda que ranks mais lentos cheguem a uma operação coletiva,
+de modo que um valor alto em uma interconexão rápida aponta para a espera de
+[Workers e trajetórias](#workers-e-trajetorias), e não para a rede.
+
+---
+
+## Parâmetros do estudo que alteram o tempo
+
+Algumas configurações alteram tanto o tempo que o treinamento leva quanto o que ele
+calcula. Adaptar uma delas pode encurtar uma execução ao custo da reprodutibilidade:
+a execução passa a seguir outro caminho, de modo que sua política, seus limites e
+seus resultados simulados podem diferir dos do caso como estava configurado antes.
+Entre elas estão:
+
+- o número de simulações forward por iteração
+  ([`training.selection`](/running/configuration/#trainingselection)), que define
+  as trajetórias e os estados visitados de cada iteração;
+- o número de aberturas por estágio (`stages[].num_openings` em
+  [`stages.json`](/reference/case-format/stages/#stagesjson)), que define as
+  resoluções da simulação backward de cada estado visitado;
+- a seleção de cortes e o limite de cortes ativos
+  ([`training.cut_selection`](/running/configuration/#trainingcut_selection)),
+  que definem as linhas que cada PL carrega
+  ([Processo de gerenciamento de cortes](#processo-de-gerenciamento-de-cortes));
+- os perfis de solver por fase
+  ([Perfis de solver por fase](#perfis-de-solver-por-fase)), que definem como cada
+  PL é resolvido e, quando um PL do estágio tem várias soluções ótimas, em qual
+  delas uma resolução termina;
+- o escalonador da simulação backward e o tamanho do seu bloco
+  ([`training.parallelism`](/running/configuration/#trainingparallelism)), que
+  definem as unidades de trabalho da simulação backward e as cadeias de
+  aproveitamento de base que elas resolvem
+  ([Escalonamento por nó](#escalonamento-por-no)).
 
 ---
 
@@ -157,7 +298,7 @@ sem crescimento ilimitado do tempo de resolução.
 
 O processo de gerenciamento de linhas grava estatísticas por conjunto de cortes em
 [`training/cut_selection/iterations.parquet`](/reference/output/training/#trainingcut_selectioniterationsparquet),
-onde cada coluna é definida. A [tabela de parâmetros de ajuste](#diagnostico-de-desempenho) indica as
+onde cada coluna é definida. A [tabela de diagnóstico](#diagnostico-de-desempenho) indica as
 colunas que diagnosticam o crescimento do tempo da simulação backward.
 
 ---
@@ -230,6 +371,18 @@ os estados visitados têm tempos de resolução variáveis: um worker que conclu
 visitado barato pode assumir um bloco de outro, mais caro, ainda em execução, em vez
 de ficar ocioso até que um estado visitado inteiro seja liberado.
 
+Cada bloco de aberturas é resolvido como uma cadeia de aproveitamento de base. Quando
+a fase backward aproveita a base, o padrão, a primeira abertura do bloco parte da base
+que a simulação forward capturou para o estado visitado, e as demais aberturas do
+bloco continuam a partir da fatoração que o solver mantém entre elas
+([Aproveitamento de base do PL §2](/math/lp-warm-start#2-repositorio-de-bases-por-cenario-no)).
+Um bloco menor dá aos workers mais unidades, menores, o que encurta a espera no final
+de um estágio, e mais cadeias, cuja primeira resolução costuma exigir mais iterações
+do simplex do que as resoluções que continuam uma cadeia. Qual tamanho de bloco treina
+um caso mais rápido depende do caso e do número de workers e, como os demais
+[parâmetros do estudo](#parametros-do-estudo-que-alteram-o-tempo), o tamanho do bloco
+altera os resultados além do tempo.
+
 Dentro de um estágio, os blocos de aberturas são assumidos **dos mais difíceis para os mais fáceis**: os blocos são
 ordenados, de forma decrescente, pelo custo médio em pivôs do simplex na iteração anterior, por `(stage,
 block)`, de modo que os blocos mais caros sejam assumidos cedo, em vez de
@@ -265,8 +418,10 @@ Veja [Campos do perfil de solver](/running/configuration/#campos-do-perfil-do-so
 para a lista completa de campos, o perfil interno de que cada fase parte e o
 compromisso de desescalonamento único associado a `scale`.
 
-Sobrescrever a fase backward com tolerâncias de viabilidade mais apertadas pode reduzir a variância do tempo de resolução da simulação backward, o que melhora o balanceamento
-de carga entre as threads de trabalho e reduz o tempo de relógio do treinamento.
+Um perfil define quanto tempo cada resolução leva e, quando um PL do estágio tem várias
+soluções ótimas, em qual delas uma resolução termina, de modo que, como os demais
+[parâmetros do estudo](#parametros-do-estudo-que-alteram-o-tempo), ele altera os
+resultados além do tempo.
 
 ### Simulação forward e simulação final
 
@@ -346,7 +501,10 @@ checkpoint da política em todos os ranks, a partir do diretório de saída.
 
 ## Veja também
 
-- [Configuração](/running/configuration/#trainingcut_selection) — configuração da seleção e da gerenciamento de linhas
+- [Implantação em HPC e clusters](/running/hpc-deployment/) — o lançamento de cada layout de execução sob SLURM
+- [Convergência e diagnóstico](/running/interpreting-results/#leitura-do-detalhamento-time-split) — a leitura do bloco `Time split` impresso
+- [Determinismo e rastreabilidade](/math/determinism-guarantees/) — a garantia de reprodutibilidade entre ranks e threads
+- [Configuração](/running/configuration/#trainingcut_selection) — configuração da seleção e do gerenciamento de linhas
 - [Formato de saída](/reference/output/) — esquemas de saída de tempos, estatísticas do solver e seleção de linhas
 - [novomodelo-solver](https://github.com/ons-ccee-epe/novomodelo/blob/main/crates/novomodelo-solver/README.md) — interface do solver e detalhes internos do escalonamento de novas tentativas (guia do desenvolvedor do novomodelo)
 - [novomodelo-sddp](https://github.com/ons-ccee-epe/novomodelo/blob/main/crates/novomodelo-sddp/README.md) — arquitetura do laço de treinamento, escalonamento e estruturas de dados (guia do desenvolvedor do novomodelo)

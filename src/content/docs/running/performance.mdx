@@ -1,16 +1,53 @@
 ---
-title: Performance Accelerators
-description: The performance behaviours of Novomodelo's SDDP solver that a user configures or observes — solver safeguards, LP scaling, cut management, and parallel execution.
+title: Performance and Tuning
+description: Where a Novomodelo training run spends its time, how to diagnose it from the outputs, what the execution layout changes, which study parameters also change the time, and the solver behaviours behind the timings.
 ---
 
-This chapter documents the performance behaviours of Novomodelo's SDDP solver that a
-user configures or observes: what to tune and what to read back from the output.
-Each accelerator addresses a specific cost driver in the training loop and is
-active by default unless noted otherwise. Understanding them helps users
-interpret timing statistics, configure cut management strategies, and diagnose
-performance regressions. The crate-internal data structures and allocation
-discipline that back these behaviours are documented in the novomodelo developer
-surface — see [See Also](#see-also).
+This page is about the time a study takes: where training spends it, how to
+read that from the outputs, and what changes it. Two kinds of settings change
+it:
+
+- The **execution layout** — the nodes, the MPI ranks per node, the worker
+  threads per rank, the cores each rank runs on and the interconnect — changes
+  how fast a case runs and nothing else. For one binary on one system image,
+  the numerical outputs are bit-identical at every layout, under the
+  conditions [Verifying your setup](/en/running/hpc-deployment/#verifying-your-setup)
+  states.
+- **Study parameters** in `config.json` and in the case change what the case
+  computes, so changing one changes the time and the results together.
+
+The later sections document the solver behaviours behind the timings: solver
+safeguards, LP scaling, the cut management pipeline and the parallel execution
+model. The crate-internal data structures and allocation discipline that back
+them are documented in the novomodelo developer surface — see
+[See Also](#see-also).
+
+---
+
+## Where the Time Goes
+
+Training spends its time in three walls, which the training summary prints in
+its `Time split` block: the forward pass, the backward pass, and the serial
+work between them (the lower bound, cut selection and, on MPI runs, the
+collectives). Each phase wall splits into the time the workers spend solving
+LPs and the time they wait for the phase to close.
+[Reading the `Time split` breakdown](/en/running/interpreting-results/#reading-the-time-split-breakdown)
+explains the block, and
+[`training/timing/iterations.parquet`](/en/reference/output/training/#trainingtimingiterationsparquet)
+holds the same split per iteration.
+
+The figures on this page come from one large case trained on two-socket nodes
+of 192 cores: 72 stages, 20 openings per stage, 200 forward passes per
+iteration and 20 iterations, under the `by_node` backward scheduler. Each
+figure is relative to the layout it compares against, and repeated runs of one
+layout differed by about 0.3%. The figures show what to measure on a case, not
+what another case gains.
+
+In that case the backward pass took close to 90% of the training time on one
+node and on two, the forward pass 8 to 10%, the lower bound 1 to 2% and cut
+selection under 1%. Inside the backward pass the workers waited for 23% of the
+training time on one node, with 192 workers, and for 39% on two, with 384;
+[Workers and Trajectories](#workers-and-trajectories) explains that wait.
 
 ---
 
@@ -24,17 +61,116 @@ the time a rank waits for slower peers to finish a stage's solves. [Reading the 
 explains how to read the printed block. An enumerated backward pass records zero in
 `cut_sync_ms`, `state_exchange_ms` and `bwd_load_imbalance_ms`.
 
-| Symptom                                                        | Metric                                                                                                                                                                                                                                                                                                                                                                                        | Knob                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backward time grows each iteration                             | `time_backward_ms` and `cuts_active` in [`training/convergence.parquet`](/en/reference/output/training/#trainingconvergenceparquet); `cuts_active_after` and `active_after_budget` in [`training/cut_selection/iterations.parquet`](/en/reference/output/training/#trainingcut_selectioniterationsparquet)                                                                                              | [`training.cut_selection.selection`](/en/running/configuration/#trainingcut_selection) and [`training.cut_selection.max_active_per_stage`](/en/running/configuration/#trainingcut_selection)                                                                                                                                                                                                       |
-| Lazy-selection solves load many rows                           | `mean_rows_in_lp` in `training/convergence.parquet` (0 when no lazy selection ran); `lazy_scoring_ms` in [`training/timing/iterations.parquet`](/en/reference/output/training/#trainingtimingiterationsparquet)                                                                                                                                                                                    | The `dynamic` method's parameters under [`training.cut_selection.selection`](/en/running/configuration/#trainingcut_selection)                                                                                                                                                                                                                                                                  |
-| Workers wait inside a phase                                    | `fwd_load_imbalance_ms` and `bwd_load_imbalance_ms` in `training/timing/iterations.parquet`; the wait share of each phase in the printed time split                                                                                                                                                                                                                                           | Backward: `by_node` with `block_size` under [`training.parallelism.backward_scheduler`](/en/running/configuration/#trainingparallelism), see [By-Node Scheduling](#by-node-scheduling) (no effect while lazy selection is active). Forward: a [`training.selection.forward_passes`](/en/running/configuration/#trainingselection) that is a multiple of the worker count (ranks times `--threads`) |
-| Workers idle for want of trajectories                          | `forward_passes` in `training/convergence.parquet` against `distribution.world_size` and `distribution.threads_per_rank` in [`training/metadata.json`](/en/reference/output/metadata/#trainingmetadatajson)                                                                                                                                                                                        | Raise [`training.selection.forward_passes`](/en/running/configuration/#trainingselection), or run fewer ranks or fewer threads per rank; see [Parallel Execution Model](#parallel-execution-model)                                                                                                                                                                                              |
-| Collective time on multi-rank runs                             | `cut_sync_ms`, `state_exchange_ms` and `mpi_allreduce_ms` in `training/timing/iterations.parquet`                                                                                                                                                                                                                                                                                             | Balance the work as in the two rows above, or run fewer ranks with more `--threads` each, typically [one rank per node](/en/running/hpc-deployment/#sizing-and-scaling); see [Parallel Execution Model](#parallel-execution-model)                                                                                                                                                              |
-| Lower-bound evaluation takes a growing share of iteration time | `lower_bound_ms` in `training/timing/iterations.parquet`                                                                                                                                                                                                                                                                                                                                      | None: the evaluation is serial on rank 0, one LP solve per stage-0 opening; see [Lower Bound Evaluation](#lower-bound-evaluation)                                                                                                                                                                                                                                                            |
-| Solves retry                                                   | `lp_retries` and `retry_attempts` in [`training/solver/iterations.parquet`](/en/reference/output/training/#trainingsolveriterationsparquet); `retry_level` in [`training/solver/retry_histogram.parquet`](/en/reference/output/training/#trainingsolverretry_histogramparquet); the LP prescaling diagnostics in [`training/scaling_report.json`](/en/reference/output/training/#trainingscaling_reportjson) | The per-phase solver profiles [`training.solver.backward`](/en/running/configuration/#trainingsolver), [`training.solver.forward`](/en/running/configuration/#trainingsolver) and [`simulation.solver`](/en/running/configuration/#solver-profile-fields); [`modeling.cost_scale_factor`](/en/running/configuration/#modelingcost_scale_factor)                                                          |
+| Symptom | Metric | Settings that change it |
+| --- | --- | --- |
+| Backward time grows each iteration | `time_backward_ms` and `cuts_active` in [`training/convergence.parquet`](/en/reference/output/training/#trainingconvergenceparquet); `cuts_active_after` and `active_after_budget` in [`training/cut_selection/iterations.parquet`](/en/reference/output/training/#trainingcut_selectioniterationsparquet) | **Study parameter:** [`training.cut_selection.selection`](/en/running/configuration/#trainingcut_selection) and [`training.cut_selection.max_active_per_stage`](/en/running/configuration/#trainingcut_selection) |
+| Lazy-selection solves load many rows | `mean_rows_in_lp` in `training/convergence.parquet` (0 when no lazy selection ran); `lazy_scoring_ms` in [`training/timing/iterations.parquet`](/en/reference/output/training/#trainingtimingiterationsparquet) | **Study parameter:** the `dynamic` method's parameters under [`training.cut_selection.selection`](/en/running/configuration/#trainingcut_selection) |
+| Each LP solves slower than in another layout of the same case | `solve_time_ms` over `lp_solves` for a `phase` in [`training/solver/iterations.parquet`](/en/reference/output/training/#trainingsolveriterationsparquet) | **Layout:** one rank per NUMA domain, bound to the domain's cores; see [Ranks per Node and NUMA Placement](#ranks-per-node-and-numa-placement) |
+| Workers wait inside a phase | `fwd_load_imbalance_ms` and `bwd_load_imbalance_ms` in `training/timing/iterations.parquet`; the wait share of each phase in the printed time split | **Layout:** the worker count against the work units of the phase; see [Workers and Trajectories](#workers-and-trajectories). **Study parameter:** backward, `by_node` with `block_size` under [`training.parallelism.backward_scheduler`](/en/running/configuration/#trainingparallelism), see [By-Node Scheduling](#by-node-scheduling) (no effect while lazy selection is active); forward, [`training.selection.forward_passes`](/en/running/configuration/#trainingselection) against the worker count (ranks times `--threads`) |
+| Workers idle for want of trajectories | `forward_passes` in `training/convergence.parquet` against `distribution.world_size` and `distribution.threads_per_rank` in [`training/metadata.json`](/en/reference/output/metadata/#trainingmetadatajson) | **Layout:** fewer ranks or fewer threads per rank. **Study parameter:** [`training.selection.forward_passes`](/en/running/configuration/#trainingselection); see [Work Partition](#work-partition) |
+| Collective time on multi-rank runs | `cut_sync_ms`, `state_exchange_ms` and `mpi_allreduce_ms` in `training/timing/iterations.parquet` | **Layout:** balance the work as in the two rows above; see [Interconnect](#interconnect) and [Communication and Threads](#communication-and-threads) |
+| Lower-bound evaluation takes a growing share of iteration time | `lower_bound_ms` in `training/timing/iterations.parquet` | None: the evaluation is serial on rank 0, one LP solve per stage-0 opening; see [Lower Bound Evaluation](#lower-bound-evaluation) |
+| Solves retry | `lp_retries` and `retry_attempts` in [`training/solver/iterations.parquet`](/en/reference/output/training/#trainingsolveriterationsparquet); `retry_level` in [`training/solver/retry_histogram.parquet`](/en/reference/output/training/#trainingsolverretry_histogramparquet); the LP prescaling diagnostics in [`training/scaling_report.json`](/en/reference/output/training/#trainingscaling_reportjson) | **Study parameter:** the per-phase solver profiles [`training.solver.backward`](/en/running/configuration/#trainingsolver), [`training.solver.forward`](/en/running/configuration/#trainingsolver) and [`simulation.solver`](/en/running/configuration/#solver-profile-fields); [`modeling.cost_scale_factor`](/en/running/configuration/#modelingcost_scale_factor) |
 | Balances recomputed from outputs do not close | `lp_row_violations` in [`training/solver/iterations.parquet`](/en/reference/output/training/#trainingsolveriterationsparquet) and [`simulation/solver/iterations.parquet`](/en/reference/output/simulation/#simulationsolveriterationsparquet) | None: report the case with the counts |
-| Slow start                                                     | `setup.load_seconds`, `setup.stochastic_fit_seconds`, `setup.production_fit_seconds`, `setup.evaporation_fit_seconds` and `setup.broadcast_seconds` in `training/metadata.json` (collected on rank 0)                                                                                                                                                                                         | For the stochastic fit, export the fitted artifacts once and reuse them: [`exports.stochastic`](/en/running/configuration/#exports) and [Exporting Stochastic Artifacts](/en/running/running-studies/#exporting-stochastic-artifacts)                                                                                                                                                              |
+| Slow start | `setup.load_seconds`, `setup.stochastic_fit_seconds`, `setup.production_fit_seconds`, `setup.evaporation_fit_seconds` and `setup.broadcast_seconds` in `training/metadata.json` (collected on rank 0) | For the stochastic fit, export the fitted artifacts once and reuse them: [`exports.stochastic`](/en/running/configuration/#exports) and [Exporting Stochastic Artifacts](/en/running/running-studies/#exporting-stochastic-artifacts) |
+
+---
+
+## Execution Layout
+
+The execution layout is how a run is placed on the hardware: the number of
+nodes, the MPI ranks per node, the worker threads per rank (`--threads`), the
+cores each rank's threads run on, and the interconnect between the nodes. A
+layout changes how long a run takes, never what it computes, so it can be
+chosen for time alone.
+[HPC & Cluster Deployment](/en/running/hpc-deployment/#running-under-slurm)
+shows how to launch each layout below.
+
+### Ranks per Node and NUMA Placement
+
+A two-socket node has at least two NUMA domains, each with its own cores and
+memory, and a core reads the memory of its own domain faster than that of
+another. The threads of one rank that spans such a node share the rank's copy
+of the case and the cut pool, so the threads on one socket read data held in
+the other socket's memory. One rank per NUMA domain, with `--threads` equal to
+the domain's cores and its threads bound to them, keeps each rank's data in
+local memory.
+
+In the case above, two ranks of 96 threads per node, each bound to one socket,
+trained 8.7% faster than one rank of 192 threads on one node and 5.3% faster on
+two nodes, and the mean backward LP solve took 12% less time. Each rank holds
+its own copy of the case data, the opening tree and the cut pool
+([Memory and Case Access](#memory-and-case-access)), so the second rank on a
+node doubles the node's memory use for them.
+
+The ranks per node and their binding are set at launch:
+[One rank per NUMA domain](/en/running/hpc-deployment/#one-rank-per-numa-domain)
+gives the launch and a check that each rank runs on its own domain's cores. To
+compare the per-LP time of two layouts on one case, divide `solve_time_ms` by
+`lp_solves` for a `phase` of
+[`training/solver/iterations.parquet`](/en/reference/output/training/#trainingsolveriterationsparquet).
+
+### Workers and Trajectories
+
+A run has as many workers as its ranks times its `--threads`. Each backward
+stage hands a rank's workers the work units of the rank's own trial points, one
+unit per trial point or, under `by_node`, one per trial point and opening block
+([Backward-Pass Scheduling](#backward-pass-scheduling)). The stage closes when
+its last unit is solved and, under MPI, when every rank reaches the cut
+exchange. A worker that runs out of units waits, so the wait grows as the
+workers outnumber the units of a stage. In the case above, with 200 forward
+passes, the workers waited for 23% of the training time with 192 workers and
+for 39% with 384, and two nodes trained 1.63 times faster than one.
+
+Under a sampled forward pass, the forward pass gives each worker a fixed share
+of the trajectories ([Work Partition](#work-partition)): a worker beyond the
+trajectory count has no forward work, and when the count is not a multiple of
+the worker count some workers solve one trajectory more than others.
+
+The wait shows in `bwd_load_imbalance_ms` and `fwd_load_imbalance_ms` of
+[`training/timing/iterations.parquet`](/en/reference/output/training/#trainingtimingiterationsparquet),
+and as the `wait` of each phase wall in the printed `Time split`.
+
+### Interconnect
+
+The ranks exchange the trial states at the start of each backward stage and
+the new cuts at its end, through blocking collectives
+([Communication and Threads](#communication-and-threads)). In the case above on
+two nodes, the collectives (`cut_sync_ms`, `state_exchange_ms` and
+`mpi_allreduce_ms`) took 0.2% of the training time over EFA and 1.0% over TCP,
+and training over TCP took 0.9% longer. These columns hold rank 0's view,
+which includes the time rank 0 waits for slower ranks to reach a collective,
+so a large value on a fast interconnect points at the wait of
+[Workers and Trajectories](#workers-and-trajectories) rather than at the
+network.
+
+---
+
+## Study Parameters That Change the Time
+
+Some settings change both how long training takes and what it computes.
+Adapting one of them can shorten a run at the cost of reproducibility: the run
+then follows another path, so its policy, bounds and simulated results can
+differ from those of the case as configured before. They include:
+
+- the forward passes per iteration
+  ([`training.selection`](/en/running/configuration/#trainingselection)), which
+  set the trajectories and trial points of each iteration;
+- the openings per stage (`stages[].num_openings` in
+  [`stages.json`](/en/reference/case-format/stages/#stagesjson)), which set the
+  backward solves of each trial point;
+- cut selection and the cap on active cuts
+  ([`training.cut_selection`](/en/running/configuration/#trainingcut_selection)),
+  which set the rows each LP carries
+  ([Cut Management Pipeline](#cut-management-pipeline));
+- the per-phase solver profiles
+  ([Per-Phase Solver Profiles](#per-phase-solver-profiles)), which set how each
+  LP is solved and, where a stage LP has several optimal solutions, which one a
+  solve ends at;
+- the backward scheduler and its block size
+  ([`training.parallelism`](/en/running/configuration/#trainingparallelism)),
+  which set the backward work units and the warm-start chains they solve
+  ([By-Node Scheduling](#by-node-scheduling)).
 
 ---
 
@@ -157,7 +293,7 @@ configurations viable without unbounded solve-time growth.
 
 The row management pipeline writes per-pool statistics to
 [`training/cut_selection/iterations.parquet`](/en/reference/output/training/#trainingcut_selectioniterationsparquet),
-where each column is defined. The [knob table](#diagnosing-performance) names the
+where each column is defined. The [diagnosis table](#diagnosing-performance) names the
 columns that diagnose backward-time growth.
 
 ---
@@ -231,6 +367,18 @@ trial points solve in variable time: a worker that finishes a cheap trial
 point quickly can pick up a block from a still-running expensive one instead
 of idling until an entire trial point frees up.
 
+Each opening block is solved as one warm-start chain. When the backward phase
+warm-starts, the default, the block's first opening starts from the basis the
+forward pass captured for the trial point, and the rest of the block continue
+from the factorization the solver keeps between them
+([LP Warm-Start §2](/en/math/lp-warm-start#2-per-scenario-node-basis-store)). A
+smaller block gives the workers more, smaller units, which shortens the wait at
+the end of a stage, and more chains, whose first solve usually takes more
+simplex iterations than the solves that continue a chain. Which block size
+trains a case fastest depends on the case and on the worker count, and like the
+other [study parameters](#study-parameters-that-change-the-time) the block size
+changes the results as well as the time.
+
 Within a stage, opening-blocks are claimed **hardest-first**: blocks are
 ranked by the previous iteration's mean simplex pivot cost per `(stage,
 block)`, descending, so the most expensive blocks are claimed early rather
@@ -266,8 +414,10 @@ See [Solver profile fields](/en/running/configuration/#solver-profile-fields)
 for the full field list, the built-in profile each phase starts from, and the
 single-unscaling trade-off carried by `scale`.
 
-Overriding the backward phase with tighter feasibility tolerances can reduce backward-pass solve-time variance, which improves load
-balance across worker threads and shortens wall-clock training time.
+A profile sets how long each solve takes and, where a stage LP has several
+optimal solutions, which one a solve ends at, so like the other
+[study parameters](#study-parameters-that-change-the-time) it changes the
+results as well as the time.
 
 ### Forward Pass and Simulation
 
@@ -347,6 +497,9 @@ checkpoint on every rank, from the output directory.
 
 ## See Also
 
+- [HPC & Cluster Deployment](/en/running/hpc-deployment/) — launching each execution layout under SLURM
+- [Convergence & Diagnostics](/en/running/interpreting-results/#reading-the-time-split-breakdown) — reading the printed `Time split` block
+- [Determinism & Provenance](/en/math/determinism-guarantees/) — the reproducibility guarantee across ranks and threads
 - [Configuration](/en/running/configuration/#trainingcut_selection) — row-selection and row management configuration
 - [Output Format](/en/reference/output/) — timing, solver statistics, and row-selection output schemas
 - [novomodelo-solver](https://github.com/ons-ccee-epe/novomodelo/blob/main/crates/novomodelo-solver/README.md) — solver interface and retry-escalation internals (novomodelo developer guide)
