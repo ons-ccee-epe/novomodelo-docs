@@ -44,7 +44,10 @@ and fitting and correlation relabel to calendar positions on single-level maps
 only (`par/fitting/cycle_positions.rs`). The `historical_residuals` noise method
 (`crates/novomodelo-io/src/stages.rs`) builds the opening tree from the same library
 (`build_opening_tree_library` in
-`crates/novomodelo-sddp/src/setup/stochastic_pipeline.rs`). `novomodelo validate` builds the
+`crates/novomodelo-sddp/src/setup/stochastic_pipeline.rs`); each stage draws its windows
+without replacement, from one Fisher-Yates permutation of the pool seeded by
+`derive_window_permutation_seed(tree_seed, stage_id)` (`noise/seed.rs`, tag `0x03`;
+`tree/generate.rs`). `novomodelo validate` builds the
 opening-tree library and constructs `StudySetup` for every deck (`validate_study`,
 `crates/novomodelo-sddp/src/validate_phases.rs`), so it also builds the forward
 scheme's library and reports the refusals `run` reports for it.
