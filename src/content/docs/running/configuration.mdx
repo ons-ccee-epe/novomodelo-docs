@@ -318,6 +318,8 @@ Stop when the relative improvement in the lower bound falls below a threshold.
 
 The rule cannot trigger before `iterations` bounds have been recorded; a resumed run continues the lower-bound series of its checkpoint, and a warm start begins with an empty series. With a positive `tolerance`, a window of `1` compares the bound with itself and triggers at the first iteration.
 
+`iterations` must be at least `1`, and `tolerance` a finite number of at least `0`. Any other value is rejected when the configuration is validated: `novomodelo validate` reports it as [`ConfigValidationError`](/en/reference/error-codes/#configvalidationerror), and `novomodelo run` prints the same message and exits `1`.
+
 #### `gap`
 
 Stop when the exact upper bound has closed to within tolerance of the lower
@@ -340,7 +342,16 @@ rule with neither field is rejected when the configuration is validated:
 `novomodelo run` prints the same message and exits `1`. When both are present, the
 two arms combine by **disjunction** — training stops as soon as
 either arm is satisfied, not both. The gap itself is
-`max(0, upper_bound − lower_bound)`.
+`max(0, upper_bound − lower_bound)` while the lower bound exceeds the upper
+bound by at most `1e-7 · max(1, |lower_bound|)`, the floating-point noise of a
+closed gap. A larger crossing satisfies neither tolerance, so the rule does not
+stop training on it, and `novomodelo run` logs one `WARN` line on stderr at the
+first iteration with such a crossing
+([Stopping Rules §5](/en/math/stopping-rules#5-gap-based-stopping-recommended)):
+
+```text
+WARN iteration {iteration}: the lower bound ({lower_bound}) is above the upper bound ({upper_bound}) by more than numerical noise, so the `gap` stopping rule does not stop training at this crossing; later crossings are not reported
+```
 
 **Admissibility** — the `gap` rule is accepted only when both hold:
 
@@ -832,9 +843,11 @@ in the hydro's water balance:
 - `"truncation_with_penalty"` -- any amount from 0 to `max(-inflow, 0)`, priced
   as under `"penalty"`.
 
-Under `"truncation"` and `"truncation_with_penalty"` the lower bound can exceed
-the upper bound, and a [`gap`](#gap) stopping rule (admitted only under enumerated
-forward selection) can then report convergence that has not occurred.
+Under `"truncation"` and `"truncation_with_penalty"` the lower bound is not
+guaranteed to stay below the optimal value and can exceed the upper bound. A
+[`gap`](#gap) stopping rule (admitted only under enumerated forward selection)
+does not stop on such a crossing, but a gap that closes over a lower bound above
+the optimal value does not certify optimality.
 
 The simulation output reports the incremental inflow as `incremental_inflow_m3s`
 and the slack as `inflow_nonnegativity_slack_m3s`

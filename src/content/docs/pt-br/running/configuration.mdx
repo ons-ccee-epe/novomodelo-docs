@@ -320,6 +320,8 @@ Para quando a melhoria relativa do limite inferior fica abaixo de um limiar (est
 
 O critério não pode ser acionado antes que `iterations` limites tenham sido registrados; uma execução retomada continua a série de limites inferiores de seu checkpoint, e uma partida a quente (warm-start) começa com a série vazia. Com `tolerance` positivo, uma janela de `1` compara o limite com ele mesmo e é acionada na primeira iteração.
 
+`iterations` deve ser pelo menos `1`, e `tolerance` um número finito de pelo menos `0`. Qualquer outro valor é rejeitado na validação da configuração: `novomodelo validate` o informa como [`ConfigValidationError`](/reference/error-codes/#configvalidationerror), e `novomodelo run` imprime a mesma mensagem e termina com `1`.
+
 #### `gap`
 
 Para quando o limite superior exato se aproxima do limite inferior dentro da
@@ -342,7 +344,16 @@ sem nenhum dos dois campos é rejeitado na validação da configuração:
 `novomodelo run` imprime a mesma mensagem e termina com `1`. Quando ambos estão presentes, os
 dois ramos se combinam por **disjunção** — o treinamento para assim que
 qualquer um dos ramos é satisfeito, não necessariamente ambos. O próprio gap é
-`max(0, upper_bound − lower_bound)`.
+`max(0, upper_bound − lower_bound)` enquanto o limite inferior excede o limite
+superior em no máximo `1e-7 · max(1, |lower_bound|)`, o ruído de ponto flutuante de
+um gap fechado. Um cruzamento maior não satisfaz nenhuma das tolerâncias, de modo que o
+critério não encerra o treinamento por ele, e `novomodelo run` registra uma linha `WARN`
+no stderr na primeira iteração com esse cruzamento
+([Critérios de parada §5](/math/stopping-rules#5-parada-por-gap-recomendada)):
+
+```text
+WARN iteration {iteration}: the lower bound ({lower_bound}) is above the upper bound ({upper_bound}) by more than numerical noise, so the `gap` stopping rule does not stop training at this crossing; later crossings are not reported
+```
 
 **Admissibilidade** — o critério `gap` só é aceito quando ambas as condições valem:
 
@@ -835,9 +846,11 @@ no balanço hídrico da usina:
 - `"truncation_with_penalty"` -- qualquer quantidade de 0 a `max(-inflow, 0)`, precificada
   como em `"penalty"`.
 
-Com `"truncation"` e `"truncation_with_penalty"`, o limite inferior pode exceder
-o limite superior, e um critério de parada [`gap`](#gap) (admitido apenas com seleção forward
-enumerada) pode então indicar uma convergência que não ocorreu.
+Com `"truncation"` e `"truncation_with_penalty"`, não há garantia de que o limite
+inferior permaneça abaixo do valor ótimo, e ele pode exceder o limite superior. Um
+critério de parada [`gap`](#gap) (admitido apenas com seleção forward enumerada) não
+para nesse cruzamento, mas um gap que se fecha sobre um limite inferior acima do valor
+ótimo não certifica a otimalidade.
 
 A saída da simulação informa a vazão incremental como `incremental_inflow_m3s`
 e a folga como `inflow_nonnegativity_slack_m3s`

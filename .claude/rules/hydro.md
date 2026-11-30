@@ -115,8 +115,10 @@ inflow's water-row coefficients, on a PreFilling plant's short-circuit target to
 §2.5): under a PAR model with lag terms (an AR order above zero or an annual
 component) `a^-` is piecewise-linear in the lags, so the cost-to-go need not be
 convex in them and the lower bound can exceed the upper bound; the gap rule
-compares `max(UB − LB, 0)` (`convergence/stopping_rule.rs`), so it can stop with
-no optimality certificate. The paper has no noise-adjustment variable;
+triggers neither arm on a crossing `LB − UB` above `gap_crossing_allowance`
+(`1e-7 · max(1, |LB|)`, `convergence/stopping_rule.rs`) and the monitor warns once
+(`convergence/convergence.rs`), but a gap that closes over an LB above the optimum
+certifies nothing. The paper has no noise-adjustment variable;
 `inflow-nonnegativity.md` §6.2 maps each method to its strategy.
 
 When **updating the generic-constraint `hydro_inflow` term**
