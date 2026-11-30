@@ -42,6 +42,18 @@ test("a piece longer than 24 characters also breaks after each underscore", () =
     "m3s",
   ]);
   assert.deepEqual(breakPieces("annual_discount_rate"), ["annual_discount_rate"]);
+  assert.deepEqual(breakPieces("abcdefghij_klmnopqrstuvw"), ["abcdefghij_klmnopqrstuvw"]);
+  assert.deepEqual(breakPieces("abcdefghij_klmnopqrstuvwx"), ["abcdefghij_", "klmnopqrstuvwx"]);
+});
+
+test("a key starts after a letter, digit, underscore, ] or ) and at a letter or underscore", () => {
+  assert.deepEqual(breakPieces("x1.json"), ["x1", ".json"]);
+  assert.deepEqual(breakPieces("f().g"), ["f()", ".g"]);
+  assert.deepEqual(breakPieces("a.__b"), ["a", ".__b"]);
+});
+
+test("accented letters count as letters", () => {
+  assert.deepEqual(breakPieces("jupiá.área"), ["jupiá", ".área"]);
 });
 
 test("numbers, versions and code with spaces keep their text whole", () => {

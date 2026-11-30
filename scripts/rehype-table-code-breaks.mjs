@@ -10,8 +10,6 @@
 // and only when the column is too narrow for it. A piece longer than LONG_PIECE
 // characters also breaks after each `_`. Numbers (`0.0`, `v0.22.0`) keep their
 // dots whole, and the rendered and copied text does not change.
-//
-// Register it in `markdown.processor` `rehypePlugins` (astro.config.mjs).
 
 // Long enough to keep the common keys (`operational_start_date`) whole.
 const LONG_PIECE = 24;

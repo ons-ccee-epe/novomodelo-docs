@@ -223,9 +223,9 @@ export default defineConfig({
   // `astro:build:done` hook then fails the build listing them
   // (scripts/rehype-katex-strict.mjs). rehypeTableCodeBreaks lets names in table
   // code wrap at their dots and slashes (scripts/rehype-table-code-breaks.mjs).
-  // rehypeAsciiHeadingIds runs last: it
-  // assigns every heading its id, as Astro computes it, without diacritics
-  // (pt-BR `histórica` -> `historica`; scripts/rehype-ascii-heading-ids.mjs).
+  // rehypeAsciiHeadingIds runs last: it assigns every heading its id, as Astro
+  // computes it, without diacritics (pt-BR `histórica` -> `historica`;
+  // scripts/rehype-ascii-heading-ids.mjs).
   markdown: {
     processor: unified({
       remarkPlugins: [remarkMath],
