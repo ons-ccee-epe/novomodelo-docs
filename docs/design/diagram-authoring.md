@@ -294,20 +294,22 @@ it. See §2 for the TALA watermark rationale.
 
 astro-d2 wraps each diagram in a **responsive** outer `<svg>` that scales to fill
 the content column. Left alone that both **shrinks** a wide diagram until its
-text is illegible (a 1800px schematic in an ~810px column → ~7px text, unreadable
-even on desktop) **and enlarges** a small one to oversized shapes/text. Every
-diagram is instead pinned to its **native size** by two cooperating pieces:
+text is illegible (a 1800px schematic in a 56rem (896px) column → ~8px text,
+unreadable even on desktop) **and enlarges** a small one to oversized
+shapes/text. Every diagram is instead pinned to its **native size** by two
+cooperating pieces:
 
 - **`.d2-fig` wrapper + native sizing (automatic).** The `rehypeWrapD2` plugin
   (`astro.config.mjs`) wraps each d2 SVG in `<div class="d2-fig">`, and a small
   `sizeD2Figures` script (`src/components/Footer.astro`) reads each figure's
   viewBox and pins the outer svg to its native px width — so the diagram renders
   1:1 (text at its authored ~16px) on every screen. The `.d2-fig` CSS
-  (`src/styles/diagrams.css`) then **centres** a diagram narrower than the column
-  and **scrolls** one wider than it (horizontally, inside its own box — the page
-  never h-scrolls). A tiny script is unavoidable here: pure CSS can't read the
-  viewBox through astro-d2's nested-svg wrapper. You get this for free; no
-  per-diagram markup.
+  (`src/styles/diagrams.css`, sized in `src/styles/layout.css`) then **centres**
+  a diagram narrower than the 56rem text measure under the text, lets a wider
+  one grow rightward to the column edge, and **scrolls** one wider than the
+  column (horizontally, inside its own box — the page never h-scrolls). A tiny
+  script is unavoidable here: pure CSS can't read the viewBox through astro-d2's
+  nested-svg wrapper. You get this for free; no per-diagram markup.
 - **Prefer vertical / compact layouts (authoring).** Native sizing makes a wide
   diagram _readable_, but it still scrolls. To avoid the scroll on desktop, keep
   a diagram's natural width near the column: reach for `direction: down`, keep
@@ -317,8 +319,9 @@ diagram is instead pinned to its **native size** by two cooperating pieces:
   horizontal sprawl (~7px text) to a 717px vertical one-line (16px, fits the
   column) just by flipping `direction: right` → `down` and dropping circles.
 
-Rule of thumb: **aim for a native width ≤ the content column (~810px)**; past
-that the wrapper keeps it readable but the reader has to scroll.
+Rule of thumb: **aim for a native width ≤ 56rem (896px), the text measure**; a
+wider diagram scrolls wherever the column is no wider than the text, which is
+every window up to about 1576px.
 
 ### 4.6 Shape vocabulary
 
@@ -381,9 +384,9 @@ colours are §4.2; this section is the flowchart-specific idiom.
 d2 draws directed graphs natively:
 
 - **Direction**: `direction: down` (default for a vertical flow) or
-  `direction: right`. The content column is 56rem on a laptop-width window
-  (`src/styles/layout.css`) — a wide `right` flow with many nodes scrolls
-  horizontally there, so prefer `down` for long chains.
+  `direction: right`. The content column is at most 56rem on a laptop-width
+  window (740px at 1280px, `src/styles/layout.css`) — a wide `right` flow with
+  many nodes scrolls horizontally there, so prefer `down` for long chains.
 - **Decisions**: `conv: converged? {shape: diamond}`. Fold a "compute X → test X"
   pair into the decision itself to save a node and vertical space.
 - **Start / stop**: `{shape: oval}`.
