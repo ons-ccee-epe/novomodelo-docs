@@ -67,7 +67,11 @@ plane rows or slack; it spills); a (cell, block) without capacity in a live
 plant has free plane rows and slack fixed at 0, with λ unchanged; turbined and
 generation minima are dropped where the plant cannot produce (the minimum
 outflow is not); affected hydros are listed under `frozen_turbining` in
-`training/hydro_models.json`. Verify against
+`training/hydro_models.json`. `ForebayTable::new` (`fpha_fitting/geometry.rs`)
+refuses a height fall larger than `envelope_tolerance` (novomodelo-io, the
+function `semantic.5a.9` uses) and holds the running maximum across a smaller
+dip; `resolve_downstream_level` refuses a downstream table that fails to build,
+naming both plants, which the load checks pre-empt. Verify against
 `crates/novomodelo-sddp/src/production/fpha_fitting/` and
 `crates/novomodelo-sddp/src/production/hydro_models/production.rs`.
 
