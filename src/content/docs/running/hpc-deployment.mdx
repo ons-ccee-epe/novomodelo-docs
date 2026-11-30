@@ -316,10 +316,8 @@ srun --mpi=pmix --nodes=4 --ntasks-per-node=2 --cpus-per-task=96 --exclusive \
 
 `--cpu-bind=none` leaves the binding to the wrapper, and `taskset` binds the
 rank and every thread it starts. Linux allocates a page in the domain of the core
-that first writes it, so a bound rank's data stays in its domain's memory. Each
-rank holds its own copy of the case, so the node needs memory for two copies
-(see [Sizing and scaling](#sizing-and-scaling)). Step 4 of
-[Verifying your setup](#verifying-your-setup) checks the binding.
+that first writes it, so a bound rank's data stays in its domain's memory.
+Step 4 of [Verifying your setup](#verifying-your-setup) checks the binding.
 
 ### Batch script
 
@@ -354,8 +352,8 @@ srun --mpi=pmix --ntasks-per-node="$SLURM_NTASKS_PER_NODE" \
     "$NOVOMODELO_MPI" run "$1" --threads "$SLURM_CPUS_PER_TASK"
 ```
 
-`srun` inside a batch job does not take the `--cpus-per-task` of the
-`#SBATCH` lines, so the script passes the layout to `srun` again.
+The script passes the layout to `srun` explicitly: Slurm 22.05 to 23.02 do not
+pass the `--cpus-per-task` of the `#SBATCH` lines on to `srun`.
 
 `novomodelo_%j.out` receives the run report (the banner, the setup blocks, one
 progress line per iteration and per simulation update, and the summaries), and
@@ -584,7 +582,7 @@ holds for a stopping-rule set without `time_limit`: a wall-clock or signal stop 
 whose results are not promised equal. The full statement is in
 [Determinism & Provenance](/en/math/determinism-guarantees/).
 
-Check your setup in four steps. Each step catches a different failure.
+Check your setup with the steps below. Each step catches a different failure.
 
 1. **The binary is MPI-enabled.** This only checks the build, not the runtime
    wiring:
