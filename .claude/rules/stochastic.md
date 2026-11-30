@@ -82,7 +82,11 @@ with more openings, counted after the historical-window and external clamps,
 than the group's first stage (`StochasticError::InsufficientData`, exit 1;
 `validate` labels it `scenarios/inflow_history.parquet`); one with fewer copies
 the first openings, with a warning.
-→ **MPI**: `novomodelo run` compares `OpeningTree::fingerprint` (FNV-1a) as
-min/max across ranks (`crates/novomodelo-cli/src/commands/run/setup.rs`) and
-exits 4 on a mismatch; non-root ranks drop every log event below ERROR
+→ **MPI**: `novomodelo run` compares eight setup digests as min/max across ranks
+in one allreduce (`RANK_CHECKED_ARTIFACTS`, `rank_checked_fingerprints` and
+`refuse_rank_disagreement`, `crates/novomodelo-cli/src/commands/run/setup.rs`;
+`min_max_across_ranks`, `novomodelo-comm`): the opening tree and PAR model
+(FNV-1a), the hydro model set, the load and NCS models, the training and
+simulation historical libraries (0 when absent) and the stage LP template
+digest; it exits 4 naming the first that differs; non-root ranks drop every log event below ERROR
 (`keeps_event`, `crates/novomodelo-cli/src/main.rs`).
