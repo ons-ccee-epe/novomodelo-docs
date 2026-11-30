@@ -2798,7 +2798,7 @@ descreve a chave `openings`.
 
 **Quando ocorre:** A montagem do estudo falha em um caso sem `policy.boundary`: uma biblioteca de cenários (inclusive a
 do esquema forward `historical`), uma verificação de biblioteca externa, uma verificação de perfil do solver, o filtro
-de admissão da regra `gap` e do método de seleção `dynamic` e de `max_active_per_stage` ou o filtro do `lognormal_3p` de `modeling.inflow_residual.distribution`. Rótulo de arquivo: `scenarios/` para um erro do modelo estocástico,
+de admissão da regra `gap` e do método de seleção `dynamic` e de `max_active_per_stage`, a contagem de cenários de uma seleção `replay` da simulação ou o filtro do `lognormal_3p` de `modeling.inflow_residual.distribution`. Rótulo de arquivo: `scenarios/` para um erro do modelo estocástico,
 `config.json` nos demais casos. Em um caso com `policy.boundary`, as mesmas falhas reportam
 [`BoundaryReconciliationError`](#boundaryreconciliationerror). `novomodelo validate` encerra com código `1`.
 
@@ -2831,6 +2831,27 @@ Cada conflito é um de:
 - `policy_graph.nodes[].scenario_id (node {node}, stage {stage})`.
 
 Defina `distribution` como `"normal"` ou altere as entradas em conflito.
+
+Uma [`simulation.selection`](/running/configuration/#simulationselection)
+`replay` obtém seu número de cenários das bibliotecas de cenários das classes
+da simulação e é recusada com uma de:
+
+{/* quoted from source: resolve_replay_simulation_count in crates/novomodelo-sddp/src/setup/mod.rs at novomodelo commit SHA-PENDING */}
+
+```text
+config.json: configuration validation error: simulation.selection.method = "replay" needs a simulation class with a `historical` or `external` scenario scheme, and none has one
+config.json: configuration validation error: simulation.selection.method = "replay" needs every class with a library to hold the same number of scenarios, found {sizes}
+config.json: configuration validation error: simulation.selection.method = "replay" resolved {count} scenarios, exceeding the u32 scenario count the engine addresses
+```
+
+A primeira é impressa quando nenhuma classe da simulação lê uma biblioteca
+`historical` ou `external`; a segunda, quando duas bibliotecas diferem em
+tamanho, com `{sizes}` listando cada biblioteca como `{class} = {size}`, unidas
+por `, `, em que `{class}` é `inflow historical`, `inflow external`,
+`load external` ou `ncs external`; a terceira, quando a biblioteca contém mais
+cenários do que uma contagem inteira sem sinal de 32 bits comporta. Defina como
+`historical` ou `external` o esquema de simulação de uma classe, dê às
+bibliotecas o mesmo número de membros ou selecione `sampled`.
 
 ---
 

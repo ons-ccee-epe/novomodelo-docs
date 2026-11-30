@@ -52,6 +52,26 @@ opening-tree library and constructs `StudySetup` for every deck (`validate_study
 `crates/novomodelo-sddp/src/validate_phases.rs`), so it also builds the forward
 scheme's library and reports the refusals `run` reports for it.
 
+When **updating the simulation selection** (`running/configuration.mdx`
+`simulation.selection`, `scenario-generation.mdx` §4.6, `_impl/_scenario.notes.mdx`,
+the `StudySetupError` section of `reference/error-codes.mdx`):
+
+→ `{"method":"replay"}` (`SimulationSelection::Replay {}`, braced so a stray
+`num_scenarios` is a parse error; `crates/novomodelo-io/src/config/simulation.rs`)
+resolves at study setup, and only with `simulation.enabled`, to the size of the
+libraries the simulation reads (`ScenarioLibraries::simulation_view`,
+`setup/scenario_library_set.rs`: the simulation's own library, else the
+training one when the class's simulation scheme is the library's scheme).
+`resolve_replay_simulation_count` (`crates/novomodelo-sddp/src/setup/mod.rs`)
+refuses no library, libraries of different sizes and a count above `u32`
+(`SddpError::Validation`, `StudySetupError`, label `config.json`, exit 1).
+Scenario `s` reads window or external scenario `s % n`
+(`LibraryDraw::ScenarioIndex`, `crates/novomodelo-stochastic/src/sampling/class_sampler.rs`);
+training and the other methods keep `LibraryDraw::Hashed`, a node's pinned
+external scenario still wins, and in-sample and out-of-sample classes draw as
+under `sampled`. The window pool is in ascending year order
+(`discover_historical_windows`) and external member `s` is `scenario_id` `s`.
+
 When **updating spatial correlation estimation or opening-tree moment matching**
 (`par-inflow-model.mdx` §6.1, `scenario-generation.mdx` §2.3,
 `multi-resolution-studies.md` §4, `_impl/_par.configure.mdx`,

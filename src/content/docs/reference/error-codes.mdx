@@ -2785,7 +2785,7 @@ describes the `openings` key.
 
 **When it occurs:** Study construction fails on a case without `policy.boundary`: a scenario library (the
 forward `historical` scheme's included), an external-library check, a solver-profile check, the admission
-gate of the `gap` rule and of the `dynamic` selection method and `max_active_per_stage`, or the `lognormal_3p` gate of `modeling.inflow_residual.distribution`. File label: `scenarios/` for a stochastic-model error,
+gate of the `gap` rule and of the `dynamic` selection method and `max_active_per_stage`, the scenario count of a `replay` simulation selection, or the `lognormal_3p` gate of `modeling.inflow_residual.distribution`. File label: `scenarios/` for a stochastic-model error,
 `config.json` otherwise. On a case with `policy.boundary`, the same failures report
 [`BoundaryReconciliationError`](#boundaryreconciliationerror). `novomodelo validate` exits `1`.
 
@@ -2818,6 +2818,27 @@ Each conflict is one of:
 - `policy_graph.nodes[].scenario_id (node {node}, stage {stage})`.
 
 Set `distribution` to `"normal"`, or change the conflicting inputs.
+
+A `replay` [`simulation.selection`](/en/running/configuration/#simulationselection)
+takes its scenario count from the scenario libraries of the simulation
+classes, and is refused with one of:
+
+{/* quoted from source: resolve_replay_simulation_count in crates/novomodelo-sddp/src/setup/mod.rs at novomodelo commit SHA-PENDING */}
+
+```text
+config.json: configuration validation error: simulation.selection.method = "replay" needs a simulation class with a `historical` or `external` scenario scheme, and none has one
+config.json: configuration validation error: simulation.selection.method = "replay" needs every class with a library to hold the same number of scenarios, found {sizes}
+config.json: configuration validation error: simulation.selection.method = "replay" resolved {count} scenarios, exceeding the u32 scenario count the engine addresses
+```
+
+The first is printed when no simulation class reads a `historical` or
+`external` library; the second when two libraries differ in size, with
+`{sizes}` listing each library as `{class} = {size}`, joined by `, `, where
+`{class}` is `inflow historical`, `inflow external`, `load external` or
+`ncs external`; the third when the library holds more scenarios than an
+unsigned 32-bit count. Set the simulation scheme of a class to `historical` or
+`external`, give the libraries the same number of members, or select
+`sampled`.
 
 ---
 
