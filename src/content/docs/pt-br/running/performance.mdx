@@ -9,9 +9,10 @@ alteram:
 
 - O **layout de execução** — os nós, os processos MPI (ranks) por nó, as threads de
   trabalho (workers) por rank, os núcleos em que cada rank é executado e a
-  interconexão — altera a velocidade com que um caso é executado e nada mais. Para
-  um mesmo binário em uma mesma imagem de sistema, as saídas numéricas são idênticas
-  bit a bit em qualquer layout, nas condições que
+  interconexão — altera a velocidade com que um caso é executado e a memória de
+  que cada nó precisa, e nada mais. Para um mesmo binário em uma mesma imagem de
+  sistema, as saídas numéricas são idênticas bit a bit em qualquer layout, nas
+  condições que
   [Verificação da configuração](/running/hpc-deployment/#verificacao-da-configuracao)
   enuncia.
 - Os **parâmetros do estudo**, no `config.json` e no caso, alteram o que o caso
@@ -30,8 +31,7 @@ para desenvolvedores do novomodelo — veja [Veja também](#veja-tambem).
 O treinamento divide seu tempo em três parcelas de tempo de relógio, que o resumo do
 treinamento imprime no bloco `Time split`: a simulação forward, a simulação backward
 e o trabalho serial entre elas (o limite inferior, a seleção de cortes e, em execuções
-MPI, as operações coletivas). O tempo de relógio de cada fase se divide entre o tempo
-que os workers passam resolvendo PLs e o tempo em que aguardam o fechamento da fase.
+MPI, as operações coletivas).
 [Leitura do detalhamento `Time split`](/running/interpreting-results/#leitura-do-detalhamento-time-split)
 explica o bloco, e
 [`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet)
@@ -82,8 +82,9 @@ explica como ler o bloco impresso. Uma simulação backward enumerada registra z
 O layout de execução é a forma como uma execução é posicionada no hardware: o número
 de nós, os ranks MPI por nó, as threads de trabalho por rank (`--threads`), os
 núcleos em que as threads de cada rank são executadas e a interconexão entre os nós.
-Um layout altera quanto tempo uma execução leva, nunca o que ela calcula, de modo que
-pode ser escolhido apenas pelo tempo.
+Um layout altera quanto tempo uma execução leva e a memória de que cada nó precisa,
+nunca o que ela calcula, de modo que pode ser escolhido pelo tempo, dentro da
+memória dos nós.
 [Implantação em HPC e clusters](/running/hpc-deployment/#execucao-sob-slurm)
 mostra como lançar cada layout abaixo.
 
@@ -120,7 +121,7 @@ dos estados visitados do próprio rank: uma unidade por estado visitado ou, com
 ([Escalonamento da simulação backward](#escalonamento-da-simulacao-backward)). O
 estágio se fecha quando sua última unidade é resolvida e, sob MPI, quando todos os
 ranks chegam à troca de cortes. Um worker que fica sem unidades aguarda, de modo que a
-espera cresce à medida que os workers superam em número as unidades de um estágio. No
+espera cresce à medida que diminuem as unidades por worker. No
 caso acima, com 200 simulações forward, os workers aguardaram durante 23% do tempo de
 treinamento com 192 workers e durante 39% com 384, e dois nós treinaram 1,63 vez mais
 rápido do que um.
@@ -371,8 +372,9 @@ os estados visitados têm tempos de resolução variáveis: um worker que conclu
 visitado barato pode assumir um bloco de outro, mais caro, ainda em execução, em vez
 de ficar ocioso até que um estado visitado inteiro seja liberado.
 
-Cada bloco de aberturas é resolvido como uma cadeia de aproveitamento de base. Quando
-a fase backward aproveita a base, o padrão, a primeira abertura do bloco parte da base
+Cada bloco de aberturas é resolvido como uma cadeia de aproveitamento de base por nó
+sucessor. Quando a fase backward aproveita a base, o padrão, a primeira abertura do
+bloco parte da base
 que a simulação forward capturou para o estado visitado, e as demais aberturas do
 bloco continuam a partir da fatoração que o solver mantém entre elas
 ([Aproveitamento de base do PL §2](/math/lp-warm-start#2-repositorio-de-bases-por-cenario-no)).
@@ -381,7 +383,7 @@ de um estágio, e mais cadeias, cuja primeira resolução costuma exigir mais it
 do simplex do que as resoluções que continuam uma cadeia. Qual tamanho de bloco treina
 um caso mais rápido depende do caso e do número de workers e, como os demais
 [parâmetros do estudo](#parametros-do-estudo-que-alteram-o-tempo), o tamanho do bloco
-altera os resultados além do tempo.
+pode alterar os resultados além do tempo.
 
 Dentro de um estágio, os blocos de aberturas são assumidos **dos mais difíceis para os mais fáceis**: os blocos são
 ordenados, de forma decrescente, pelo custo médio em pivôs do simplex na iteração anterior, por `(stage,
@@ -420,7 +422,7 @@ compromisso de desescalonamento único associado a `scale`.
 
 Um perfil define quanto tempo cada resolução leva e, quando um PL do estágio tem várias
 soluções ótimas, em qual delas uma resolução termina, de modo que, como os demais
-[parâmetros do estudo](#parametros-do-estudo-que-alteram-o-tempo), ele altera os
+[parâmetros do estudo](#parametros-do-estudo-que-alteram-o-tempo), ele pode alterar os
 resultados além do tempo.
 
 ### Simulação forward e simulação final

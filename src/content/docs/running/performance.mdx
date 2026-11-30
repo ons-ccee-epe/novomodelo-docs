@@ -9,9 +9,10 @@ it:
 
 - The **execution layout** — the nodes, the MPI ranks per node, the worker
   threads per rank, the cores each rank runs on and the interconnect — changes
-  how fast a case runs and nothing else. For one binary on one system image,
-  the numerical outputs are bit-identical at every layout, under the
-  conditions [Verifying your setup](/en/running/hpc-deployment/#verifying-your-setup)
+  how fast a case runs and how much memory each node needs, and nothing else.
+  For one binary on one system image, the numerical outputs are bit-identical
+  at every layout, under the conditions
+  [Verifying your setup](/en/running/hpc-deployment/#verifying-your-setup)
   states.
 - **Study parameters** in `config.json` and in the case change what the case
   computes, so changing one changes the time and the results together.
@@ -29,8 +30,7 @@ them are documented in the novomodelo developer surface — see
 Training spends its time in three walls, which the training summary prints in
 its `Time split` block: the forward pass, the backward pass, and the serial
 work between them (the lower bound, cut selection and, on MPI runs, the
-collectives). Each phase wall splits into the time the workers spend solving
-LPs and the time they wait for the phase to close.
+collectives).
 [Reading the `Time split` breakdown](/en/running/interpreting-results/#reading-the-time-split-breakdown)
 explains the block, and
 [`training/timing/iterations.parquet`](/en/reference/output/training/#trainingtimingiterationsparquet)
@@ -65,7 +65,7 @@ explains how to read the printed block. An enumerated backward pass records zero
 | --- | --- | --- |
 | Backward time grows each iteration | `time_backward_ms` and `cuts_active` in [`training/convergence.parquet`](/en/reference/output/training/#trainingconvergenceparquet); `cuts_active_after` and `active_after_budget` in [`training/cut_selection/iterations.parquet`](/en/reference/output/training/#trainingcut_selectioniterationsparquet) | **Study parameter:** [`training.cut_selection.selection`](/en/running/configuration/#trainingcut_selection) and [`training.cut_selection.max_active_per_stage`](/en/running/configuration/#trainingcut_selection) |
 | Lazy-selection solves load many rows | `mean_rows_in_lp` in `training/convergence.parquet` (0 when no lazy selection ran); `lazy_scoring_ms` in [`training/timing/iterations.parquet`](/en/reference/output/training/#trainingtimingiterationsparquet) | **Study parameter:** the `dynamic` method's parameters under [`training.cut_selection.selection`](/en/running/configuration/#trainingcut_selection) |
-| Each LP solves slower than in another layout of the same case | `solve_time_ms` over `lp_solves` for a `phase` in [`training/solver/iterations.parquet`](/en/reference/output/training/#trainingsolveriterationsparquet) | **Layout:** one rank per NUMA domain, bound to the domain's cores; see [Ranks per Node and NUMA Placement](#ranks-per-node-and-numa-placement) |
+| Each LP solve is slower than in another layout of the same case | `solve_time_ms` over `lp_solves` for a `phase` in [`training/solver/iterations.parquet`](/en/reference/output/training/#trainingsolveriterationsparquet) | **Layout:** one rank per NUMA domain, bound to the domain's cores; see [Ranks per Node and NUMA Placement](#ranks-per-node-and-numa-placement) |
 | Workers wait inside a phase | `fwd_load_imbalance_ms` and `bwd_load_imbalance_ms` in `training/timing/iterations.parquet`; the wait share of each phase in the printed time split | **Layout:** the worker count against the work units of the phase; see [Workers and Trajectories](#workers-and-trajectories). **Study parameter:** backward, `by_node` with `block_size` under [`training.parallelism.backward_scheduler`](/en/running/configuration/#trainingparallelism), see [By-Node Scheduling](#by-node-scheduling) (no effect while lazy selection is active); forward, [`training.selection.forward_passes`](/en/running/configuration/#trainingselection) against the worker count (ranks times `--threads`) |
 | Workers idle for want of trajectories | `forward_passes` in `training/convergence.parquet` against `distribution.world_size` and `distribution.threads_per_rank` in [`training/metadata.json`](/en/reference/output/metadata/#trainingmetadatajson) | **Layout:** fewer ranks or fewer threads per rank. **Study parameter:** [`training.selection.forward_passes`](/en/running/configuration/#trainingselection); see [Work Partition](#work-partition) |
 | Collective time on multi-rank runs | `cut_sync_ms`, `state_exchange_ms` and `mpi_allreduce_ms` in `training/timing/iterations.parquet` | **Layout:** balance the work as in the two rows above; see [Interconnect](#interconnect) and [Communication and Threads](#communication-and-threads) |
@@ -81,8 +81,8 @@ explains how to read the printed block. An enumerated backward pass records zero
 The execution layout is how a run is placed on the hardware: the number of
 nodes, the MPI ranks per node, the worker threads per rank (`--threads`), the
 cores each rank's threads run on, and the interconnect between the nodes. A
-layout changes how long a run takes, never what it computes, so it can be
-chosen for time alone.
+layout changes how long a run takes and how much memory each node needs, never
+what it computes, so it can be chosen for time within the memory of the nodes.
 [HPC & Cluster Deployment](/en/running/hpc-deployment/#running-under-slurm)
 shows how to launch each layout below.
 
@@ -118,7 +118,7 @@ unit per trial point or, under `by_node`, one per trial point and opening block
 ([Backward-Pass Scheduling](#backward-pass-scheduling)). The stage closes when
 its last unit is solved and, under MPI, when every rank reaches the cut
 exchange. A worker that runs out of units waits, so the wait grows as the
-workers outnumber the units of a stage. In the case above, with 200 forward
+units per worker fall. In the case above, with 200 forward
 passes, the workers waited for 23% of the training time with 192 workers and
 for 39% with 384, and two nodes trained 1.63 times faster than one.
 
@@ -367,17 +367,17 @@ trial points solve in variable time: a worker that finishes a cheap trial
 point quickly can pick up a block from a still-running expensive one instead
 of idling until an entire trial point frees up.
 
-Each opening block is solved as one warm-start chain. When the backward phase
-warm-starts, the default, the block's first opening starts from the basis the
-forward pass captured for the trial point, and the rest of the block continue
-from the factorization the solver keeps between them
+Each opening block is solved as one warm-start chain per successor node. When
+the backward phase warm-starts, the default, the block's first opening starts
+from the basis the forward pass captured for the trial point, and the rest of
+the block continue from the factorization the solver keeps between them
 ([LP Warm-Start §2](/en/math/lp-warm-start#2-per-scenario-node-basis-store)). A
 smaller block gives the workers more, smaller units, which shortens the wait at
 the end of a stage, and more chains, whose first solve usually takes more
 simplex iterations than the solves that continue a chain. Which block size
 trains a case fastest depends on the case and on the worker count, and like the
 other [study parameters](#study-parameters-that-change-the-time) the block size
-changes the results as well as the time.
+can change the results as well as the time.
 
 Within a stage, opening-blocks are claimed **hardest-first**: blocks are
 ranked by the previous iteration's mean simplex pivot cost per `(stage,
@@ -416,7 +416,7 @@ single-unscaling trade-off carried by `scale`.
 
 A profile sets how long each solve takes and, where a stage LP has several
 optimal solutions, which one a solve ends at, so like the other
-[study parameters](#study-parameters-that-change-the-time) it changes the
+[study parameters](#study-parameters-that-change-the-time) it can change the
 results as well as the time.
 
 ### Forward Pass and Simulation
