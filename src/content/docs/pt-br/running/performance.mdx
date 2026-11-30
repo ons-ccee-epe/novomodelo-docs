@@ -10,11 +10,7 @@ alteram:
 - O **layout de execução** — os nós, os processos MPI (ranks) por nó, as threads de
   trabalho (workers) por rank, os núcleos em que cada rank é executado e a
   interconexão — altera a velocidade com que um caso é executado e a memória de
-  que cada nó precisa. Ele altera os resultados apenas pelas decisões tomadas com
-  base no tempo decorrido: um critério de parada `time_limit` e os orçamentos de
-  tempo de relógio da sequência de novas tentativas do HiGHS, em uma resolução que
-  o HiGHS não conclui na primeira tentativa
-  ([Salvaguardas do solver](#salvaguardas-do-solver)). Para um mesmo binário em uma mesma imagem de
+  que cada nó precisa, e nada mais. Para um mesmo binário em uma mesma imagem de
   sistema, as saídas numéricas são idênticas bit a bit em qualquer layout, nas
   condições que
   [Verificação da configuração](/running/hpc-deployment/#verificacao-da-configuracao)
@@ -86,12 +82,9 @@ explica como ler o bloco impresso. Uma simulação backward enumerada registra z
 O layout de execução é a forma como uma execução é posicionada no hardware: o número
 de nós, os ranks MPI por nó, as threads de trabalho por rank (`--threads`), os
 núcleos em que as threads de cada rank são executadas e a interconexão entre os nós.
-Um layout altera quanto tempo uma execução leva e a memória de que cada nó precisa.
-O que uma execução calcula depende do layout apenas pelas decisões tomadas com base
-no tempo decorrido — um critério de parada
-[`time_limit`](/running/configuration/#time_limit) e os orçamentos de novas
-tentativas de [Salvaguardas do solver](#salvaguardas-do-solver) —, de modo que um
-layout pode ser escolhido pelo tempo, dentro da memória dos nós.
+Um layout altera quanto tempo uma execução leva e a memória de que cada nó precisa,
+nunca o que ela calcula, de modo que pode ser escolhido pelo tempo, dentro da
+memória dos nós.
 [Implantação em HPC e clusters](/running/hpc-deployment/#execucao-sob-slurm)
 mostra como lançar cada layout abaixo.
 
@@ -192,17 +185,10 @@ Entre elas estão:
 Quando o HiGHS retorna um erro não terminal, o solver escala automaticamente
 por uma sequência limitada de novas tentativas, em vez de expor a falha. Quem
 chama nunca vê as falhas intermediárias — apenas a solução final ou um único
-erro de solver classificado. O escalonamento das tentativas é limitado por um limite interno de iterações
-por tentativa e por orçamentos de tempo de relógio por nível e global, de modo que uma resolução patológica
-não pode travar a execução indefinidamente.
-
-Os orçamentos são tempos de relógio. Uma tentativa que termina sem solução ótima
-após mais de 15 s (30 s a partir do nível 5) passa ao nível seguinte, enquanto o
-mesmo status alcançado em menos tempo pode encerrar o escalonamento com um erro de
-solver, e nenhum nível novo começa depois que o escalonamento atinge 120 s. Se uma
-resolução com falha retorna uma solução, e em qual nível, pode portanto depender
-da rapidez com que o nó a executa. Uma resolução que o HiGHS conclui na primeira
-tentativa é aceita qualquer que seja o seu tempo.
+erro de solver classificado. Um limite de iterações restringe cada tentativa, de modo que uma
+resolução patológica não pode travar a execução indefinidamente. Se uma resolução entra na
+sequência de novas tentativas, e se uma tentativa passa ao nível seguinte, depende apenas do
+status do modelo que o HiGHS informa, nunca do tempo que a resolução levou.
 
 O nível de escalonamento alcançado em uma resolução é registrado na coluna de saída
 `retry_level` (valores `0`–`11`) e gravado em
