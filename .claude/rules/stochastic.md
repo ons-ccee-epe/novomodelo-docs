@@ -29,7 +29,13 @@ found`), which pre-empts every later check; `check_historical_structure`,
 (`crates/novomodelo-stochastic/src/sampling/historical.rs`) then run in that order:
 `check_historical_structure` runs V2.1 and V2.9 (errors) and returns the
 `HistoricalStructureProof` that standardization requires, standardization
-standardizes each window, and the library check runs V2.3 (an error) and V2.6
+(`standardize_historical_windows`, which returns `Result`) refuses, in release
+builds and before writing any η, a window that reads an observation
+`inflow_history` lacks, checked for every hydro over every observation the
+windows read (`build_observation_sequence`), and a history with no row in a
+study season (`StochasticError::InsufficientData`; every pool discovery builds
+passes both, so no case reaches them), then standardizes each window, and the
+library check runs V2.3 (an error) and V2.6
 (a warning); its V2.5 is unreachable behind the empty-pool refusal. V2.2, V2.4 and V2.7
 are construction invariants with no release-build check (only V2.7 is
 re-asserted, by a `debug_assert!`). Lag seasons come from the calendar walk in
