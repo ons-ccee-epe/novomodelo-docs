@@ -71,6 +71,11 @@ coordinates only: population mean 0 and variance `Σ_j D_cj²` (`implied_class_v
 1 unless an eigenvalue was clipped). It skips `historical_residuals` stages,
 `file` trees, one-opening stages and constant coordinates; load and NCS noise and
 out-of-sample draws are never matched; the exported tree is the matched one.
+→ A group that resolves only part of its entities is factorised on the principal
+submatrix over its resolved members, in group order (`restrict_to_resolved_members`,
+`correlation/resolve.rs`), after the whole matrix is decomposed so every entry is
+validated; `warn_partially_resolved_groups` logs one `tracing::warn!` naming each
+such group (the Python module installs no subscriber, so it reaches the CLI only).
 → **Noise groups** are adjacent study stages sharing `(season_id, start year)`.
 `reject_group_stage_larger_than_first` (`tree/generate.rs`) refuses a later stage
 with more openings, counted after the historical-window and external clamps,
