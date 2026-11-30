@@ -66,7 +66,10 @@ without capacity at every block of a stage is Dormant (no generation column,
 plane rows or slack; it spills); a (cell, block) without capacity in a live
 plant has free plane rows and slack fixed at 0, with λ unchanged; turbined and
 generation minima are dropped where the plant cannot produce (the minimum
-outflow is not); affected hydros are listed under `frozen_turbining` in
+outflow is not, except at a PreFilling stage, where both outflow rows are free
+and both outflow slacks pinned `[0, 0]`: `outflow_bounds_apply`,
+`lp/builder/hydro_state.rs`; `semantic.5a.73` warns on a positive
+`hydro_bounds` `min_outflow_m3s` there); affected hydros are listed under `frozen_turbining` in
 `training/hydro_models.json`. `ForebayTable::new` (`fpha_fitting/geometry.rs`)
 refuses a height fall larger than `envelope_tolerance` (novomodelo-io, the
 function `semantic.5a.9` uses) and holds the running maximum across a smaller

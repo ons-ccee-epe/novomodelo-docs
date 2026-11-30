@@ -184,13 +184,17 @@ nenhuma folga é precificada por um custo simétrico.
 | `storage` | `min_storage_hm3`; `0` para uma usina com fase de enchimento em todas as fases e para uma usina fora de sua janela de operação | `max_storage_hm3`; enquanto a usina está em pré-enchimento (PreFilling), nunca abaixo de seu próprio `reservoir.max_storage_hm3` | Rígida (flexível para uma usina com fase de enchimento depois que entra em operação) | Vertimento |
 | `turbined_flow` | `0`; o mínimo `min_turbined_m3s`, somado sobre os grupos de unidades geradoras de uma célula (usina, barramento), é uma restrição flexível, acrescida de uma restrição flexível do total da usina quando o `min_turbined_m3s` próprio da usina excede essa soma; ambas são descartadas onde a usina não pode produzir ([Mínimo e máximo da usina](/math/lp-formulation#minimo-e-maximo-da-usina)) | `max_turbined_m3s`, aplicado também ao total da usina quando este é inferior à soma das capacidades das células | Com penalidade, quando esse mínimo é `> 0` | Rígida |
 | `spillage` | `min_spillage_m3s` (padrão `0`) | `max_spillage_m3s` (padrão: ilimitado) | Rígida | Rígida |
-| `outflow` | `min_outflow_m3s` | `max_outflow_m3s` (opcional) | Com penalidade, quando esse mínimo é `> 0` | Com penalidade, quando esse máximo é definido |
+| `outflow` | `min_outflow_m3s`; nenhum enquanto a usina está em pré-enchimento | `max_outflow_m3s` (opcional); nenhum enquanto a usina está em pré-enchimento | Com penalidade, quando esse mínimo é `> 0` | Com penalidade, quando esse máximo é definido |
 | `generation` | `0`; o mínimo `min_generation_mw`, somado sobre os grupos de unidades geradoras de uma célula (usina, barramento), é uma restrição flexível, acrescida de uma restrição flexível do total da usina quando o `min_generation_mw` próprio da usina excede essa soma; ambas são descartadas onde a usina não pode produzir ([Mínimo e máximo da usina](/math/lp-formulation#minimo-e-maximo-da-usina)) | `max_generation_mw`, aplicado também ao total da usina quando este é inferior à soma das capacidades das células | Com penalidade, quando esse mínimo é `> 0` | Rígida |
 | `evaporation` | menos o limite por estágio de [Evaporação líquida com sinal](#evaporacao-liquida-com-sinal) | mais esse limite | Com penalidade | Com penalidade |
 | `withdrawal` (nível do estágio) | `water_withdrawal_m3s` | `water_withdrawal_m3s` | Com penalidade | Com penalidade |
 
 Os limites de vertimento vêm de `constraints/hydro_bounds.parquet`; o
-vertimento de uma usina em pré-enchimento é fixado em `0`.
+vertimento de uma usina em pré-enchimento é fixado em `0`, e suas linhas de vazão
+defluente ficam livres, com as duas folgas de vazão defluente fixadas em `0`.
+Uma linha de `constraints/hydro_bounds.parquet` com `min_outflow_m3s` positivo
+em um desses estágios é reportada como aviso
+[`ModelQuality`](/reference/error-codes/#modelquality).
 
 :::note[Limites de geração]
 O usuário define explicitamente `min_generation_mw` e `max_generation_mw`.

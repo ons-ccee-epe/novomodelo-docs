@@ -2190,7 +2190,7 @@ disabled on every study stage despite supplied autoregressive coefficients, a
 negative value in `scenarios/inflow_history.parquet`, a season with none of
 the samples the estimation fits from that file, a hydro-season with at least one, but fewer than
 `estimation.min_observations_per_season`, fully covered season occurrences in that
-file, an advisory on a hydro's declared `travel_time_hours`, a hard storage floor that rises above the floor the previous stage leaves, a precomputed FPHA plane that falls below 0 MW with no turbined flow and no spillage, an initial
+file, an advisory on a hydro's declared `travel_time_hours`, a hard storage floor that rises above the floor the previous stage leaves, a positive minimum outflow at a stage where the hydro is PreFilling, a precomputed FPHA plane that falls below 0 MW with no turbined flow and no spillage, an initial
 storage outside the storage bounds at the end of the hydro's first operating
 stage, a `tailrace_flow` declaration on a hydro that uses FPHA at no study stage, or, under a `lognormal_3p` inflow residual, a seasonal mean inflow at or
 below zero or the `none` inflow method. Each is reported as a warning.
@@ -2260,6 +2260,16 @@ Minimum storage rises above the previous stage's floor at {} (hydro, stage) pair
 ```
 
 Each pair is written `Hydro {hydro_id} at stage {stage_id} ({floor} > {incoming})`. The pairs are sorted by hydro id, then stage id, and joined with `, `. The check runs under the `truncation`, `truncation_with_penalty` and `none` inflow methods and is silent under `penalty`. The hard floor is 0 for a filling hydro and at a PreFilling stage, and the stage's resolved `min_storage_hm3` otherwise. The stage that receives the initial storage is left to the initial-storage message.
+
+The minimum-outflow message, reported on `constraints/hydro_bounds.parquet` under rule `semantic.5a.73`:
+
+{/* quoted from source: check_prefilling_min_outflow_override in crates/novomodelo-io/src/validation/semantic/hydro.rs at novomodelo commit SHA-PENDING */}
+
+```text
+A minimum outflow has no effect before a hydro's filling starts or after it leaves operation, at {} (hydro, stage) pair(s): {pairs}
+```
+
+Each pair is written `Hydro {hydro_id} at stage {stage_id} ({min_outflow})`, where `{min_outflow}` is the largest positive `min_outflow_m3s` the hydro's rows set at that stage, its stage-level and block rows together. The pairs are sorted by hydro id, then stage id, and joined with `, `. A pair is a stage where the hydro is PreFilling: before the filling start of a hydro with a `filling` configuration, and outside the commissioning window of any other hydro. There turbined flow and spillage are fixed at 0, both outflow rows are free and their slacks are fixed at 0, so the minimum adds no cost ([LP Formulation §7](/en/math/lp-formulation#7-outflow-constraints)). The `outflow.min_outflow_m3s` of `system/hydros.json` is not checked.
 
 The precomputed-plane message, reported on `system/fpha_hyperplanes.parquet` for the hydro:
 
