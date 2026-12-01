@@ -19,12 +19,15 @@ Paths are relative to the case directory. `replaced` overwrites a scaffold file 
 | `constraints/generic_parameters.json` | added | `rho_int` (`integrated_accumulated_productivity`) and `emax` (`max_stored_energy`) on hydro `0`, the parameter file of the security-curve example |
 | `constraints/generic_constraint_bounds.parquet` | added | Constraint `1`, stages `0` to `3`, `block_id` null, `bound_lower` 0.0, `bound_upper` null |
 | `constraints/generic_constraints.json` | added | One constraint, `overlay_default`: `hydro_generation(0)`, slack disabled |
+| `system/buses.json` | replaced | Bus `0` copied as buses `3` and `7` (`B3`, `B7`) |
+| `system/lines.json` | replaced | Line `0` (`L0_3`) from bus `0` to bus `3` and line `1` (`L3_7`) from bus `3` to bus `7`, 1000 MW each way; the case of the `line_flow` example |
+| `scenarios/load_seasonal_stats.parquet` | replaced | Bus `0`'s four stage rows copied for buses `3` and `7` |
 
-Every checked example uses constraint id `1`, so the bounds file names a constraint the default file declares. Each of the four hydros needs a production-model entry and inflow statistics. Parquet columns are `Int32` and `Float64`, written with zstd (the release binary rejects snappy Parquet).
+Every checked example uses constraint id `1`, so the bounds file names a constraint the default file declares. Each of the four hydros needs a production-model entry and inflow statistics, and each of the three buses needs load statistics. Parquet columns are `Int32` and `Float64`, written with zstd (the release binary rejects snappy Parquet).
 
 ## Splice rule
 
-Each checked fence is spliced alone (D-179-2). A fresh copy of the base case (the scaffold with this overlay) has the file at the fence's `title` path replaced by the fence content, and `novomodelo validate` must then exit `0` for `gc-check="accept"` and exit `1` with an `error` object for `gc-check="reject"`. The overlay alone must validate first (`Valid case: 1 buses, 4 hydros, 2 thermals, 0 lines`), so a refusal is attributable to the fence. A fence without `gc-check` is illustrative and is not run.
+Each checked fence is spliced alone (D-179-2). A fresh copy of the base case (the scaffold with this overlay) has the file at the fence's `title` path replaced by the fence content, and `novomodelo validate` must then exit `0` for `gc-check="accept"` and exit `1` with an `error` object for `gc-check="reject"`. The overlay alone must validate first (`Valid case: 3 buses, 4 hydros, 2 thermals, 2 lines`), so a refusal is attributable to the fence. A fence without `gc-check` is illustrative and is not run.
 
 ## Provenance
 
@@ -33,6 +36,7 @@ Each checked fence is spliced alone (D-179-2). A fresh copy of the base case (th
 - Extracted `novomodelo` binary: sha256 `5c057b4d2c3cfe029d53cb503aedf518c63a9b702aa7ef576892e8b24b0e77a2` (the binary's hash, not the archive's)
 - Parquet writer: pyarrow 26.0.1, `compression="zstd"`
 - Source record: ticket-179 (overlay and per-fence results), captured 2026-11-24
+- Buses `3` and `7`, lines `0` and `1` and the bus load statistics (sections (i) to (k)): added 2026-12-01 for the `line_flow` example, from the `1dtoy` scaffold of a pre-release novomodelo 0.23.0 build whose version line 1 reads `novomodelo   v0.22.0`; with that build the script above regenerates the other files byte for byte
 
 ## Regenerate
 
@@ -57,6 +61,7 @@ case = Path(sys.argv[1])
 NEW_HYDROS = {1: "UHE2", 10: "UHE11", 11: "UHE12"}
 ALL_HYDROS = [0, 1, 10, 11]
 STAGES = [0, 1, 2, 3]
+NEW_BUSES = {3: "B3", 7: "B7"}
 
 
 def load(name: str) -> dict[str, Any]:
@@ -169,6 +174,45 @@ overlay_default = {
     "slack": {"enabled": False},
 }
 dump("constraints/generic_constraints.json", {"constraints": [overlay_default]})
+
+# (i) system/buses.json
+buses = load("system/buses.json")
+b0 = buses["buses"][0]
+for bid, name in NEW_BUSES.items():
+    b = copy.deepcopy(b0)
+    b["id"] = bid
+    b["name"] = name
+    buses["buses"].append(b)
+dump("system/buses.json", buses)
+
+# (j) system/lines.json
+lines = load("system/lines.json")
+lines["lines"] = [
+    {
+        "id": lid,
+        "name": f"L{src}_{dst}",
+        "operational_start_date": "2020-01-01",
+        "source_bus_id": src,
+        "target_bus_id": dst,
+        "capacity": {"direct_mw": 1000.0, "reverse_mw": 1000.0},
+    }
+    for lid, (src, dst) in enumerate([(0, 3), (3, 7)])
+]
+dump("system/lines.json", lines)
+
+# (k) scenarios/load_seasonal_stats.parquet
+load_stats = pq.read_table(case / "scenarios/load_seasonal_stats.parquet")
+load_schema = pa.schema(
+    [(n, load_stats.schema.field(n).type) for n in load_stats.schema.names]
+)
+load_rows = load_stats.to_pylist()
+load_rows0 = [r for r in load_rows if r["bus_id"] == 0]
+for bid in NEW_BUSES:
+    load_rows += [dict(r, bus_id=bid) for r in load_rows0]
+write(
+    "scenarios/load_seasonal_stats.parquet",
+    pa.Table.from_pylist(load_rows, schema=load_schema),
+)
 PY
 dest="$PWD/scripts/fixtures/gc-overlay"
 (cd "$d/case" && cp --parents \
@@ -180,6 +224,9 @@ dest="$PWD/scripts/fixtures/gc-overlay"
   constraints/generic_parameters.json \
   constraints/generic_constraint_bounds.parquet \
   constraints/generic_constraints.json \
+  system/buses.json \
+  system/lines.json \
+  scenarios/load_seasonal_stats.parquet \
   "$dest/")
 rm -r "$d"
 ```

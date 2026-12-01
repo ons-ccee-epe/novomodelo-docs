@@ -523,11 +523,14 @@ composition rules.
 #### Generic-constraint expression rejected
 
 **When it occurs:** An expression in `constraints/generic_constraints.json`
-(`constraints[i].expression`, or `expressions[i].expression` for a named
-expression's own definition) that the grammar or its linearity rule refuses.
+(`constraints[i].expression`, the condition `constraints[i].active_when`, or
+`expressions[i].expression` for a named expression's own definition) that the
+grammar, its linearity rule or its data rules refuse.
 Every message starts with the offending fragment in backticks, as in
 `` `@zz`: unknown name … ``; a problem at the very end of the text ends in
 `(at the end of the expression)` instead.
+
+{/* quoted from source: relation, condition, conditional and arity in crates/novomodelo-io/src/expression/parser.rs; check_condition, capacity_in_condition, conditional_unsupported, scalar_in, select, check_scale and push in crates/novomodelo-io/src/expression/lower.rs; unit_group_selector_error, variable_from_call, unit_group_bus, line_pair_from_call and read_bus_pair in crates/novomodelo-io/src/expression/catalog.rs at novomodelo commit SHA-PENDING */}
 
 | Mistake                                                            | Message after the quoted fragment                                                                                                              |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -536,20 +539,32 @@ Every message starts with the offending fragment in backticks, as in
 | A division by a term that holds an LP variable                     | `division by an expression containing LP variables`                                                                                             |
 | A constant built from numbers that divides by zero                 | `division by zero`                                                                                                                              |
 | A numeric literal too large to represent                           | `numeric literal <text> is not finite`                                                                                                          |
-| A constant part in an expression with no relational operator       | `an expression without a relational operator cannot have a constant part; put the bound in generic_constraint_bounds.parquet or use <=, >= or ==` |
 | Two relational operators                                           | `a generic constraint expression carries at most one relational operator (<=, >=, ==); an inline double-relational range is not supported — split into two constraints` |
 | A relational operator inside parentheses                           | `a relational operator is only allowed at the top level`                                                                                        |
-| A bare `<` or `>`                                                  | `bare '<' at position <n> is not a valid operator; use '<=' for a relational bound`                                                              |
+| A bare `<` or `>` outside a condition                              | `bare '<' is not a valid operator in a constraint expression; use '<=' for a relational bound` |
 | Parentheses and unary signs nested deeper than 256 levels          | `expression nests deeper than 256 levels`                                                                                                       |
 | A named-expression body with a relational operator                 | `a named expression cannot contain a relational operator`                                                                                       |
-| A named-expression body that reads no LP variable                  | `"<name>" contains no LP variable; declare it in generic_parameters.json as a kind "expression" parameter`                                       |
+| A condition, in `active_when`, that reads an LP variable | `a condition may read only data, not an LP variable` |
+| An `if()` condition that reads an LP variable | `an if() condition may read only data, not an LP variable` |
+| A condition, in `active_when` or in `if()`, that reads `hydro_availability` | `a condition cannot read hydro_availability: it is the capacity of a plant, resolved per stage and block, not a scenario value` |
+| An `if()` in an `active_when` condition | `an activation condition cannot use if()` |
+| A chained comparison (`30 <= bus_load_value(0) <= 50`) | `a comparison relates exactly two expressions; join comparisons with '&' or '\|'` |
+| An `if()` without exactly three arguments | `if() takes exactly three arguments: a condition and two expressions` |
+| `if()` branches that differ in an LP-variable term | `the branches of if() may differ only in constants and data` |
+| `hydro_availability` scaling an LP variable | `hydro_availability cannot scale an LP variable: a plant capacity moves only into the bounds` |
+| `unit_group=` on a variable other than `hydro_generation` | `variable "<name>" does not accept a unit-group selector; only "hydro_generation" accepts a "unit_group=" argument` |
+| `bus=` and `unit_group=` on one term | `variable "hydro_generation" takes "bus=" or "unit_group=", not both` |
+| `unit_group=` naming a group the plant does not declare | `unit group <g> of hydro <h>: hydro <h> declares no unit group <g>` |
+| `unit_group=` naming a group that shares its bus with another group of the plant | `unit group <g> of hydro <h> shares bus <b> with another group of the plant, so the stage LP has no generation of the group alone` |
+| `line_flow` with an argument other than the bus pair (`line_flow(0)`) | `expected "source_bus" or "target_bus" in "line_flow" pair form; write "line_flow(source_bus=X, target_bus=Y)"` |
+| A bus pair of `line_exchange` or `line_flow` that no line connects | `no line connects buses source_bus=<a> and target_bus=<b>` |
 
 **Fields:**
 
 | Field     | Description                                                          |
 | --------- | -----------------------------------------------------------------------|
 | `path`    | Always `constraints/generic_constraints.json`                        |
-| `field`   | `constraints[i].expression` or `expressions[i].expression`            |
+| `field`   | `constraints[i].expression`, `constraints[i].active_when` or `expressions[i].expression` |
 | `message` | The quoted fragment followed by one of the messages in the table above |
 
 **Example:** A product of two LP variables:
@@ -562,10 +577,15 @@ Every message starts with the offending fragment in backticks, as in
 number, a scalar parameter or an expression built from them, and divide only
 by such a constant. Check that each `@name` matches a parameter declared in
 `constraints/generic_parameters.json` or an entry of this file's own
-`expressions` array; move a body that reads no LP variable into
-`constraints/generic_parameters.json` as an `expression` parameter. See
+`expressions` array. Let a condition, in `active_when` or in `if()`, read
+only numbers, `@parameters`, `bus_load_value` and named expressions that read
+no LP variable, and give both branches of an `if()` the same LP-variable terms.
+Address a unit group by a `unit_group=` that its plant declares on a bus of
+the group's own, and a line by the bus pair of a declared line. See
 [Generic Constraints — Expression grammar](/en/reference/generic-constraints/#expression-grammar)
-for the full grammar.
+for the full grammar,
+[Scenario data and `if()`](/en/reference/generic-constraints/#scenario-data-and-if) and
+[`active_when` conditions](/en/reference/generic-constraints/#active_when-conditions).
 
 #### Scalar parameter entry rejected
 
@@ -574,6 +594,8 @@ fields do not match its `kind`, or an `expression` parameter whose formula is
 refused. The formula messages start with the offending fragment in backticks,
 as for a [generic-constraint expression](#generic-constraint-expression-rejected).
 
+{/* quoted from source: scalar_in and conditional_unsupported in crates/novomodelo-io/src/expression/lower.rs, and data_param in crates/novomodelo-io/src/expression/catalog.rs at novomodelo commit SHA-PENDING */}
+
 | Mistake                                                          | Field                             | Message                                                                                                   |
 | ---------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | A payload field of another kind, such as `values` on a `constant` | `scalar_parameters[i].<field>`    | `"values" is only valid for kind "per_stage" or "seasonal", not "constant"`                                 |
@@ -581,6 +603,9 @@ as for a [generic-constraint expression](#generic-constraint-expression-rejected
 | An LP variable in the formula                                     | `scalar_parameters[i].expression` | `an LP variable cannot appear in a scalar-parameter expression`                                            |
 | An `@name` that is not a scalar parameter                         | `scalar_parameters[i].expression` | `unknown scalar parameter "@<name>"; a named expression cannot appear in a scalar-parameter expression`    |
 | A relational operator in the formula                              | `scalar_parameters[i].expression` | `a scalar-parameter expression cannot contain a relational operator`                                       |
+| A scenario load (`bus_load_value`) in the formula                  | `scalar_parameters[i].expression` | `"bus_load_value" reads scenario data, which a scalar parameter cannot read` |
+| A plant capacity (`hydro_availability`) in the formula             | `scalar_parameters[i].expression` | `"hydro_availability" reads a plant capacity, which a scalar parameter cannot read` |
+| An `if()` in the formula                                          | `scalar_parameters[i].expression` | `` `if()` is not supported in this expression context `` |
 | A constant that divides by zero                                   | `scalar_parameters[i].expression` | `division by zero`                                                                                        |
 | A reference cycle among `expression` parameters                   | `scalar_parameters`               | `expression-parameter reference cycle detected: <a> -> <b> -> ... -> <a>`                                  |
 
@@ -600,9 +625,9 @@ as for a [generic-constraint expression](#generic-constraint-expression-rejected
 
 **Resolution:** Give each entry only the payload field of its kind. Build an
 `expression` parameter from numbers and other scalar parameters only, with no
-relational operator, and break any cycle among them. A formula over LP
-variables belongs in `constraints/generic_constraints.json` as a named
-expression. See
+scenario data, plant capacity, `if()` or relational operator, and break any
+cycle among them. A formula over LP variables or scenario data belongs in
+`constraints/generic_constraints.json` as a named expression. See
 [Generic Constraints — `expression` parameters](/en/reference/generic-constraints/#expression-parameters).
 A formula whose value is not finite only at some stage and block is reported
 by [`GenericConstraintValidationError`](#genericconstraintvalidationerror).
@@ -1007,6 +1032,19 @@ bus's first row once the rows are sorted by `bus_id`, `stage_id`, `block_id` and
 
 ```text
 [InvalidReference] constraints/penalty_overrides_bus_deficit.parquet (BusDeficitOverrideRow[<i>]): BusDeficitOverrideRow[<i>] references non-existent Bus <id> via field 'bus_id'
+```
+
+A generic-constraint data term that names a bus or a hydro the case does not
+declare is reported once for each constraint that reads it:
+
+{/* quoted from source: check_generic_scenario_references in crates/novomodelo-io/src/validation/referential.rs at novomodelo commit SHA-PENDING */}
+
+```text
+[InvalidReference] constraints/generic_constraints.json (GenericConstraint 1 data term bus_load_value(5)): GenericConstraint 1 data term bus_load_value(5) references non-existent Bus 5
+```
+
+```text
+[InvalidReference] constraints/generic_constraints.json (GenericConstraint 1 hydro_availability(7)): GenericConstraint 1 hydro_availability(7) references non-existent Hydro 7
 ```
 
 **Resolution:** Either add the referenced entity to its registry file, or
@@ -1862,7 +1900,7 @@ in `constraints/generic_constraint_bounds.parquet`. An evaporation reference is 
 `hydro_useful_volume_final` term. With `K` the number of blocks the stage
 declares, the check rejects four conditions:
 
-- A block index of `K` or more in an evaporation or storage reference, on any
+- A block index of `K` or more in any term that takes a block argument, on any
   stage.
 - An evaporation reference to a block from 1 to `K - 1` on a
   [parallel stage](/en/reference/case-format/stages/#stagesjson) with `K > 1`.
@@ -1872,31 +1910,33 @@ declares, the check rejects four conditions:
 
 The rules are stated under
 [`hydro_evaporation` block references](/en/reference/generic-constraints/#hydro_evaporation-block-references).
+A block that a study stage does not have, read by a `bus_load_value` or
+`hydro_availability` data term, is refused when the study is set up instead; see
+[`GenericConstraintValidationError`](#genericconstraintvalidationerror).
 
 **Kind, file, entity:** `BusinessRuleViolation`,
 `constraints/generic_constraints.json`, and the entity `constraint[id=N]`, where
 `N` is the constraint's `id`.
 
-**Messages:** `novomodelo validate` prints one `error:` line per rejection. The five
-lines below show one message per template, in this order:
+**Messages:** `novomodelo validate` prints one `error:` line per rejection. The four
+lines below show one message per template, in this order, for a case whose stage 0
+is parallel and stage 1 chronological, each with two blocks:
 
-1. An evaporation block of `K` or more.
+1. A block of `K` or more, in any term.
 2. An evaporation block from 1 to `K - 1` on a parallel stage.
 3. An interior storage boundary on a parallel stage.
-4. A storage block of `K` or more.
-5. An evaporation reference with no block on a chronological stage.
+4. An evaporation reference with no block on a chronological stage.
 
-{/* capture: novomodelo validate case 2>&1 | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; stages.json: stages 0 and 1 carry two blocks PEAK and OFFPEAK with hours h // 2 and h - h // 2 of the single block's hours h, stage 0 block_mode parallel, stage 1 block_mode chronological; constraints/generic_constraints.json added with five constraints on hydro 0, slack disabled: id 0 evap_out_of_range hydro_evaporation(0, 5), id 1 evap_parallel_block hydro_evaporation(0, 1), id 2 storage_interior hydro_storage_final(0, 0), id 3 storage_out_of_range hydro_storage_initial(0, 5), id 4 evap_chronological_bare hydro_evaporation(0); constraints/generic_constraint_bounds.parquet added with compression zstd and one row per activation, constraints 0-3 at stage 0 and constraint 4 at stage 1, block_id and bound_lower null, bound_upper 1e9; run with NO_COLOR=1; the Validation summary line, which carries the temporary path, is not quoted) */}
+{/* quoted from source: validate_block_ref and validate_storage_ref in crates/novomodelo-io/src/validation/semantic/constraints.rs at novomodelo commit SHA-PENDING */}
 
 ```text
-error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=0]): Constraint "evap_out_of_range": per-block evaporation reference `hydro_evaporation(0, 5)` at stage 0 references block 5 which does not exist at stage 0 (K = 2)
+error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=0]): Constraint "evap_out_of_range": expression term `hydro_evaporation(0, 5)` references block 5 which does not exist at stage 0 (K = 2)
 error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=1]): Constraint "evap_parallel_block": per-block evaporation reference `hydro_evaporation(0, 1)` at stage 0 names block 1, past the stage-level evaporation, which requires chronological block mode (stage 0 is parallel with 2 blocks); use block 0 or no block
 error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=2]): Constraint "storage_interior": per-block storage reference `hydro_storage_final(0, 0)` at stage 0 resolves to an interior boundary, which requires chronological block mode (stage 0 is parallel with 2 blocks)
-error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=3]): Constraint "storage_out_of_range": per-block storage reference `hydro_storage_initial(0, 5)` at stage 0 references block 5 which does not exist at stage 0 (K = 2)
-error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=4]): Constraint "evap_chronological_bare": stage-level `hydro_evaporation(0)` at chronological stage 1 is ambiguous — evaporation is per-block there (K = 2); name a block, e.g. `hydro_evaporation(0, 0)`
+error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=3]): Constraint "evap_chronological_bare": stage-level `hydro_evaporation(0)` at chronological stage 1 is ambiguous — evaporation is per-block there (K = 2); name a block, e.g. `hydro_evaporation(0, 0)`
 ```
 
-Each per-block message quotes the whole term `accessor(hydro, block)`; the stage-level
+The first three messages quote the whole term with its block; the stage-level
 ambiguity message quotes `accessor(hydro)` and suggests a block term.
 
 **Resolution:** Name a block that exists on the stage: block indices run from 0
@@ -2819,9 +2859,32 @@ generic constraint <id> '<name>': the upper bound resolves to the non-finite val
 parameter '<name>': expression resolves to the non-finite value <value> at stage <s>, block <b>
 ```
 
-The bound message names the lower or the upper bound; an `expression`
-parameter is checked whether or not a constraint reads it. A constant built from
+The bound message names the lower bound, the upper bound or the endpoint shift
+of an expression without a relational operator; an `expression` parameter is
+checked whether or not a constraint reads it. A constant built from
 numbers alone that divides by zero is refused at load instead; see
+[Generic-constraint expression rejected](#generic-constraint-expression-rejected).
+
+A **data term that setup cannot resolve** fails here as well
+([Scenario data and `if()`](/en/reference/generic-constraints/#scenario-data-and-if)):
+a `bus_load_value` that scales an LP variable, a load read of a bus without
+load, a load or capacity read at a block that a study stage does not have, and
+a plant capacity that cannot be summed. Each is refused with one of:
+
+{/* quoted from source: ResolvedGenericCoefficientsError in crates/novomodelo-sddp/src/policy/resolved_generic_coefficients.rs and AvailabilityError in crates/novomodelo-io/src/constraints/availability.rs at novomodelo commit SHA-PENDING */}
+
+```text
+generic constraint <id> '<name>': the coefficient of <variable> reads scenario data, which a row of fixed structure cannot hold
+generic constraint <id> '<name>' reads the load of bus <bus>, which has no load
+generic constraint <id> '<name>' reads the load at block <k>, which stage <s> does not have
+the capacity of hydro <h> reads block <k>, which stage <s> does not have
+hydro <h> has no unit group, so its availability at stage <s> has no capacity to sum
+hydro <h> has the non-finite availability <value> at stage <s>, block <b>
+```
+
+Here `<s>` is a stage id. A block read is checked against every study stage,
+whether or not the constraint is active there. A `hydro_availability` that
+scales an LP variable is refused at load instead; see
 [Generic-constraint expression rejected](#generic-constraint-expression-rejected).
 
 **Example:** A `seasonal` parameter whose only value is for season `5`, in a case with
@@ -3203,7 +3266,7 @@ A panic, an internal fault, prints its message on stderr and exits `101`. On two
 
 ### Solver failures
 
-A failure inside a training iteration ends training and exits with the code of its error: `3` for an LP or solver failure, `4` for a communication failure, `1` for a refusal. A run without `--quiet` first prints `Training failed after {n} iterations. Partial outputs written to {dir}; the partial policy is in {policy}.` on stderr, where `{policy}` is the policy directory with `.partial` appended: a failed run writes its partial policy beside `policy.path` and never replaces a checkpoint at `policy.path`. The run also logs `ERROR training failed after {n} iterations: {error}` on stderr, with `--quiet` as well. Under MPI, a process that fails first can abort the job before the root process prints these lines. The same LP failures in simulation exit `3`; see [Simulation failures](#simulation-failures).
+A failure inside a training iteration ends training and exits with the code of its error: `3` for an LP or solver failure, `4` for a communication failure, `1` for a refusal, such as a [non-finite generic-constraint value](#non-finite-generic-constraint-values). A run without `--quiet` first prints `Training failed after {n} iterations. Partial outputs written to {dir}; the partial policy is in {policy}.` on stderr, where `{policy}` is the policy directory with `.partial` appended: a failed run writes its partial policy beside `policy.path` and never replaces a checkpoint at `policy.path`. The run also logs `ERROR training failed after {n} iterations: {error}` on stderr, with `--quiet` as well. Under MPI, a process that fails first can abort the job before the root process prints these lines. The same LP failures in simulation exit `3`; see [Simulation failures](#simulation-failures).
 
 {/* quoted from source: crates/novomodelo-cli/src/commands/run/mod.rs:308-325, crates/novomodelo-sddp/src/policy/orchestration.rs:464-472, crates/novomodelo-cli/src/commands/run/training.rs:70-75, crates/novomodelo-cli/src/commands/run/simulation.rs:54-61, crates/novomodelo-cli/src/error.rs:281-288, crates/novomodelo-sddp/src/error.rs:30-34 and 48-63, crates/novomodelo-sddp/src/solve/stage_solve.rs:220-234, crates/novomodelo-sddp/src/training/backward_pass_state.rs:758-781 and crates/novomodelo-solver/src/types.rs:472-512 at novomodelo v0.22.0 */}
 
@@ -3232,9 +3295,21 @@ error: LP infeasible at stage 0, iteration 1, scenario 0
   -> run `novomodelo validate <CASE_DIR>` for a full diagnostic report
 ```
 
+When an infeasible stage LP, in training or in simulation, holds generic
+constraints whose slack is disabled, as in that case, the run also logs an
+`ERROR` line when the solve fails, before the lines above. It names every such
+constraint of the stage in ascending id order: the solver does not isolate the
+row at fault, so each one is a candidate. For constraint `0` at stage `0`:
+
+{/* quoted from source: report_hard_generic_constraints in crates/novomodelo-sddp/src/solve/stage_solve.rs at novomodelo commit SHA-PENDING */}
+
+```text
+ERROR the infeasible stage LP holds generic constraints without slack: [0] stage=0 scenario=0 iteration=1 constraints=[0]
+```
+
 ### Simulation failures
 
-A stage-LP failure in simulation exits `3`, and every other simulation failure exits `4`.
+A stage-LP failure in simulation exits `3`, a [non-finite generic-constraint value](#non-finite-generic-constraint-values) exits `1`, and every other simulation failure exits `4`.
 
 {/* quoted from source: crates/novomodelo-cli/src/error.rs:333-359, crates/novomodelo-cli/src/commands/run/simulation.rs:123-137 and 167-172, crates/novomodelo-sddp/src/simulation/error.rs:11-59, crates/novomodelo-sddp/src/simulation/aggregation.rs:111-131 and crates/novomodelo-sddp/src/simulation/pipeline.rs:347-376 at novomodelo v0.22.0; the cost aggregation row: aggregate_simulation in crates/novomodelo-sddp/src/simulation/aggregation.rs and SimulationError::Communication in crates/novomodelo-sddp/src/simulation/error.rs at novomodelo commit SHA-PENDING */}
 
@@ -3247,6 +3322,32 @@ A stage-LP failure in simulation exits `3`, and every other simulation failure e
 | `simulation output channel closed unexpectedly` or `simulation drain thread panicked` | `4`       | The thread that writes the simulation results stops before the simulation ends.                                                                                                                                                                                                  | Report the case with the full output of the run.                                                                                                                              |
 | `simulation cost aggregation error: collective exchange across ranks failed during simulation aggregation: {e}` | `4` | The gather of the per-scenario costs across the MPI processes fails at the end of the simulation; `{e}` is the communication error, such as `collective operation 'allgatherv' failed with MPI error code {code}: {message}`. | See [Communication failures](#communication-failures). |
 | `a peer rank failed simulation; failing on every rank in lockstep`                    | `4`       | Another MPI process fails during the simulation, and this process stops with it.                                                                                                                                                                                                 | Read the error printed under the `rank {rank}:` line of the process that failed first.                                                                                        |
+
+### Non-finite generic-constraint values
+
+A generic constraint whose bound or `active_when` condition reads scenario data
+is evaluated at each solve
+([Scenario data and `if()`](/en/reference/generic-constraints/#scenario-data-and-if)).
+When a present bound side, or a side the condition compares, evaluates to a value
+that is not finite at a solve, as where a divisor reads a load or a capacity that
+is `0`, the run stops with exit `1`: it prints `error: {message}` followed by
+``-> run `novomodelo validate <CASE_DIR>` for a full diagnostic report``.
+`novomodelo validate` does not evaluate these values, so it can accept such a case.
+
+{/* quoted from source: SddpError::NonFiniteGenericConstraint in crates/novomodelo-sddp/src/error.rs and SimulationError::NonFiniteGenericConstraint in crates/novomodelo-sddp/src/simulation/error.rs at novomodelo commit SHA-PENDING */}
+
+| Message | Exit code | When it occurs |
+| ------- | --------- | -------------- |
+| `generic constraint {constraint_id}: {location} evaluates to the non-finite value {value} at stage {stage}, block {block}, iteration {iteration}, scenario {scenario}` | `1` | A training solve; `{stage}` and `{scenario}` are 0-based positions and `{iteration}` is 1-based, `0` for the lower-bound solve. A run without `--quiet` first prints the `Training failed after …` line of [Solver failures](#solver-failures). |
+| `generic constraint {constraint_id}: {location} evaluates to the non-finite value {value} at scenario {scenario_id}, stage {stage_id}, block {block}` | `1` | A solve of the final simulation; `{stage_id}` is the stage id. |
+
+`{location}` is `the lower bound`, `the upper bound` or `the active_when condition`;
+for a condition, `{value}` is the first non-finite side it read. `{block}` is the
+0-based block of the row, `0` for a stage-level row.
+
+**Resolution:** Check the loads and capacities that the named constraint reads at
+that stage, block and scenario, and keep each divisor that reads them away from
+zero.
 
 ### Communication failures
 
