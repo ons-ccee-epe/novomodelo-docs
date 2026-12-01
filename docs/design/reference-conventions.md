@@ -12,7 +12,7 @@ pages of `output/`, `error-codes`, `generic-constraints`, `cli-reference` and `j
 | Consumer               | Reads                                                                              | Section    |
 | ---------------------- | ---------------------------------------------------------------------------------- | ---------- |
 | Reference page authors | every table, heading and fence follows the conventions                             | 2-7        |
-| `check:input-schemas`  | input tables against the 17 bound vendored schemas (`config.json` is not bound)    | 2, 4, 5, 8 |
+| `check:input-schemas`  | input tables against the 18 bound vendored schemas (`config.json` is not bound)    | 2, 4, 5, 8 |
 | `check:type-spelling`  | the Type cell of every input and output table, against the vocabulary of section 4 | 2-5        |
 | `check:error-coverage` | error-codes headings                                                               | 6          |
 | `check:gc-examples`    | generic-constraint fences                                                          | 7          |

@@ -8,6 +8,7 @@ paths:
   - "src/content/docs/**/math/post-study-boundary.md"
   - "src/content/docs/**/entities/generation/thermal-plants.mdx"
   - "src/content/docs/**/entities/water-value.mdx"
+  - "src/content/docs/**/reference/case-format/boundary-conditions.mdx"
 ---
 
 # Spec Patterns — Anticipated Thermals & Discounting
