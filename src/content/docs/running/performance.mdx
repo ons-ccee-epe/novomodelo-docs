@@ -9,9 +9,13 @@ it:
 
 - The **execution layout** — the nodes, the MPI ranks per node, the worker
   threads per rank, the cores each rank runs on and the interconnect — changes
-  how fast a case runs and how much memory each node needs, and nothing else.
-  For one binary on one system image, the numerical outputs are bit-identical
-  at every layout, under the conditions
+  how fast a case runs and how much memory each node needs. It changes the
+  results only through the decisions taken on elapsed time: a `time_limit`
+  stopping rule, and the wall-clock budgets of the HiGHS retry sequence on a
+  solve that HiGHS does not finish at the first attempt
+  ([Solver Safeguards](#solver-safeguards)). For one binary on one system
+  image, the numerical outputs are bit-identical at every layout, under the
+  conditions
   [Verifying your setup](/en/running/hpc-deployment/#verifying-your-setup)
   states.
 - **Study parameters** in `config.json` and in the case change what the case
@@ -81,8 +85,11 @@ explains how to read the printed block. An enumerated backward pass records zero
 The execution layout is how a run is placed on the hardware: the number of
 nodes, the MPI ranks per node, the worker threads per rank (`--threads`), the
 cores each rank's threads run on, and the interconnect between the nodes. A
-layout changes how long a run takes and how much memory each node needs, never
-what it computes, so it can be chosen for time within the memory of the nodes.
+layout changes how long a run takes and how much memory each node needs. What
+a run computes depends on the layout only through the decisions taken on
+elapsed time — a [`time_limit`](/en/running/configuration/#time_limit) stopping
+rule and the retry budgets of [Solver Safeguards](#solver-safeguards) — so a
+layout can be chosen for time within the memory of the nodes.
 [HPC & Cluster Deployment](/en/running/hpc-deployment/#running-under-slurm)
 shows how to launch each layout below.
 
@@ -182,6 +189,14 @@ never sees intermediate failures — only the final solution or a single
 classified solver error. Escalation is capped by a built-in per-attempt iteration
 limit and per-level and overall wall-clock budgets, so a pathological solve
 cannot stall the run indefinitely.
+
+The budgets are wall-clock times. An attempt that ends without an optimal
+solution after more than 15 s (30 s from level 5 on) moves on to the next level,
+whereas the same status reached in less time can end the escalation with a
+solver error, and no new level starts once the escalation has run for 120 s.
+Whether a failing solve returns a solution, and at which level, can therefore
+depend on how fast the node runs it. A solve that HiGHS finishes at the first
+attempt is accepted whatever its time.
 
 How far escalation went on a given solve is recorded in the `retry_level`
 output column (values `0`–`11`) and written to
