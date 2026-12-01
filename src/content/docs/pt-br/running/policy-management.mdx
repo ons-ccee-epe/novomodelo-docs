@@ -714,7 +714,9 @@ falha interrompe a execução:
    `internal:` indica um defeito do Novo Modelo; reporte-o.
 6. **Período sazonal e ordem do PAR.** Quando o estudo declara um ciclo de períodos sazonais, o
    `season_manifest` da origem está presente e concorda com o ciclo de períodos sazonais do estudo,
-   o número de períodos sazonais e as ordens PAR por UHE.
+   o número de períodos sazonais e a quantidade de ordens PAR por UHE. Um valor de ordem
+   PAR que diverge num período sazonal que o estudo alcança não recusa a carga: ele é
+   listado no relatório de reconciliação e os cortes são carregados sem alteração.
 7. **Subconjunto da topologia.** Quando ambos os checkpoints contêm manifesto de entidades, a
    origem precifica toda posição de armazenamento de UHE e toda posição de defasagem de afluência do
    estudo atual.
@@ -768,9 +770,18 @@ de fronteira é rejeitada quando seu `season_manifest`:
   `boundary policy at {path}: hydro {id} has a modeled inflow season/PAR-order entry in the current study but none in the boundary source (the boundary was fitted on a different set of inflow processes)`.
 - **diverge na quantidade de ordens PAR de uma UHE** —
   `boundary policy at {path}: hydro {id} carries {n} PAR orders in the current study but {n} in the boundary source`.
-- **diverge no valor da ordem PAR de um período sazonal** (indicando a UHE e o primeiro
-  período sazonal divergente) —
-  `boundary policy at {path}: hydro {id} PAR order mismatch at season index {season} (the season's 0-based position in the cycle, not its id; study has order {n}, source has order {n})`.
+
+**Diferenças de ordem PAR.** Uma UHE cuja ordem PAR difere entre a origem e o
+estudo num período sazonal que o estudo alcança não é motivo de rejeição: uma
+ordem diferente mantém cada coeficiente de defasagem na sua própria UHE e
+profundidade de defasagem. Cada par UHE–período sazonal assim é listado em
+`par_order_differences` do relatório de reconciliação, como `hydro_id`, `season`
+(a posição do período sazonal no ciclo, a partir de 0, e não seu id),
+`source_order` e `destination_order`, em ordem crescente de `(hydro_id, season)`;
+`destination_inflow_scheme` indica o esquema de amostragem de afluências do
+treinamento do estudo (`in_sample`, `out_of_sample`, `external` ou `historical`).
+Um período sazonal que só os estágios pré-estudo do estudo alcançam não é
+comparado.
 
 O formato do campo `season_manifest` está documentado em
 [Checkpoint da política](/reference/output/policy/#policymanifestbin).
@@ -804,14 +815,19 @@ não tem coeficiente para alguma dessas posições é rejeitado com a mensagem d
 dispara essa extensão, porque seu conjunto final referencia todas as defasagens de seu
 estado mesmo quando não contém cortes. Para encadear a partir de um conjunto intermediário, defina
 `inflow_lags: true` no estágio do estudo de origem que segue o estágio do conjunto de origem.
-Cada estudo data suas próprias defasagens: a defasagem 1 pela data de início do próprio estágio do conjunto,
-e cada defasagem mais profunda pela data de início de um estágio mais atrás na lista
-completa de estágios desse estudo, incluindo os estágios pré-estudo. O estágio do conjunto de origem e
-o último estágio do estudo atual devem, portanto, começar na mesma data, assim como
-cada par de estágios o mesmo número de posições antes deles, até a
-defasagem mais profunda datada pelos dois lados; caso contrário, aplica-se a rejeição por data de defasagem. Em particular, ela
-se aplica sempre que vários estágios do estudo atual, em conjunto, abrangem um estágio da origem
-dentro dessa profundidade.
+Cada estudo data suas próprias defasagens pelos períodos sazonais que elas contêm: a defasagem 1
+pelo primeiro dia do período sazonal do próprio estágio do conjunto (do período anterior a ele quando
+esse estágio deixa seu período aberto), e cada defasagem mais profunda pelo primeiro dia de um
+período sazonal mais atrás no calendário de períodos sazonais, incluindo os períodos pré-estudo.
+Estágios de um mesmo período sazonal, como as semanas de um mês ou um mês parcial, datam suas
+defasagens por esse único período, de modo que dois estudos que dividem os mesmos períodos sazonais
+em estágios diferentes contêm as mesmas datas. A rejeição por data de defasagem se aplica quando as
+defasagens do conjunto de origem e as defasagens finais do estudo atual contêm períodos sazonais
+diferentes, até a defasagem mais profunda datada pelos dois lados. Uma defasagem fica sem data, e é
+associada apenas pela UHE e pela profundidade da defasagem, quando o estudo não tem mapa de períodos
+sazonais, o estágio do conjunto não tem `season_id`, o calendário de períodos sazonais não consegue
+situar a defasagem, ou os estágios do estudo mudam de resolução sazonal (por exemplo, de meses
+para trimestres).
 
 **Comportamento com superconjunto (`strict`).** Quando a origem precifica _mais_ do que o estudo
 modela, as posições excedentes da origem são descartadas na reconciliação em qualquer caso.
@@ -831,11 +847,22 @@ caminhos:
   `Cuts loaded: N (priced at {date})`, `Source: {path}` e uma linha `Reconciliation:`
   `N copied, N fanned out, N filled from storage, N defaulted to 0.0, N dropped`.
 - **`novomodelo validate --json`** emite um objeto de fronteira com os campos `configured`,
-  `boundary_date` e `report`, que contém o relatório completo por família
+  `boundary_date` e `report`, que contém o relatório completo por família,
+  incluindo `par_order_differences` e `destination_inflow_scheme`
   (exemplo resolvido em [Configuração — boundary](/running/configuration/#policyboundary)).
 - **`novomodelo validate`** (modo legível) exibe `boundary policy priced at {date}`
   seguido do resumo de uma linha
   `boundary reconciliation: N copied, N fanned out, N filled from storage, N defaulted to 0.0, N source slots dropped`.
+
+Quando o relatório lista diferenças de ordem PAR, `novomodelo run` e
+`novomodelo validate` seguem a linha de reconciliação com a contagem e os
+cinco primeiros pares, e uma linha `... and N more` além de cinco; os bindings
+Python exibem as mesmas linhas na saída de erro (stderr):
+
+```text
+PAR order differs from the source at {n} hydro-season pair(s); cuts loaded unchanged (destination inflow scheme: {scheme})
+  hydro {id} season {season}: source order {n}, destination order {n}
+```
 
 `novomodelo validate` reconcilia `policy.boundary` apenas quando a execução treina, assim como
 `novomodelo run` só o aplica nesse caso; com `training.enabled` definido como `false`, o
@@ -969,8 +996,9 @@ ausente.
 que permitem que um checkpoint de cortes de fronteira criado externamente faça a ida e volta por
 `write_policy_checkpoint` sem perder a identidade das posições. O marcador de data que uma posição
 contém decorre de sua família. Uma posição `HydroInflowLag` contém
-`reference_date`, o `start_date` de seu estágio passado de referência, codificado como
-`YYYYMMDD`. As famílias com deslocamento à frente (`HydroTransitBucket`,
+`reference_date`, o primeiro dia do período sazonal que a defasagem de profundidade
+`subindex` contém, codificado como `YYYYMMDD`; um estudo que carrega recusa uma data que
+indica outro período, e o valor sentinela deixa a defasagem sem data. As famílias com deslocamento à frente (`HydroTransitBucket`,
 `AnticipatedThermalState`) contêm a janela semiaberta `interval_start`/`interval_end`,
 ambas codificadas como `YYYYMMDD`; uma posição de antecipação a contém apenas enquanto
 detém um compromisso vigente no estágio do conjunto. Um campo de data que não se aplica

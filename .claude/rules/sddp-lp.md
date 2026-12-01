@@ -152,7 +152,14 @@ when empty) as one with no stored bases, as it does for `states/`
 injection reconciles a differing-state-shape source per slot by ENTITY IDENTITY:
 a target storage or inflow-lag slot with no source counterpart is rejected
 (`RebindOp::Reject`), only forward-dated families are relaxed by interval
-overlap, a season cycle or per-hydro PAR order that disagrees is rejected, and
+overlap, a season cycle, season count or per-hydro PAR-order count that
+disagrees is rejected (a differing per-season PAR order value is only listed in
+`BoundaryReconciliationReport::par_order_differences`), a `HydroInflowLag`
+slot's `reference_date` is the first day of the season period the lag holds
+(`lag_period_reference_dates` in `policy/policy_export.rs`; sentinel when the
+system has no season map, the pool stage no `season_id`, the walk stops short,
+or the stages cross a season-resolution step) and two dated lags that differ
+are rejected, and
 the inflow-lag depth the boundary's cuts reference widens the current lag
 state; a source slot for an entity the study does not model is dropped and
 tallied per family (`policy.boundary.strict` rejects the load instead).

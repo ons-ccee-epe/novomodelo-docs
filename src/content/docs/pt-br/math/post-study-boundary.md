@@ -300,13 +300,17 @@ posterior:
   recusada.
 - (b) **Períodos sazonais.** Quando o estudo declara um mapa de períodos sazonais, a origem tem
   o mesmo ciclo de períodos sazonais e o mesmo número de períodos sazonais e, para toda usina
-  cuja afluência o estudo modela, uma entrada com a mesma ordem PAR em toda
-  período sazonal em que o estudo a modela; caso contrário, a carga é recusada.
+  cuja afluência o estudo modela, uma entrada com a mesma quantidade de ordens PAR;
+  caso contrário, a carga é recusada. Uma ordem PAR que diverge num período sazonal
+  que o estudo alcança não recusa a carga: todo coeficiente de defasagem mantém sua
+  própria usina e profundidade de defasagem, e a divergência é reportada.
 - (c) **Correspondência de armazenamentos e defasagens.** Toda coordenada de armazenamento do
   estado terminal do estudo tem uma contraparte na origem para o mesmo reservatório, e
   toda coordenada de defasagem AR tem uma para a mesma usina e profundidade de defasagem que, quando
-  ambos os lados a datam, se refere ao mesmo período passado; caso contrário, a carga é
-  recusada. Um conjunto só precifica uma dimensão de armazenamento ou de defasagem AR quando a
+  ambos os lados a datam, se refere ao mesmo período sazonal passado; caso contrário, a
+  carga é recusada. Uma defasagem é datada pelo período sazonal que contém, de modo que
+  dois estudos que dividem os mesmos períodos sazonais em estágios diferentes, como as
+  semanas de um mês ou um mês parcial, datam suas defasagens da mesma forma. Um conjunto só precifica uma dimensão de armazenamento ou de defasagem AR quando a
   projeção do corte que define sua dimensão, a seleção de seu estágio sucessor, a inclui
   ([Aumento do espaço de estados — Projeção do estado dos cortes](/math/state-augmentation#7-projecao-de-estado-do-corte));
   o conjunto final sempre a inclui, de modo que um conjunto de origem intermediário escolhido sob uma
