@@ -679,25 +679,39 @@ quando algum deck é recusado (uma linha `DECK: motivo` no stderr por recusa) e
 
 Os ids pós-estudo continuam a sequência de estágios do estudo: primeiro os
 estágios térmicos, depois os de água, cada lista em ordem de `start_date`. Um
-caso com tempo de viagem da água e sem `water_bucket_stages` recebe o calendário
-de água que o leitor obsoleto resolve.
+caso com tempo de viagem da água cujo `post_study_stages.json` usa a grafia
+`stages`, ou que não tem `post_study_stages.json`, recebe o calendário de água
+que o leitor obsoleto resolve.
 
 O script recusa um deck, e o deixa intacto, quando:
 
 - ele mistura o `boundary_conditions.json` com os arquivos obsoletos;
 - o `stages.json` declara uma lista `post_study_*` ao lado dos arquivos obsoletos;
-- o próprio leitor obsoleto o recusa: um valor de armazenamento no vetor errado,
-  um calendário pós-estudo malformado ou um `post_study_stage_index` fora do
+- o deck já é recusado com os arquivos obsoletos: uma chave desconhecida no
+  `initial_conditions.json`, um valor de armazenamento no vetor errado, um
+  `post_study_stages.json` que declara `stages` junto com `thermal_stages` ou
+  `water_bucket_stages`, estágios térmicos sem `thermal_bounds` ou o inverso, um
+  `start_date` pós-estudo ilegível ou um `post_study_stage_index` fora do
   intervalo;
+- o `post_study_stages.json` não usa a grafia `stages` e não declara
+  `water_bucket_stages`, em um caso com tempo de viagem da água;
 - uma usina hidrelétrica tem um valor de armazenamento que um único `storage_hm3`
   não comporta;
+- um id de usina hidrelétrica em `storage`, `filling_storage`,
+  `recent_observations` ou `past_defluences`, ou um id de usina termelétrica em
+  `thermal_bounds`, não está declarado em `system/`;
 - um estágio pós-estudo não tem um número inteiro de dias. O script nunca
-  arredonda uma duração, então esse deck permanece nos arquivos obsoletos.
+  arredonda uma duração: defina à mão cada `duration_hours` desse tipo como
+  múltiplo de 24 e execute o script.
+
+O script não verifica onde um calendário pós-estudo começa nem se seus estágios
+são contíguos: esse calendário é gravado como está, e a validação o reporta no
+`stages.json`.
 
 Os cortes e todas as saídas de um caso migrado são idênticos aos do caso
 obsoleto, exceto em um caso com tempo de viagem da água: o
-`policy/cuts/*.bin` data os slots dos baldes de trânsito além do horizonte, onde
-o deck obsoleto grava uma data provisória.
+`policy/cuts/*.bin` data as parcelas de água em trânsito (in-transit buckets) além
+do horizonte, onde o deck obsoleto grava uma data provisória.
 
 ---
 

@@ -675,18 +675,32 @@ error.
 
 The post-study ids continue the study's stage sequence: thermal stages first,
 then water stages, each in `start_date` order. A case with a water travel time
-and no `water_bucket_stages` gets the water calendar the deprecated reader
-resolves to.
+whose `post_study_stages.json` uses the `stages` spelling, or that has no
+`post_study_stages.json`, gets the water calendar the deprecated reader resolves to.
 
 The script refuses a deck, and leaves it untouched, when:
 
 - it mixes `boundary_conditions.json` with the deprecated files;
 - `stages.json` declares a `post_study_*` list beside the deprecated files;
-- the deprecated reader itself refuses it: a storage value in the wrong array,
-  a malformed post-study calendar, or a `post_study_stage_index` out of range;
+- the deck is already refused with the deprecated files: an unknown key in
+  `initial_conditions.json`, a storage value in the wrong array, a
+  `post_study_stages.json` that declares `stages` together with `thermal_stages`
+  or `water_bucket_stages`, thermal stages without `thermal_bounds` or the
+  reverse, an unparsable post-study `start_date`, or a `post_study_stage_index`
+  out of range;
+- `post_study_stages.json` does not use the `stages` spelling and declares no
+  `water_bucket_stages`, in a case with a water travel time;
 - a hydro has a storage value that one `storage_hm3` cannot hold;
+- a hydro id in `storage`, `filling_storage`, `recent_observations` or
+  `past_defluences`, or a thermal id in `thermal_bounds`, is not declared in
+  `system/`;
 - a post-study stage is not a whole number of days. The script never rounds a
-  duration, so such a deck stays on the deprecated files.
+  duration: set each such `duration_hours` to a multiple of 24 by hand, then run
+  the script.
+
+The script does not check where a post-study calendar starts or whether its
+stages are contiguous: such a calendar is written as it is, and validation
+reports it on `stages.json`.
 
 Cuts and all outputs of a migrated case are identical to those of the deprecated
 case, except in a case with a water travel time: `policy/cuts/*.bin` dates the
