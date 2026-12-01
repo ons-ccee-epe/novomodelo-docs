@@ -387,7 +387,7 @@ combine:
 
 ### `training.parallelism`
 
-Groups the result-preserving worker-scheduling knobs that shape how backward-pass work is distributed across workers, alongside the algorithm-semantics fields at the `training` root.
+Groups the settings that shape how backward-pass work is distributed across workers. The cut set and the training lower bound do not depend on the worker count or on the order in which workers claim the work units. The scheduler and the block size set how the openings of each trial point chain their warm starts, so, like the other [study parameters that change the time](/en/running/performance/#study-parameters-that-change-the-time), changing either can change the results as well as the time.
 
 `backward_scheduler` selects how backward-pass work units are claimed by workers. It is tagged on `method`; supplying a field that does not belong to the selected method is a load-time error (`deny_unknown_fields`), not a silently ignored key.
 
@@ -411,7 +411,7 @@ Groups the result-preserving worker-scheduling knobs that shape how backward-pas
 Within a stage, opening-blocks are claimed **hardest-first**: blocks are ranked by the previous iteration's mean simplex-pivot cost per `(stage, block)`, descending (ties broken by ascending block index; the first iteration, and any block with no prior data, sort last). This claim order changes only which worker processes which block, and when — it is **result-neutral**: the produced cut set and the training lower bound are identical to canonical-order claiming.
 
 :::caution[Interaction with the dynamic method]
-If the [`dynamic` selection method](#trainingcut_selection) is set (`cut_selection.selection.method = "dynamic"`), the `by_node` scheduler falls back to `by_scenario` scheduling from that method's `start_iteration` (default `2`) onward, so `by_node` has no effect from that point on. No warning is emitted. The method is **not** the default — this caveat applies only when it is set. See [Performance Accelerators](/en/running/performance/) for the detailed tuning treatment of `by_node`.
+If the [`dynamic` selection method](#trainingcut_selection) is set (`cut_selection.selection.method = "dynamic"`), the `by_node` scheduler falls back to `by_scenario` scheduling from that method's `start_iteration` (default `2`) onward, so `by_node` has no effect from that point on. No warning is emitted. The method is **not** the default — this caveat applies only when it is set. [By-Node Scheduling](/en/running/performance/#by-node-scheduling) describes how `by_node` splits and chains the backward work.
 :::
 
 Example — default (`by_scenario`; no `parallelism` block needed):
@@ -449,7 +449,7 @@ Controls the row-management pipeline for the row pool of each stage. The
 pipeline has up to two passes: a selection method and a per-stage cap on active
 rows. Deactivating a row removes it from the stage LPs and keeps it in the pool.
 For a detailed explanation of each pass, see
-[Performance Accelerators](/en/running/performance/#cut-management-pipeline) and, for the selection methods themselves, [Cut Management](/en/math/cut-management/).
+[Performance and Tuning — Cut Management Pipeline](/en/running/performance/#cut-management-pipeline) and, for the selection methods themselves, [Cut Management](/en/math/cut-management/).
 
 The block has two always-on knobs at the top level plus a `selection`
 sub-object that chooses the method and carries only that method's parameters.
