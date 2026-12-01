@@ -22,9 +22,10 @@ de cada UHE, e as janelas comprometidas e os limites de custo e de geração pó
 | `hydros`   | array | Não         | `[]`   | —        | Uma entrada por UHE com dados de contorno (veja abaixo); uma UHE sem eles pode ser omitida |
 | `thermals` | array | Não         | `[]`   | —        | Uma entrada por UTE com dados de contorno (veja abaixo); uma UTE sem eles pode ser omitida |
 
-Os identificadores de usina são únicos em cada lista. Um identificador que não corresponde a nenhuma usina declarada em
-`system/hydros.json` ou `system/thermals.json` é recusado na validação (`referential.1`), e uma chave desconhecida em
-qualquer ponto do arquivo é um `[ParseError]`. O carregador ordena as listas e suas janelas após a leitura, de modo que a
+Os identificadores de usina são únicos em cada lista. Uma entrada de uma usina não declarada em `system/hydros.json` ou
+`system/thermals.json` é recusada na validação quando traz valores: como `InvalidReference` (`referential.1`), exceto
+uma UTE com `commitments`, que é um [`BusinessRuleViolation`](/reference/error-codes/#compromisso-de-despacho-em-termica-nao-antecipada).
+Uma entrada sem valores é ignorada. Uma chave desconhecida em qualquer ponto do arquivo é um `[ParseError]`. O carregador ordena as listas e suas janelas após a leitura, de modo que a
 ordem de declaração não altera os resultados.
 
 **Campos das entradas de `hydros[]`:**
@@ -93,7 +94,7 @@ rejeitado. Não há alternativa para cobertura incompleta. As janelas não podem
 | `thermals[].commitments`       | array   | Não         | `[]`   | —        | Janelas de MW comprometidos decididas antes do estudo, dentro do estudo ou além do horizonte (veja abaixo) |
 | `thermals[].post_study_bounds` | array   | Não         | `[]`   | —        | Limites de custo e de geração por estágio pós-estudo que o estudo decide (veja abaixo) |
 
-Uma UTE com antecipação de despacho ainda precisa declarar seus `commitments`.
+Uma UTE com antecipação de despacho declara seus `commitments`; uma sem eles é um [`BusinessRuleViolation`](/reference/error-codes/#janela-de-compromisso-ausente-em-termica-antecipada).
 
 **`commitments`** fornecem a potência comprometida em MW, decidida externamente, de uma termelétrica com antecipação de
 despacho — toda entrega que a usina **decidiu antes do início do estudo**, seja ela concretizada dentro do horizonte
@@ -128,7 +129,7 @@ pós-estudo pelo seu `id` no calendário `post_study_thermal_stages` de `stages.
 
 | Nome                                          | Tipo    | Obrigatório | Padrão | Unidades | Descrição |
 | --------------------------------------------- | ------- | ----------- | ------ | -------- | --------- |
-| `thermals[].post_study_bounds[].stage_id`     | integer | Sim         | —      | —        | Identificador de uma entrada de `post_study_thermal_stages`; no máximo uma vez por usina |
+| `thermals[].post_study_bounds[].stage_id`     | integer | Sim         | —      | —        | Identificador de uma entrada de `post_study_thermal_stages`, que decorre dos ids de estágio do estudo; no máximo uma vez por usina |
 | `thermals[].post_study_bounds[].cost_per_mwh` | number  | Sim         | —      | USD/MWh  | Custo de combustível neste estágio; finito |
 | `thermals[].post_study_bounds[].min_mw`       | number  | Sim         | —      | MW       | Limite inferior da potência entregue neste estágio; finito |
 | `thermals[].post_study_bounds[].max_mw`       | number  | Sim         | —      | MW       | Limite superior da potência entregue neste estágio; finito e `>= min_mw` |

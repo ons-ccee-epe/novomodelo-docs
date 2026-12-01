@@ -22,8 +22,10 @@ the committed windows and post-study cost and generation bounds for each thermal
 | `hydros`   | array | No       | `[]`    | —     | One entry per hydro with boundary data (see below); a hydro with none may be left out        |
 | `thermals` | array | No       | `[]`    | —     | One entry per thermal with boundary data (see below); a thermal with none may be left out    |
 
-Plant ids are unique in each list. An id that names no plant declared in `system/hydros.json` or `system/thermals.json`
-is refused at validation (`referential.1`), and an unknown key anywhere in the file is a `[ParseError]`. The loader
+Plant ids are unique in each list. An entry for a plant that `system/hydros.json` or `system/thermals.json` does not
+declare is refused at validation when it carries values: as an `InvalidReference` (`referential.1`), except a thermal
+with `commitments`, which is a [`BusinessRuleViolation`](/en/reference/error-codes/#commitment-on-a-non-anticipated-thermal).
+An entry with no values is ignored. An unknown key anywhere in the file is a `[ParseError]`. The loader
 sorts the lists and their windows after reading, so declaration order does not change the results.
 
 **`hydros[]` entry fields:**
@@ -90,7 +92,7 @@ coverage. Windows must not overlap; adjacent windows are accepted.
 | `thermals[].commitments`       | array   | No       | `[]`    | —     | Committed MW windows decided before the study, in-study or past the horizon (see below)                       |
 | `thermals[].post_study_bounds` | array   | No       | `[]`    | —     | Cost and generation bounds per post-study stage the study decides (see below)                                 |
 
-An anticipated thermal must still declare its `commitments`.
+An anticipated thermal declares its `commitments`; one without them is a [`BusinessRuleViolation`](/en/reference/error-codes/#missing-commitment-window-on-an-anticipated-thermal).
 
 **`commitments`** supply the externally decided committed MW rate for an anticipated thermal plant — every delivery the
 plant **decided before the study begins**, whether that delivery matures inside the horizon (seeding its ring slot at
@@ -122,7 +124,7 @@ mechanics the windows tile against.
 
 | Name                                           | Type    | Required | Default | Units | Description                                                                                  |
 | ---------------------------------------------- | ------- | -------- | ------- | ----- | -------------------------------------------------------------------------------------------- |
-| `thermals[].post_study_bounds[].stage_id`      | integer | Yes      | —       | —     | Id of an entry of `post_study_thermal_stages`; at most once per plant                        |
+| `thermals[].post_study_bounds[].stage_id`      | integer | Yes      | —       | —     | Id of an entry of `post_study_thermal_stages`, which follows from the study's stage ids; at most once per plant |
 | `thermals[].post_study_bounds[].cost_per_mwh`  | number  | Yes      | —       | USD/MWh | Fuel cost at this stage; finite                                                              |
 | `thermals[].post_study_bounds[].min_mw`        | number  | Yes      | —       | MW    | Lower bound of the delivered MW rate at this stage; finite                                   |
 | `thermals[].post_study_bounds[].max_mw`        | number  | Yes      | —       | MW    | Upper bound of the delivered MW rate at this stage; finite and `>= min_mw`                   |

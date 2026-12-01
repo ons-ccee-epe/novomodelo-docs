@@ -222,8 +222,8 @@ que viola a regra é um erro [`BusinessRuleViolation`](/reference/error-codes/#b
 Duas listas opcionais datam os compromissos que um estudo decide dentro do horizonte e entrega depois dele.
 `post_study_thermal_stages` data as entregas das térmicas; `post_study_water_stages` data as parcelas de água em
 trânsito entre usinas. Os estágios existem apenas para a fronteira: nunca são despachados, não têm patamares,
-aberturas, medida de risco nem período sazonal, e nunca carregam cortes de Benders. Cada entrada tem o mesmo formato
-de uma entrada de `pre_study_stages[]`, e `end_date` é exclusiva. Os limites de custo e de entrega por térmica que
+aberturas, medida de risco nem período sazonal, e nunca carregam cortes de Benders. Cada entrada contém apenas `id`,
+`start_date` e uma `end_date` exclusiva. Os limites de custo e de entrega por térmica que
 esses estágios precificam ficam em `thermals[].post_study_bounds`, na [página de condições de contorno](/reference/case-format/boundary-conditions/#boundary_conditionsjson).
 
 | Nome                                 | Tipo    | Obrigatório | Padrão | Unidades | Descrição                                                                                              |
@@ -242,13 +242,15 @@ Uma entrada com qualquer outra chave é um erro [`ParseError`](/reference/error-
 As regras que valem entre as listas:
 
 - Os ids de estágio são únicos entre os estágios pré-estudo, os estágios do estudo e as duas listas pós-estudo.
-- Cada lista é ordenada por `start_date` após a leitura, e um `start_date` repetido na mesma lista é recusado.
 - O primeiro estágio de cada lista começa no fim do horizonte do estudo, e o `end_date` de cada estágio é igual ao
   `start_date` do seguinte. Um calendário que viola isso é um erro [`BusinessRuleViolation`](/reference/error-codes/#businessruleviolation).
 - Um id que colide com outro estágio, um id térmico fora da sequência acima, um id de água igual ou abaixo de um id do
   estudo e um `start_date` repetido são recusados na carga como [`SchemaViolation`](/reference/error-codes/#schemaviolation).
+- Um id térmico é derivado, não escolhido: acrescentar um estágio ao estudo, ou um estágio térmico antes de outro, desloca
+  os ids térmicos seguintes, e cada `thermals[].post_study_bounds[].stage_id` em `boundary_conditions.json` deve
+  acompanhá-los. Um id de água só precisa ser único e maior que todo id de estágio do estudo; nada mais se refere a ele.
 - O calendário da água deve cobrir o maior `travel_time_hours` de qualquer UHE; o calendário térmico deve alcançar todo
-  estágio pós-estudo que o prazo de uma térmica antecipada alcança.
+  estágio pós-estudo que a antecedência de uma UTE com antecipação de despacho alcança.
 - Uma lista `post_study_*` em um caso que usa o `initial_conditions.json` obsoleto é um erro
   [`BusinessRuleViolation`](/reference/error-codes/#businessruleviolation).
 

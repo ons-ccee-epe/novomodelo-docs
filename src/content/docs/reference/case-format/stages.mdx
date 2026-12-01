@@ -221,8 +221,8 @@ stage that breaks the rule is a [`BusinessRuleViolation`](/en/reference/error-co
 Two optional lists date the commitments that a study decides inside its horizon and delivers after it.
 `post_study_thermal_stages` dates thermal deliveries; `post_study_water_stages` dates the slots of water in
 transit between plants. The stages are boundary-only: they are never dispatched, carry no blocks, openings,
-risk measure or season, and never carry Benders cuts. Each entry has the same shape as a `pre_study_stages[]`
-entry, and `end_date` is exclusive. The per-thermal cost and delivery bounds that these stages price live in
+risk measure or season, and never carry Benders cuts. Each entry holds only `id`, `start_date` and an
+exclusive `end_date`. The per-thermal cost and delivery bounds that these stages price live in
 `thermals[].post_study_bounds` on the [boundary conditions page](/en/reference/case-format/boundary-conditions/#boundary_conditionsjson).
 
 | Name                                 | Type    | Required | Default | Units | Description                                                                                          |
@@ -241,11 +241,13 @@ An entry with any other key is a [`ParseError`](/en/reference/error-codes/#parse
 The rules that hold across the lists:
 
 - Stage ids are unique across the pre-study stages, the study stages and both post-study lists.
-- Each list is sorted by `start_date` after reading, and a repeated `start_date` within a list is refused.
 - The first stage of each list starts at the study horizon end, and each stage's `end_date` equals the next stage's
   `start_date`. A calendar that breaks this is a [`BusinessRuleViolation`](/en/reference/error-codes/#businessruleviolation) error.
 - An id that collides with another stage, a thermal id off the sequence above, a water id at or below a study id, and a
   repeated `start_date` are refused at load as a [`SchemaViolation`](/en/reference/error-codes/#schemaviolation).
+- A thermal id is derived, not chosen: adding a study stage, or a thermal stage before another, shifts the later thermal
+  ids, and each `thermals[].post_study_bounds[].stage_id` in `boundary_conditions.json` must shift with them. A water id
+  only has to be unique and above every study stage id; nothing else refers to it.
 - The water calendar must cover the largest `travel_time_hours` of any hydro; the thermal calendar must reach every
   post-study stage that an anticipated thermal's lead reaches.
 - A `post_study_*` list in a case that uses the deprecated `initial_conditions.json` is a
