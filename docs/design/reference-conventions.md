@@ -12,7 +12,7 @@ pages of `output/`, `error-codes`, `generic-constraints`, `cli-reference` and `j
 | Consumer               | Reads                                                                              | Section    |
 | ---------------------- | ---------------------------------------------------------------------------------- | ---------- |
 | Reference page authors | every table, heading and fence follows the conventions                             | 2-7        |
-| `check:input-schemas`  | input tables against the 17 bound vendored schemas (`config.json` is not bound)    | 2, 4, 5, 8 |
+| `check:input-schemas`  | input tables against the 18 bound vendored schemas (`config.json` is not bound)    | 2, 4, 5, 8 |
 | `check:type-spelling`  | the Type cell of every input and output table, against the vocabulary of section 4 | 2-5        |
 | `check:error-coverage` | error-codes headings                                                               | 6          |
 | `check:gc-examples`    | generic-constraint fences                                                          | 7          |
@@ -118,7 +118,7 @@ and differ from the names a user sees in the load error.
 
 The `(nullable)` suffix is for input tables only, which have no Nullable column; an output table writes the plain name and states nullability in its Nullable column.
 
-JSON fields use JSON Schema type keywords, as the 18 vendored input schemas (`public/schemas/*.schema.json`) do. The
+JSON fields use JSON Schema type keywords, as the 19 vendored input schemas (`public/schemas/*.schema.json`) do. The
 nullable form below applies to input tables only; output tables state nullability in the Nullable column.
 
 | Name              | Meaning                                                                                                                                                                                   |
