@@ -68,7 +68,7 @@ plant is documented in the
 the directional-cost fallback is described under
 [Directional evaporation and withdrawal costs](#directional-evaporation-and-withdrawal-costs).
 
-### Bus `deficit_segments` — Two-Tier Resolution
+### Bus `deficit_segments` — Curve and Depth Overrides
 
 Deficit is priced through a piecewise-linear cost curve rather than a single
 flat value. Each segment is a `{ depth_mw, cost }` pair; segments are
@@ -84,16 +84,23 @@ cumulative — the first `depth_mw` MW of unmet demand cost the first segment's
 
 The last segment is unbounded, so the load balance always has a solution
 whatever the shortfall. The field rules (a non-empty list, positive and strictly
-increasing costs, and a last `depth_mw` of `null`) are under
+increasing costs, a finite `depth_mw` of `0` or more on every segment but the
+last, and a last `depth_mw` of `null`) are under
 [`penalties.json`](/en/reference/case-format/penalties/#penaltiesjson) and
 [`system/buses.json`](/en/reference/case-format/system/#systembusesjson).
 
-`deficit_segments` resolves from exactly two sources and does **not** support
-stage-level overrides:
+The curve of a bus resolves from exactly two sources:
 
 1. **Bus-level override** — the `deficit_segments` array on the bus object in
    `system/buses.json`.
 2. **Global default** — the `bus.deficit_segments` array in `penalties.json`.
+
+The depths of that curve may then be set per stage, or per block, in
+`constraints/penalty_overrides_bus_deficit.parquet`. At a block, the rows set for
+that block apply; without them, the stage-wide rows of the stage apply; without
+either, the curve applies as declared. The file carries depths only, so every
+segment keeps the cost of the curve, and the rows of one stage or block list
+every segment of the curve (see the Inputs & Outputs tab).
 
 `excess_cost` resolves through a different pair of tiers: there is no
 bus-level `excess_cost` override, but the global default may be refined per
@@ -121,7 +128,7 @@ tiers differ per field, so this is a lookup table, not a single uniform rule:
 
 | Penalty field                                | Stage-level override                          | Entity-level override                                                          | Global default                                              |
 | ----------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `bus.deficit_segments`                          | not supported                                     | `buses[].deficit_segments`                                                          | `penalties.json` → `bus.deficit_segments`                     |
+| `bus.deficit_segments`                          | `penalty_overrides_bus_deficit.parquet` (depths only, per stage or block) | `buses[].deficit_segments`                                                          | `penalties.json` → `bus.deficit_segments`                     |
 | `bus.excess_cost`                                | `penalty_overrides_bus.parquet`                   | not supported                                                                       | `penalties.json` → `bus.excess_cost`                          |
 | `line.exchange_cost`                             | `penalty_overrides_line.parquet`                  | `lines[].exchange_cost`                                                             | `penalties.json` → `line.exchange_cost`                       |
 | `hydro.*`                       | `penalty_overrides_hydro.parquet`        | `hydros[].penalties` — see the [System Element Modeling Overview](/en/math/system-elements#implementation-in-novomodelo) Configure tab | `penalties.json` → `hydro.*`                                  |

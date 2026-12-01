@@ -196,7 +196,7 @@ Cost coefficients use $c$ with a superscript naming the cost type.
 | --------------- | ----------- | -------------------------------------------------------- |
 | $D_{b,k}$       | MW          | Load at bus $b$, block $k$                               |
 | $c^{def}_{b,s}$ | \$/MWh      | Deficit cost at bus $b$, segment $s$                     |
-| $\bar{d}_{b,s}$ | MW          | Deficit segment depth                                    |
+| $\bar{d}_{b,k,s}$ | MW          | Deficit segment depth at block $k$                       |
 | $c^{exc}_b$     | \$/MWh      | Excess generation cost                                   |
 | $c^{th}_j$ | \$/MWh | Marginal cost of thermal plant $j$ |
 | $c^{spill}_h$   | \$/(m³/s·h) | Spillage cost                                            |
@@ -337,7 +337,7 @@ Per-block variables are indexed by $k \in \mathcal{K}$:
 
 | Variable         | Domain                         | Units | Description                                                                                                                                   |
 | ---------------- | ------------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| $\delta_{b,k,s}$ | $[0, \bar{d}_{b,s}]$           | MW    | Deficit at bus $b$, segment $s$                                                                                                               |
+| $\delta_{b,k,s}$ | $[0, \bar{d}_{b,k,s}]$         | MW    | Deficit at bus $b$, block $k$, segment $s$                                                                                                     |
 | $\epsilon_{b,k}$ | $\geq 0$                       | MW    | Excess generation at bus $b$                                                                                                                  |
 | $f^+_{n,k}$   | $[0, \bar{F}^+_n]$          | MW    | Direct flow on line $n$                                                                                                                    |
 | $f^-_{n,k}$   | $[0, \bar{F}^-_n]$          | MW    | Reverse flow on line $n$                                                                                                                   |
