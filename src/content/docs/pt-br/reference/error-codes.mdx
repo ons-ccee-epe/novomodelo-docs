@@ -366,6 +366,29 @@ recusado no campo
 <name> must be finite and > 0.0, got <value> for hydro_id <id>
 ```
 
+A curva de déficit de um barramento também é verificada sob este tipo: em
+`system/buses.json` no campo `buses[<i>].deficit_segments[<j>].depth_mw`, e em
+`penalties.json` em `bus.deficit_segments[<j>].depth_mw`. Todo segmento, exceto o
+último, exige um `depth_mw` finito de `0` ou mais, e o último exige `null`. Uma
+curva reporta só o seu primeiro defeito, e as verificações de custo são feitas
+antes das verificações de profundidade dos segmentos anteriores ao último. Cada
+mensagem de profundidade é impressa como
+`[SchemaViolation] <file>: field <field>: <message>`:
+
+{/* quoted from source: check_deficit_curve in crates/novomodelo-io/src/deficit_curve.rs at novomodelo commit SHA-PENDING */}
+
+```text
+the last deficit segment must have depth_mw: null (uncapped final segment)
+only the last deficit segment may have depth_mw: null
+depth_mw must be >= 0.0, got <d>
+```
+
+Um `bus_id`, `stage_id` ou `segment_index` `null` em
+`constraints/penalty_overrides_bus_deficit.parquet` é recusado no campo
+`penalty_overrides_bus_deficit[<row>].<column>`, em que `<row>` conta as linhas do
+arquivo a partir de `0`, com a mensagem `value must not be null`; veja
+[`constraints/penalty_overrides_bus_deficit.parquet`](/reference/case-format/penalties/#constraintspenalty_overrides_bus_deficitparquet).
+
 #### Regras de carga da configuração
 
 A carga de `config.json` recusa os valores abaixo; cada um imprime uma linha `[SchemaViolation] config.json: field <field>: <message>`, e ambos os comandos encerram com código `1`.
@@ -981,6 +1004,17 @@ Uma hidrelétrica cuja lista de influências de `tailrace_flow` cita uma hidrel�
 [InvalidReference] system/hydros.json (Hydro 3): Hydro 3 references non-existent Hydro 200 via field 'tailrace_flow.incremental_inflow_influences.hydro_id'
 ```
 
+Uma linha de `constraints/penalty_overrides_bus_deficit.parquet` cujo `bus_id` não
+está em `system/buses.json`, reportada uma vez por barramento não declarado; `<i>` é
+a posição da primeira linha do barramento depois de ordenadas as linhas por
+`bus_id`, `stage_id`, `block_id` e `segment_index`:
+
+{/* quoted from source: BUS_DEFICIT_OVERRIDE_ROW_BUS and emit_dangling_ref_at in crates/novomodelo-io/src/validation/referential.rs at novomodelo commit SHA-PENDING */}
+
+```text
+[InvalidReference] constraints/penalty_overrides_bus_deficit.parquet (BusDeficitOverrideRow[<i>]): BusDeficitOverrideRow[<i>] references non-existent Bus <id> via field 'bus_id'
+```
+
 **Solução:** Adicione a entidade referenciada ao seu arquivo de cadastro ou
 corrija o ID no arquivo que a referencia. Verifique todas as referências de ID:
 `unit_groups[].bus_id`, `thermals.bus_id`, `lines.source_bus_id`,
@@ -1034,7 +1068,12 @@ Três situações emitem este tipo: um `id` de grupo de unidades geradoras decla
 (os ids de grupos de unidades são únicos dentro da usina, não globalmente); um `id` de nó do grafo da política (policy graph)
 declarado duas vezes em `policy_graph.nodes[]` de `stages.json`; e duas linhas de um
 arquivo de sobrescrita `constraints/*_bounds.parquet` que definem a mesma coluna para a
-mesma entidade, estágio e patamar. Um `id` de entidade declarado duas vezes em um arquivo de cadastro,
+mesma entidade, estágio e patamar, duas linhas de
+`constraints/penalty_overrides_bus.parquet`, `penalty_overrides_line.parquet`,
+`penalty_overrides_hydro.parquet` ou `penalty_overrides_ncs.parquet` que definem a
+mesma coluna para a mesma entidade e o mesmo estágio, ou duas linhas de
+`constraints/penalty_overrides_bus_deficit.parquet` que definem o mesmo
+`segment_index` para o mesmo barramento, estágio e patamar. Um `id` de entidade declarado duas vezes em um arquivo de cadastro,
 como dois barramentos com o mesmo `id` em `system/buses.json`, é um
 [`SchemaViolation`](#schemaviolation), e não um `DuplicateId`; veja o
 exemplo dos dois barramentos naquela seção.
@@ -1047,8 +1086,29 @@ exemplo dos dois barramentos naquela seção.
 [DuplicateId] system/hydros.json (Hydro 0): Hydro 0: unit group id 0 is declared more than once; unit group ids must be unique within a plant
 ```
 
+Duas linhas de `constraints/penalty_overrides_bus_deficit.parquet` que definem o
+segmento 1 do barramento 1 para o estágio 1 inteiro; um segmento repetido é
+reportado uma vez, qualquer que seja o número de linhas que o repetem:
+
+{/* quoted from source: check_duplicate_bus_deficit_rows in crates/novomodelo-io/src/validation/semantic/block_bounds.rs at novomodelo commit SHA-PENDING */}
+
+```text
+[DuplicateId] constraints/penalty_overrides_bus_deficit.parquet (bus_id=1, stage_id=1): Bus 1: penalty_overrides_bus_deficit sets depth_mw of segment_index=1 twice for stage_id=1, stage-wide
+```
+
+Duas linhas de `constraints/penalty_overrides_bus.parquet` que definem o `excess_cost` do
+barramento 1 no estágio 0:
+
+{/* quoted from source: check_duplicate_penalty_override_rows and check_row_columns in crates/novomodelo-io/src/validation/semantic/block_bounds.rs at novomodelo commit SHA-PENDING */}
+
+```text
+[DuplicateId] constraints/penalty_overrides_bus.parquet (bus_id=1, stage_id=0): Bus 1: penalty_overrides_bus sets excess_cost twice for stage_id=0, stage-wide
+```
+
 **Solução:** Renomeie o `id` repetido do grupo de unidades ou do nó, ou remova ou mescle
-as linhas de sobrescrita de limites que definem a mesma coluna duas vezes.
+as linhas de sobrescrita de limites que definem a mesma coluna duas vezes, as linhas de
+substituição de penalidades que definem o mesmo custo duas vezes e as
+linhas de substituição de déficit que repetem um segmento.
 
 ---
 
@@ -1094,6 +1154,8 @@ também é reportado sob este tipo — veja
 [Armazenamento inicial recusado na carga](#armazenamento-inicial-recusado-na-carga).
 Uma hidrelétrica cujo `spillage.min_spillage_m3s` excede o seu `spillage.max_spillage_m3s` também é reportada sob este tipo — veja
 [Limites de vertimento da entidade invertidos](#limites-de-vertimento-da-entidade-invertidos).
+Uma chave de `constraints/penalty_overrides_bus_deficit.parquet` cujas profundidades violam as regras da curva de déficit também é reportada sob este tipo — veja
+[Curva inválida na substituição de déficit do barramento](#curva-invalida-na-substituicao-de-deficit-do-barramento).
 
 #### Linha de limites de restrição genérica sem nenhum extremo e sem resto afim
 
@@ -1282,6 +1344,48 @@ max_storage_hm3]`. Veja a
 [referência de `boundary_conditions.json`](/reference/case-format/boundary-conditions/#boundary_conditionsjson).
 Para o `initial_conditions.json` obsoleto, mova a entrada para o array que corresponde à configuração de `filling` da hidrelétrica; o script de conversão recusa o caso até que ela seja movida ([Conversão de casos](/running/case-conversion/)).
 
+#### Curva inválida na substituição de déficit do barramento
+
+**Quando ocorre:** Uma chave `(bus_id, stage_id, block_id)` de
+`constraints/penalty_overrides_bus_deficit.parquet` lista uma vez cada índice de
+segmento do barramento e não tem linha repetida, mas suas profundidades, tomadas
+com os custos dos segmentos do barramento, violam uma regra da curva de déficit:
+um segmento anterior ao último tem `depth_mw` `null`, negativo ou não finito, ou o
+último segmento tem um `depth_mw` diferente de `null`. Cada chave reporta o seu
+primeiro defeito. Uma chave recusada como
+[chave incompleta](#chave-incompleta-na-substituicao-de-deficit-do-barramento) ou
+por um segmento repetido ([`DuplicateId`](#duplicateid)) não é verificada.
+
+**Campos:**
+
+{/* quoted from source: check_override_curves and key_site in crates/novomodelo-io/src/validation/semantic/bus_deficit_overrides.rs and check_deficit_curve in crates/novomodelo-io/src/deficit_curve.rs at novomodelo commit SHA-PENDING */}
+
+| Campo         | Descrição |
+| ------------- | ----------- |
+| `description` | Contém uma linha `[InvalidValue] constraints/penalty_overrides_bus_deficit.parquet (bus_id=<id>, stage_id=<s>): Bus <id>: penalty_overrides_bus_deficit curve at stage_id=<s>, <site>: segment_index=<j>: <defect>` por chave |
+
+`<site>` é `stage-wide` ou `block_id=<b>`, como na chave incompleta, e `<defect>`
+é uma destas mensagens:
+
+```text
+only the last deficit segment may have depth_mw: null
+depth_mw must be finite, got <d>
+depth_mw must be >= 0.0, got <d>
+the last deficit segment must have depth_mw: null (uncapped final segment)
+```
+
+**Exemplo:**
+
+{/* quoted from source: check_override_curves and key_site in crates/novomodelo-io/src/validation/semantic/bus_deficit_overrides.rs and check_deficit_curve in crates/novomodelo-io/src/deficit_curve.rs at novomodelo commit SHA-PENDING — a case whose bus 0 has two deficit segments and whose file gives segment_index 0 a depth_mw of -5 for the whole of stage 1 */}
+
+```text
+[InvalidValue] constraints/penalty_overrides_bus_deficit.parquet (bus_id=0, stage_id=1): Bus 0: penalty_overrides_bus_deficit curve at stage_id=1, stage-wide: segment_index=0: depth_mw must be >= 0.0, got -5
+```
+
+**Solução:** Dê a todo segmento, exceto o último, um `depth_mw` finito de `0`
+ou mais, e ao último segmento `null`; veja
+[`constraints/penalty_overrides_bus_deficit.parquet`](/reference/case-format/penalties/#constraintspenalty_overrides_bus_deficitparquet).
+
 ---
 
 ### `CycleDetected`
@@ -1393,6 +1497,8 @@ A regra da geometria da FPHA calculada está em
 [Geometria da FPHA calculada que não cobre a faixa de armazenamento](#geometria-da-fpha-calculada-que-nao-cobre-a-faixa-de-armazenamento).
 A regra da janela de estimação está em
 [Anos do histórico de estimação fora do histórico](#anos-do-historico-de-estimacao-fora-do-historico).
+A regra da chave de substituição de déficit do barramento está em
+[Chave incompleta na substituição de déficit do barramento](#chave-incompleta-na-substituicao-de-deficit-do-barramento).
 A regra do horizonte de [Antecedência inválida de térmica antecipada](#antecedencia-invalida-de-termica-antecipada) também imprime uma
 linha `[BusinessRuleViolation]`; essa entrada fica sob `SchemaViolation`, onde são impressas duas de suas quatro linhas.
 As regras de volume do estágio das restrições genéricas estão em
@@ -1646,12 +1752,12 @@ final do estágio — seja anterior ou igual ao início do estudo. Veja
 #### `stage_id` não declarado em parquet de sobrescrita de limites
 
 **Quando ocorre:** Uma linha em `constraints/{thermal,hydro,line,pumping,contract,hydro_unit_group}_bounds.parquet`
-cujo `stage_id` não é um estágio do estudo declarado (pertinência aos ids declarados em
+ou em `constraints/penalty_overrides_bus_deficit.parquet` cujo `stage_id` não é um estágio do estudo declarado (pertinência aos ids declarados em
 `stages.json`, que podem ter lacunas ou começar em 1) é rejeitada em `novomodelo validate`
 como [`BusinessRuleViolation`](#businessruleviolation); uma linha de `constraints/ncs_bounds.parquet`
 é rejeitada como [`InvalidReference`](#invalidreference) com
 `NcsBoundsRow[i] has invalid stage_id N (not a valid study stage)`. Linhas em
-`constraints/generic_constraint_bounds.parquet` e
+`constraints/generic_constraint_bounds.parquet` e nos outros quatro arquivos
 `constraints/penalty_overrides_*.parquet` com `stage_id` não declarado
 **não** são rejeitadas e não têm efeito.
 
@@ -1659,7 +1765,7 @@ como [`BusinessRuleViolation`](#businessruleviolation); uma linha de `constraint
 
 | Campo         | Descrição                                                                                                                                                                                      |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `description` | Uma linha `[BusinessRuleViolation] constraints/{family}_bounds.parquet (...): ...` por linha rejeitada, para as seis famílias, ou uma linha `[InvalidReference] constraints/ncs_bounds.parquet: NcsBoundsRow[i] has invalid stage_id N ...` para NCS |
+| `description` | Uma linha `[BusinessRuleViolation] constraints/{family}_bounds.parquet (...): ...` por linha rejeitada, para as seis famílias, uma linha `[BusinessRuleViolation] constraints/penalty_overrides_bus_deficit.parquet (...): ...` por barramento e estágio não declarado, ou uma linha `[InvalidReference] constraints/ncs_bounds.parquet: NcsBoundsRow[i] has invalid stage_id N ...` para NCS |
 
 **Exemplo:**
 
@@ -1667,10 +1773,53 @@ como [`BusinessRuleViolation`](#businessruleviolation); uma linha de `constraint
 error: [BusinessRuleViolation] constraints/hydro_bounds.parquet (hydro_id=0, stage_id=15): Hydro 0: hydro_bounds override names stage_id=15, which is not a declared study stage
 ```
 
+Para `constraints/penalty_overrides_bus_deficit.parquet`:
+
+{/* quoted from source: check_bound_stage_id_range and check_row_stage_range in crates/novomodelo-io/src/validation/semantic/block_bounds.rs at novomodelo commit SHA-PENDING */}
+
+```text
+error: [BusinessRuleViolation] constraints/penalty_overrides_bus_deficit.parquet (bus_id=1, stage_id=7): Bus 1: penalty_overrides_bus_deficit override names stage_id=7, which is not a declared study stage
+```
+
 **Solução:** Corrija o valor de `stage_id` para que corresponda a um dos IDs de estágio
 declarados em `stages.json`. Em caso de erro de digitação (por exemplo, `15` em vez de `5`), corrija a linha; em caso de
 sobrescrita obsoleta que referencia um estágio removido, exclua a linha ou atualize a declaração
 dos estágios.
+
+#### Chave incompleta na substituição de déficit do barramento
+
+**Quando ocorre:** As linhas de `constraints/penalty_overrides_bus_deficit.parquet`
+que compartilham uma chave `(bus_id, stage_id, block_id)` não listam cada
+`segment_index` da curva do barramento exatamente uma vez: a chave de um barramento
+com `n` segmentos de déficit (seus `deficit_segments` em `system/buses.json`, ou o
+padrão de `penalties.json`) deve listar de `0` a `n - 1`. Um índice ausente, ou fora
+dessa faixa, é recusado; um índice repetido é reportado como
+[`DuplicateId`](#duplicateid). Uma chave de um barramento que `system/buses.json`
+não declara é reportada como [`InvalidReference`](#invalidreference) e não é
+verificada aqui.
+
+**Campos:**
+
+{/* quoted from source: check_override_key_completeness and key_site in crates/novomodelo-io/src/validation/semantic/bus_deficit_overrides.rs at novomodelo commit SHA-PENDING */}
+
+| Campo         | Descrição |
+| ------------- | ----------- |
+| `description` | Contém uma linha `[BusinessRuleViolation] constraints/penalty_overrides_bus_deficit.parquet (bus_id=<id>, stage_id=<s>): Bus <id>: penalty_overrides_bus_deficit curve at stage_id=<s>, <site> lists segment_index [<listed>] but bus <id> has <n> deficit segment(s) (valid range: 0..<n>, each exactly once)` por chave |
+
+`<site>` é `stage-wide` para linhas sem `block_id` e `block_id=<b>` nos demais
+casos; `<listed>` são os índices distintos da chave, separados por vírgula.
+
+**Exemplo:**
+
+{/* quoted from source: check_override_key_completeness and key_site in crates/novomodelo-io/src/validation/semantic/bus_deficit_overrides.rs at novomodelo commit SHA-PENDING — a case whose bus 0 has two deficit segments and whose file lists only segment_index 0 for the whole of stage 1 */}
+
+```text
+[BusinessRuleViolation] constraints/penalty_overrides_bus_deficit.parquet (bus_id=0, stage_id=1): Bus 0: penalty_overrides_bus_deficit curve at stage_id=1, stage-wide lists segment_index [0] but bus 0 has 2 deficit segment(s) (valid range: 0..2, each exactly once)
+```
+
+**Solução:** Dê a cada chave uma linha por segmento da curva do barramento, com
+`segment_index` de `0` a `n - 1`; veja
+[`constraints/penalty_overrides_bus_deficit.parquet`](/reference/case-format/penalties/#constraintspenalty_overrides_bus_deficitparquet).
 
 #### Arquivos de contorno atuais e obsoletos juntos
 

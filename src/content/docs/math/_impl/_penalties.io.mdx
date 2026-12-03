@@ -8,7 +8,8 @@ is owned by the [Case Format](/en/reference/case-format/) and [Output Format](/e
 | File                                        | Role                                                                                                                                                                    |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `penalties.json`                             | Case-wide penalty defaults — required in every case; the four sections (`bus`, `line`, `hydro`, `non_controllable_source`) are listed under [`penalties.json`](/en/reference/case-format/penalties/#penaltiesjson) in Case Format; the Configure tab covers the example, the resolution cascade and the load-time checks. |
-| `constraints/penalty_overrides_bus.parquet`  | Sparse per-`(bus_id, stage_id)` override of `excess_cost`. Deficit segments are not stage-varying, so they have no row here.                                          |
+| `constraints/penalty_overrides_bus.parquet`  | Sparse per-`(bus_id, stage_id)` override of `excess_cost`. |
+| `constraints/penalty_overrides_bus_deficit.parquet` | Per-`(bus_id, stage_id)`, optionally per-block, depths of a bus's deficit segments: the rows of one stage or block list every segment of the bus's curve, and the segments keep the curve's costs. |
 | `constraints/penalty_overrides_line.parquet` | Sparse per-`(line_id, stage_id)` override of `exchange_cost`.                                                                                                          |
 | `constraints/penalty_overrides_hydro.parquet` | Sparse per-`(hydro_id, stage_id)` override of the hydro penalty fields — a **superset** of the entity-level `penalties` block: every symmetric cost of the entity-level `penalties` block, `inflow_nonnegativity_cost` included, **plus** the four directional variants (water-withdrawal above/below, evaporation above/below) that the entity `penalties` block does not accept. Every column is optional and sparse. |
 | `constraints/penalty_overrides_ncs.parquet`  | Sparse per-`(ncs_id, stage_id)` override of `curtailment_cost`.                                                                                                        |
@@ -20,7 +21,9 @@ All penalty-override parquet files use **sparse storage**: only rows for
 `(entity_id, stage_id)` pairs where a cost differs from the entity-level or
 global default are required, and every value present must be finite and
 strictly positive, except `turbined_cost` and `curtailment_cost`, which may be
-`0`.
+`0`. In `constraints/penalty_overrides_bus_deficit.parquet` a bus, stage or block
+with no rows keeps the curve of the bus, and the depths present are finite and
+`>= 0`, with `null` on the last segment.
 
 ### Outputs
 
