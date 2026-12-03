@@ -2,11 +2,16 @@
 //
 // node:test + node:assert/strict, mirroring check-figures.test.mjs. Exercises
 // parseSchemaNames (ls-tree stdout -> sorted basenames, with the 19-count
-// guard) and assertWellFormed (named throw on invalid JSON) directly, with no
-// filesystem or subprocess access.
+// guard), vendoredNames (the EXCLUDED filter) and assertWellFormed (named throw
+// on invalid JSON) directly, with no filesystem or subprocess access.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSchemaNames, assertWellFormed } from "./refresh-schemas.mjs";
+import {
+  parseSchemaNames,
+  vendoredNames,
+  EXCLUDED,
+  assertWellFormed,
+} from "./refresh-schemas.mjs";
 
 // A representative `git ls-tree --name-only <ref> book/src/schemas/` fixture:
 // 19 lines, deliberately NOT pre-sorted, with a trailing newline (as real git
@@ -67,6 +72,23 @@ test("parseSchemaNames throws when the count is not exactly 19 (wrong ref / part
 
 test("parseSchemaNames throws on an empty tree (19 -> 0)", () => {
   assert.throws(() => parseSchemaNames(""), /expected 19 schema files/);
+});
+
+test("vendoredNames leaves out the two deprecated boundary-file schemas and keeps the other 17 in order", () => {
+  assert.deepEqual([...EXCLUDED].sort(), [
+    "initial_conditions.schema.json",
+    "post_study_stages.schema.json",
+  ]);
+  const vendored = vendoredNames(parseSchemaNames(LS_TREE_FIXTURE));
+  assert.equal(vendored.length, 17);
+  assert.deepEqual(
+    vendored,
+    EXPECTED_SORTED_NAMES.filter(
+      (name) =>
+        name !== "initial_conditions.schema.json" &&
+        name !== "post_study_stages.schema.json",
+    ),
+  );
 });
 
 test("assertWellFormed throws a named error on invalid JSON", () => {

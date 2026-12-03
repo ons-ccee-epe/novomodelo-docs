@@ -209,6 +209,12 @@ export default defineConfig({
     "/math/reproducibility-and-provenance": "/en/math/determinism-guarantees/",
     "/reference/case-directory-format": "/en/reference/case-format/",
     "/reference/output-format": "/en/reference/output/",
+    // The initial-conditions page, in both locales: one hop to the page of the
+    // current boundary format
+    "/reference/case-format/initial-conditions":
+      "/reference/case-format/boundary-conditions/",
+    "/en/reference/case-format/initial-conditions":
+      "/en/reference/case-format/boundary-conditions/",
   },
   // D4: manual math renderer — remark-math parses $…$ / $$…$$, rehype-katex
   // renders to static .katex HTML at build time (zero client JS). NOT
@@ -429,7 +435,6 @@ export default defineConfig({
                     "reference/case-format/constraints",
                     "reference/case-format/penalties",
                     "reference/case-format/boundary-conditions",
-                    "reference/case-format/initial-conditions",
                   ],
                 },
                 "running/configuration",
