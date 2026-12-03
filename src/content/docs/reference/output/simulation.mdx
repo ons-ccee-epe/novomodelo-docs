@@ -269,7 +269,7 @@ Bus load balance results. One row per (stage, block, bus) triplet. 12 columns.
 | `deficit_mwh` | Float64 | No       | MWh     | Unserved load energy over the block in MWh.                                                                         |
 | `excess_mw`   | Float64 | No       | MW      | Excess generation at this bus in MW. Zero under feasible dispatch.                                                  |
 | `excess_mwh`  | Float64 | No       | MWh     | Excess generation energy over the block in MWh.                                                                     |
-| `spot_price`  | Float64 | No       | USD/MWh | Locational marginal price (shadow price of the power balance constraint) in USD per MWh.                            |
+| `spot_price`  | Float64 | No       | USD/MWh | Locational marginal price in USD per MWh: the energy-balance dual, excluding load-dependent generic-constraint terms. |
 
 ---
 
@@ -462,8 +462,8 @@ folded into the boundary cuts' intercepts.
 
 ## `simulation/violations/generic/`
 
-Generic user-defined constraint slacks. One row per active generic-constraint row at each stage — one per (stage, block,
-constraint) triplet, or one stage-level row (`block_id` null) for a block-independent constraint — whether or not it is violated; `slack_value` and `slack_cost` are `0` where it is not and on every row of a constraint with slack disabled. 7 columns.
+Generic user-defined constraint slacks. One row per generic-constraint row at each stage — one per (stage, block,
+constraint) triplet, or one stage-level row (`block_id` null) for a block-independent constraint — whether or not it is violated or its `active_when` holds; `slack_value` and `slack_cost` are `0` where it is not and on every row of a constraint with slack disabled. 7 columns.
 
 **Methodology:** [Penalty System](/en/math/penalty-system)
 
@@ -476,6 +476,33 @@ constraint) triplet, or one stage-level row (`block_id` null) for a block-indepe
 | `constraint_id` | Int32   | No       | —     | Constraint ID as defined in the case input files.                                                                                                                               |
 | `slack_value`   | Float64 | No       | —     | Non-negative for a one-sided constraint. For a two-sided (range) constraint (both bounds finite), the signed net `s_plus - s_minus` — may be negative. Zero means no violation. |
 | `slack_cost`    | Float64 | No       | USD   | Monetary cost attributed to this violation.                                                                                                                                     |
+
+---
+
+## `simulation/generic_activation/`
+
+For each generic constraint whose bounds a solve evaluates, whether it holds and
+the bounds it took. Such a constraint declares `active_when` or has a bound that
+reads `bus_load_value` or `if()`; a constraint with neither has no rows. One row
+per scenario and row of the constraint at each stage: one per (stage, block,
+constraint) triplet, or one stage-level row (`block_id` null) for a row that
+holds for every block of the stage. 8 columns.
+
+**Methodology:** [LP Formulation](/en/math/lp-formulation)
+
+The directory is written only when the study has such a constraint, one
+`scenario_id=NNNN/` partition per scenario.
+
+| Name            | Type    | Nullable | Units | Description                                                                                                                                  |
+| --------------- | ------- | -------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scenario_id`   | Int32   | No       | —     | Scenario id (0-based). Duplicates the Hive partition directory (`scenario_id=NNNN/`) as an explicit in-file column.                          |
+| `stage_id`      | Int32   | No       | —     | Declared stage id (from `stages.json`).                                                                                                      |
+| `node_id`       | Int32   | No       | —     | Visited policy-graph node id; on a stage chain, the 0-based stage position (not the declared stage id).                                      |
+| `block_id`      | Int32   | Yes      | —     | Load block index. `null` on a row that holds for every block of the stage.                                                                   |
+| `constraint_id` | Int32   | No       | —     | Constraint ID as defined in the case input files.                                                                                            |
+| `active`        | Boolean | No       | —     | Whether the constraint holds at this stage and block in this scenario: `false` where its `active_when` condition does not hold, and then both bounds are `null`. Always `true` for a constraint without `active_when`. |
+| `bound_lower`   | Float64 | Yes      | —     | Lower bound of the row at this solve, in the unit of the constraint. `null` on an inactive row or where the row has no lower side.            |
+| `bound_upper`   | Float64 | Yes      | —     | Upper bound of the row at this solve, in the unit of the constraint. `null` on an inactive row or where the row has no upper side.            |
 
 ---
 
@@ -504,41 +531,83 @@ The Python function `novomodelo.run.run()` writes the rows.
 
 ---
 
-## `generic_constraints/resolved_echo.parquet`
+## `generic_constraints/rows.parquet`
 
-The `generic_constraints/` directory is written when the study declares any
-generic user-defined constraints. It sits at the top level of `<output_dir>/`,
-a peer of `training/` and `simulation/`, not nested under either. The directory
-is omitted entirely when the study has no generic constraints.
+The `generic_constraints/` directory sits at the top level of `<output_dir>/`,
+a peer of `training/` and `simulation/`, not nested under either. Training
+writes its three files, `rows.parquet`, `terms.parquet` and
+`data_reads.parquet`, whenever the study declares generic constraints; a file
+with nothing to hold has 0 rows. The directory is absent when the study has no
+generic constraints. Each file is written once, not per scenario, and opens with
+the key of the LP row (`stage_id`, `block_id`, `constraint_id`); rows are
+ordered by `constraint_id`, `stage_id` and `block_id`, a `null` block first.
+A bound that a solve evaluates has no value in `rows.parquet`;
+[`simulation/generic_activation/`](#simulationgeneric_activation) records the
+value each simulation solve gives it.
 
 **Methodology:** [LP Formulation](/en/math/lp-formulation)
 
-The fully resolved echo of every generic constraint as the LP actually built
-it — one row per `(constraint, stage, block, term)`. Written once, not
-per-scenario (the resolution is deterministic given the case, independent of
-simulation outcome). 14 columns.
+The LP rows of every generic constraint as the LP built them: one row per
+`(constraint, stage, block)` triplet, or one stage-level row (`block_id` null)
+for a row that holds for every block of the stage. 13 columns.
 
 `bound_lower`/`bound_upper` are the resolved interval endpoints (lower before
-upper), each `null` where unbounded on that side; `derived_shape` labels the
-shape those endpoints imply: `floor`, `cap`, `band` or `equality`. The
-per-term columns (`term_index`, `variable_kind`, `variable`, `coefficient`)
-are `null` on a term-less constraint's placeholder row, and `slack_penalty` and
-`slack_penalty_basis` are `null` when slack is disabled for the constraint. A
-term whose coefficient folds to exactly zero is not echoed.
+upper). A side whose bound reads `bus_load_value` or `if()` is evaluated at each
+solve: its endpoint is `null` and `lower_per_solve` or `upper_per_solve` is
+`true`. `derived_shape` labels the shape of the sides the row carries, a side
+evaluated per solve included: `floor`, `cap`, `band`, or `equality` for two
+equal fixed endpoints.
 
-| Name              | Type    | Nullable | Units | Description                                                                                          |
-| ----------------- | ------- | -------- | ----- | ---------------------------------------------------------------------------------------------------- |
-| `stage_id`        | Int32   | No       | —     | Declared stage id (from `stages.json`).                                                              |
-| `block_id`        | Int32   | Yes      | —     | Load block index within the stage. `null` for stage-level (non-block) constraints.                   |
-| `constraint_id`   | Int32   | No       | —     | Generic constraint ID as defined in the case input files.                                            |
-| `constraint_name` | Utf8    | No       | —     | Human-readable constraint name from the case input files.                                            |
-| `term_index`      | Int32   | Yes      | —     | Index of this term within the constraint's linear expression. `null` on a term-less placeholder row. |
-| `variable_kind`   | Utf8    | Yes      | —     | Kind of decision variable this term references. `null` on a term-less placeholder row.               |
-| `variable`        | Utf8    | Yes      | —     | Identity of the referenced variable within its kind. `null` on a term-less placeholder row.          |
-| `coefficient`     | Float64 | Yes      | —     | Linear coefficient applied to this term. `null` on a term-less placeholder row.                      |
-| `bound_lower`     | Float64 | Yes      | —     | Resolved lower bound of the constraint's interval. `null` when unbounded below.                      |
-| `bound_upper`     | Float64 | Yes      | —     | Resolved upper bound of the constraint's interval. `null` when unbounded above.                      |
-| `derived_shape`   | Utf8    | No       | —     | Shape implied by the resolved bounds: `floor`, `cap`, `band` or `equality`.                          |
-| `slack_enabled`   | Boolean | No       | —     | Whether a slack variable is enabled for this constraint.                                             |
-| `slack_penalty`   | Float64 | Yes      | —     | Penalty cost per unit of slack, charged as `slack_penalty_basis` states. `null` when slack is disabled. |
-| `slack_penalty_basis` | Utf8 | Yes     | —     | `per_hour` (charged per hour of the row's period) or `per_unit` (charged once per unit). `null` when slack is disabled. |
+| Name                  | Type    | Nullable | Units | Description                                                                                                                                             |
+| --------------------- | ------- | -------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage_id`            | Int32   | No       | —     | Declared stage id (from `stages.json`).                                                                                                                 |
+| `block_id`            | Int32   | Yes      | —     | Load block index within the stage. `null` on a stage-level row.                                                                                         |
+| `constraint_id`       | Int32   | No       | —     | Generic constraint ID as defined in the case input files.                                                                                               |
+| `constraint_name`     | Utf8    | No       | —     | Constraint name from the case input files.                                                                                                              |
+| `bound_lower`         | Float64 | Yes      | —     | Resolved lower endpoint of the row's interval, in the unit of the constraint. `null` when the row has no lower side or a solve evaluates it.            |
+| `bound_upper`         | Float64 | Yes      | —     | Resolved upper endpoint of the row's interval, in the unit of the constraint. `null` when the row has no upper side or a solve evaluates it.            |
+| `derived_shape`       | Utf8    | No       | —     | Shape of the sides the row carries, fixed or evaluated per solve: `floor`, `cap`, `band` or `equality`.                                                |
+| `slack_enabled`       | Boolean | No       | —     | Whether the constraint carries a slack.                                                                                                                 |
+| `slack_penalty`       | Float64 | Yes      | —     | Penalty per unit of slack, in USD per unit of the constraint (per hour under `per_hour`), charged as `slack_penalty_basis` states. `null` when slack is disabled. |
+| `slack_penalty_basis` | Utf8    | Yes      | —     | `per_hour` (charged per hour of the row's period) or `per_unit` (charged once per unit). `null` when slack is disabled.                                  |
+| `lower_per_solve`     | Boolean | No       | —     | Whether each solve evaluates the lower bound, so `bound_lower` holds no value. `false` where the row has no lower side.                                 |
+| `upper_per_solve`     | Boolean | No       | —     | Whether each solve evaluates the upper bound, so `bound_upper` holds no value. `false` where the row has no upper side.                                 |
+| `has_active_when`     | Boolean | No       | —     | Whether the constraint declares `active_when`, so it does not hold at a stage, block and scenario where the condition is false.                         |
+
+## `generic_constraints/terms.parquet`
+
+The left-hand-side terms of each row of
+[`generic_constraints/rows.parquet`](#generic_constraintsrowsparquet): one row per
+term, a row's terms in `term_index` order. Written with `rows.parquet`. 10
+columns.
+
+| Name                 | Type    | Nullable | Units | Description                                                                                                                                                                                                                         |
+| -------------------- | ------- | -------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage_id`           | Int32   | No       | —     | Declared stage id (from `stages.json`).                                                                                                                                                                                             |
+| `block_id`           | Int32   | Yes      | —     | Load block index of the term's row. `null` on a stage-level row.                                                                                                                                                                    |
+| `constraint_id`      | Int32   | No       | —     | Generic constraint ID as defined in the case input files.                                                                                                                                                                           |
+| `term_index`         | Int32   | No       | —     | Position of the term in the constraint's merged left-hand side, ordered by variable whatever the authoring order. Repeated references to one variable merge into one term; two variable names that address the same LP column, such as `hydro_storage` and `hydro_storage_final`, stay separate terms. |
+| `variable_kind`      | Utf8    | No       | —     | Kind of the term's variable, such as `thermal_generation`.                                                                                                                                                                          |
+| `variable`           | Utf8    | No       | —     | Label of the variable: `kind(id=E)`, with `, bus=B` or `, bus=all` for a kind that takes a bus and `, block=K` or `, block=all` for a kind that takes a block, as in `thermal_generation(id=3, block=all)`.                         |
+| `variable_entity_id` | Int32   | No       | —     | ID of the entity the variable belongs to, of the kind `variable_kind` names.                                                                                                                                                        |
+| `variable_block_id`  | Int32   | Yes      | —     | Block index the variable selects. `null` when it selects none; what that means depends on `variable_kind`.                                                                                                                         |
+| `variable_bus_id`    | Int32   | Yes      | —     | Bus ID the variable selects on a plant split across buses. `null` when it selects none or its kind takes no bus.                                                                                                                    |
+| `coefficient`        | Float64 | No       | —     | Resolved coefficient of the term, before any factor the LP applies to the variable's columns; it converts the unit of the variable into the unit of the constraint. A coefficient that reads a parameter keeps its row when it resolves to `0.0`; a constant coefficient that folds to exactly zero drops its term at load. |
+
+## `generic_constraints/data_reads.parquet`
+
+The plant capacities each row of
+[`generic_constraints/rows.parquet`](#generic_constraintsrowsparquet) reads as
+data: one row per `hydro_availability(h)` or `hydro_availability(h, k)` its
+bounds read, with the value fixed at setup. Written with `rows.parquet`, with 0
+rows when no constraint reads `hydro_availability`. 7 columns.
+
+| Name             | Type    | Nullable | Units | Description                                                                  |
+| ---------------- | ------- | -------- | ----- | ---------------------------------------------------------------------------- |
+| `stage_id`       | Int32   | No       | —     | Declared stage id (from `stages.json`).                                      |
+| `block_id`       | Int32   | Yes      | —     | Load block index of the reading row. `null` on a stage-level row.            |
+| `constraint_id`  | Int32   | No       | —     | Generic constraint ID as defined in the case input files.                    |
+| `data_kind`      | Utf8    | No       | —     | Kind of value read: `hydro_availability`, the effective capacity of a hydro plant. |
+| `data_entity_id` | Int32   | No       | —     | ID of the entity read: the hydro plant of a `hydro_availability` read.       |
+| `data_block_id`  | Int32   | Yes      | —     | Block index the read selects, `k` in `hydro_availability(h, k)`. `null` when it selects none. |
+| `value`          | Float64 | No       | MW    | Value read at the row's stage and block, fixed at setup.                     |
