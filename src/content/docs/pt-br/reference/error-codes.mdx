@@ -142,8 +142,8 @@ a falha na sua leitura:
 [FileNotFound] system/buses.json: No such file or directory (os error 2)
 ```
 
-Um diretório do caso sem `boundary_conditions.json` nem o `initial_conditions.json` obsoleto
-gera uma linha `[FileNotFound]` para o par:
+Um diretório do caso sem `boundary_conditions.json` gera esta linha
+`[FileNotFound]`:
 
 {/* quoted from source: resolve_boundary_source in crates/novomodelo-io/src/validation/structural.rs at novomodelo commit SHA-PENDING */}
 
@@ -152,7 +152,7 @@ gera uma linha `[FileNotFound]` para o par:
 ```
 
 **Solução:** Crie o arquivo ausente no subdiretório correto. Os arquivos obrigatórios são: `config.json`, `penalties.json`, `stages.json`,
-`boundary_conditions.json` (ou o `initial_conditions.json` obsoleto), `system/buses.json` e
+`boundary_conditions.json`, `system/buses.json` e
 `system/hydros.json`.
 Para criar `boundary_conditions.json`, veja a
 [página de condições de contorno](/reference/case-format/boundary-conditions/#boundary_conditionsjson).
@@ -1254,7 +1254,6 @@ armazenamento dela fora de sua faixa:
   abaixo de 1 hm³). Uma hidrelétrica que entra em operação após o primeiro estágio também é
   verificada. O valor é recusado, nunca truncado. Uma hidrelétrica cujo `min_storage_hm3`
   excede seu `max_storage_hm3` reporta, em vez disso, aquele [`SchemaViolation`](#schemaviolation).
-- No `initial_conditions.json` obsoleto, uma hidrelétrica com configuração de `filling` listada em `storage`, ou uma sem ela listada em `filling_storage`, é recusada com uma mensagem `[InvalidValue]` que indica o array a que o valor pertence; o formato atual roteia cada valor por `filling`, então essa regra não se aplica a ele. Para converter um caso obsoleto, veja [Conversão de casos](/running/case-conversion/).
 
 Os `min_storage_hm3` e `max_storage_hm3` por estágio de
 `constraints/hydro_bounds.parquet` limitam o final do seu estágio, e não o armazenamento
@@ -1280,7 +1279,6 @@ aviso [`ModelQuality`](#modelquality), e não um erro.
 **Solução:** Defina o `storage_hm3` da hidrelétrica dentro de sua faixa `[min_storage_hm3,
 max_storage_hm3]`. Veja a
 [referência de `boundary_conditions.json`](/reference/case-format/boundary-conditions/#boundary_conditionsjson).
-Para o `initial_conditions.json` obsoleto, mova a entrada para o array que corresponde à configuração de `filling` da hidrelétrica; o script de conversão recusa o caso até que ela seja movida ([Conversão de casos](/running/case-conversion/)).
 
 ---
 
@@ -1521,7 +1519,7 @@ As falhas pós-estudo:
   janela de entrada em operação da usina.
 
 As regras de estágio alcançado (Regra 1, V2, V3, V5) são reportadas em `boundary_conditions.json`
-como `BusinessRuleViolation`. O `post_study_stages.json` obsoleto reporta seu calendário e essas regras nesse arquivo, e também recusa um estágio cujo `duration_hours`, arredondado para dias inteiros, resulta em duração não positiva.
+como `BusinessRuleViolation`.
 
 **Campos:**
 
@@ -2054,8 +2052,6 @@ As mensagens de armazenamento inicial, reportadas em `boundary_conditions.json` 
 Hydro {id}: initial storage (storage_hm3 = {value}) lies below the minimum storage ({min}) at the end of stage {stage_id}, its first operating stage; that stage must reach it from its own inflow
 Hydro {id}: initial storage (storage_hm3 = {value}) lies above the maximum storage ({max}) at the end of stage {stage_id}, its first operating stage; that stage must release the excess
 ```
-
-O `initial_conditions.json` obsoleto reporta as mesmas mensagens nesse arquivo, com `initial storage ({value})` no lugar de `initial storage (storage_hm3 = {value})`.
 
 O primeiro estágio de operação é o primeiro estágio do estudo dentro da janela de
 entrada em operação da hidrelétrica. Seus limites são a linha no nível do estágio (`block_id` nulo) de

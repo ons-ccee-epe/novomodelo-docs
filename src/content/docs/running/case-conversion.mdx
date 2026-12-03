@@ -456,7 +456,7 @@ hours; the policy's other GNL coefficients are left out. A plant with no
 coefficient for that delivery, or a coefficient of exactly zero, is written as
 `0.0` with a warning. Each stage's `mapcut` record 10 carries the cost of the
 GNL generation committed before the study, priced from the commitment windows
-in the case's `boundary_conditions.json` (or the deprecated `initial_conditions.json`).
+in the case's `boundary_conditions.json`.
 
 | Flag                 | Description                                                       |
 | -------------------- | ----------------------------------------------------------------- |
@@ -655,7 +655,7 @@ hand or written by a converter that emits the deprecated files.
 | `initial_conditions.json` `recent_observations`                   | `hydros[].recent_inflows`                                             |
 | `initial_conditions.json` `past_defluences`                       | `hydros[].past_defluences`                                            |
 | `initial_conditions.json` `past_anticipated_commitments`          | `thermals[].commitments`                                              |
-| `post_study_stages.json` `thermal_stages` (or the `stages` spelling) | `stages.json` `post_study_thermal_stages`, with ids and `end_date`  |
+| `post_study_stages.json` `thermal_stages` (`start_date` and `duration_hours`) | `stages.json` `post_study_thermal_stages`, with ids and `end_date` |
 | `post_study_stages.json` `water_bucket_stages` (`start_date` and `duration_hours`) | `stages.json` `post_study_water_stages`, with ids and `end_date` |
 | `post_study_stages.json` `thermal_bounds[]` (`post_study_stage_index`) | `thermals[].post_study_bounds` (`stage_id`)                       |
 
@@ -665,20 +665,22 @@ dated by its `start_date` and `end_date`, both calendar dates: a deprecated
 stage's `end_date` is its `start_date` plus its `duration_hours`, and a stage
 that is not a whole number of days has no current equivalent.
 
-`boundary_conditions.json` has no fallback water calendar. A case with a water
-travel time whose `post_study_stages.json` declares no `water_bucket_stages`
-(it uses the `stages` spelling, or the case has no `post_study_stages.json`)
-dates its in-transit water on the thermal calendar, extended with copies of its
-last stage until it covers each travel time. Declare that calendar as
-`post_study_water_stages` to keep the same results.
+A deprecated case with a water travel time and no `post_study_stages.json`
+extends its water calendar past the horizon with copies of the last study stage
+until it covers the largest `travel_time_hours`. `boundary_conditions.json` has
+no such fallback: to keep the same results, declare those copies as
+`post_study_water_stages`, starting at the study horizon end, each as long as
+the last study stage.
 
 Validation checks where each post-study calendar starts and that its stages are
 contiguous, and reports a defect on `stages.json`.
 
-Cuts and all outputs of a case moved this way are identical to those of the
-deprecated case, except in a case with a water travel time: `policy/cuts/*.bin`
-dates the transit-bucket slots past the horizon, where the deprecated deck
-writes a placeholder date.
+A case moved this way gives the same results as the deprecated case. Where the
+deprecated case extends its water calendar, the moved case also dates the
+in-transit water past the horizon that the deprecated case leaves undated: the
+transit-bucket slots of `policy/cuts/*.bin`, which the deprecated case writes
+with the date sentinel `-2147483648`, and the `arrival_start_date` and
+`arrival_end_date` of `simulation/in_transit/`, which it writes as null.
 
 ---
 

@@ -142,8 +142,8 @@ the failed read of it:
 [FileNotFound] system/buses.json: No such file or directory (os error 2)
 ```
 
-A case directory with neither `boundary_conditions.json` nor the
-deprecated `initial_conditions.json` gives one `[FileNotFound]` line for the pair:
+A case directory without `boundary_conditions.json` gives this `[FileNotFound]`
+line:
 
 {/* quoted from source: resolve_boundary_source in crates/novomodelo-io/src/validation/structural.rs at novomodelo commit SHA-PENDING */}
 
@@ -152,7 +152,7 @@ deprecated `initial_conditions.json` gives one `[FileNotFound]` line for the pai
 ```
 
 **Resolution:** Create the missing file in the correct subdirectory. The required files are: `config.json`, `penalties.json`, `stages.json`,
-`boundary_conditions.json` (or the deprecated `initial_conditions.json`), `system/buses.json`, and `system/hydros.json`.
+`boundary_conditions.json`, `system/buses.json`, and `system/hydros.json`.
 To create `boundary_conditions.json`, see the
 [boundary conditions page](/en/reference/case-format/boundary-conditions/#boundary_conditionsjson).
 
@@ -1248,7 +1248,6 @@ its storage outside its range:
   too. The value is refused, never clamped. A hydro whose `min_storage_hm3`
   exceeds its `max_storage_hm3` reports that [`SchemaViolation`](#schemaviolation)
   instead.
-- In the deprecated `initial_conditions.json`, a hydro with a `filling` configuration listed under `storage`, or one without it listed under `filling_storage`, is refused with an `[InvalidValue]` message naming the array the seed belongs in; the current format routes each seed by `filling`, so this rule does not apply to it. To convert a deprecated case, see [Case conversion](/en/running/case-conversion/).
 
 The stage `min_storage_hm3` and `max_storage_hm3` of
 `constraints/hydro_bounds.parquet` bound the end of their stage, not the initial
@@ -1274,7 +1273,6 @@ storage; a seed outside the bounds of the hydro's first operating stage is the
 **Resolution:** Set the hydro's `storage_hm3` inside its `[min_storage_hm3,
 max_storage_hm3]`. See the
 [`boundary_conditions.json` reference](/en/reference/case-format/boundary-conditions/#boundary_conditionsjson).
-For the deprecated `initial_conditions.json`, move the entry to the array that matches the hydro's `filling` configuration; the conversion script refuses the case until it is moved ([Case conversion](/en/running/case-conversion/)).
 
 ---
 
@@ -1516,7 +1514,7 @@ The post-study failures:
   plant's commissioning window.
 
 The reached-stage rules (Rule 1, V2, V3, V5) are reported on `boundary_conditions.json`
-as `BusinessRuleViolation`. The deprecated `post_study_stages.json` reports its calendar and these rules on that file, and also refuses a stage whose `duration_hours` rounds to a non-positive whole-day span.
+as `BusinessRuleViolation`.
 
 **Fields:**
 
@@ -2047,8 +2045,6 @@ The initial-storage messages, reported on `boundary_conditions.json` for the hyd
 Hydro {id}: initial storage (storage_hm3 = {value}) lies below the minimum storage ({min}) at the end of stage {stage_id}, its first operating stage; that stage must reach it from its own inflow
 Hydro {id}: initial storage (storage_hm3 = {value}) lies above the maximum storage ({max}) at the end of stage {stage_id}, its first operating stage; that stage must release the excess
 ```
-
-The deprecated `initial_conditions.json` reports the same messages on that file, with `initial storage ({value})` in place of `initial storage (storage_hm3 = {value})`.
 
 The first operating stage is the first study stage inside the hydro's
 commissioning window. Its bounds are the stage-level row (`block_id` null) of

@@ -1,11 +1,13 @@
 // Vendored JSON Schema refresh (ticket-014, strategy §6b).
 //
-// The 19 JSON Schema files under public/schemas/ describe every JSON input
-// file in a Novomodelo case directory. They are GENERATED in the `novomodelo` repo from
+// The 19 JSON Schema files of the `novomodelo` schemas tree describe every JSON
+// input file a Novomodelo case directory can hold. They are GENERATED in the `novomodelo` repo from
 // `novomodelo-io` Rust types (code = ground truth) — novomodelo-docs vendors a committed
-// copy of that generated output for the reference/json-schemas index page and
-// for editor `$schema` validation. This script re-vendors them; it never
-// hand-edits schema content.
+// copy of that generated output under public/schemas/ for the
+// reference/json-schemas index page and for editor `$schema` validation. The
+// schemas of the deprecated boundary files (EXCLUDED) are not vendored: the
+// site documents only the current boundary format, so public/schemas/ holds
+// the other 17. This script re-vendors them; it never hand-edits schema content.
 //
 // Released-baseline rule (Epic 03 learnings, "Released-baseline discipline"):
 // content is read from an immutable git TAG via
@@ -44,6 +46,13 @@ import { join } from "node:path";
 import { DEFAULT_NOVOMODELO_REF } from "./novomodelo-ref.mjs";
 
 const EXPECTED_COUNT = 19;
+// The schemas of the deprecated boundary files, left out of public/schemas/:
+// their current format is boundary_conditions.json and the post-study lists of
+// stages.json, which have schemas of their own.
+export const EXCLUDED = new Set([
+  "initial_conditions.schema.json",
+  "post_study_stages.schema.json",
+]);
 // Ordered candidates for the schemas tree in novomodelo: `schemas/` from the mdBook
 // retirement (v0.11.0) onward, `book/src/schemas/` on earlier tags.
 const SCHEMAS_SUBPATHS = ["schemas", "book/src/schemas"];
@@ -73,6 +82,12 @@ export function parseSchemaNames(lsTreeStdout) {
     );
   }
   return names;
+}
+
+// The names parseSchemaNames returns, without the EXCLUDED ones: the files
+// public/schemas/ holds.
+export function vendoredNames(names) {
+  return names.filter((name) => !EXCLUDED.has(name));
 }
 
 // Throws a named error if `text` is not well-formed JSON; returns silently
@@ -157,7 +172,7 @@ function main() {
   const { novomodelo, ref, check } = parseArgs(process.argv.slice(2));
 
   const { subpath, stdout } = gitLsTree(novomodelo, ref);
-  const names = parseSchemaNames(stdout);
+  const names = vendoredNames(parseSchemaNames(stdout));
 
   const released = new Map();
   for (const name of names) {

@@ -460,7 +460,7 @@ desse estágio; os demais coeficientes de GNL da política ficam de fora. Uma us
 coeficiente para essa entrega, ou com coeficiente exatamente zero, é gravada como `0.0`,
 com um aviso. O registro 10 do `mapcut` de cada estágio traz o custo da geração de GNL
 comandada antes do estudo, precificada a partir das janelas de comando do
-`boundary_conditions.json` do caso (ou do `initial_conditions.json` obsoleto).
+`boundary_conditions.json` do caso.
 
 | Flag                 | Descrição                                                       |
 | -------------------- | ----------------------------------------------------------------- |
@@ -658,7 +658,7 @@ casos escritos à mão ou gravados por um conversor que emite os arquivos obsole
 | `initial_conditions.json` `recent_observations`                   | `hydros[].recent_inflows`                                             |
 | `initial_conditions.json` `past_defluences`                       | `hydros[].past_defluences`                                            |
 | `initial_conditions.json` `past_anticipated_commitments`          | `thermals[].commitments`                                              |
-| `post_study_stages.json` `thermal_stages` (ou a grafia `stages`)  | `stages.json` `post_study_thermal_stages`, com ids e `end_date`       |
+| `post_study_stages.json` `thermal_stages` (`start_date` e `duration_hours`) | `stages.json` `post_study_thermal_stages`, com ids e `end_date` |
 | `post_study_stages.json` `water_bucket_stages` (`start_date` e `duration_hours`) | `stages.json` `post_study_water_stages`, com ids e `end_date` |
 | `post_study_stages.json` `thermal_bounds[]` (`post_study_stage_index`) | `thermals[].post_study_bounds` (`stage_id`)                      |
 
@@ -669,21 +669,22 @@ datas de calendário: o `end_date` de um estágio obsoleto é seu `start_date` m
 seu `duration_hours`, e um estágio que não tem um número inteiro de dias não tem
 equivalente atual.
 
-O `boundary_conditions.json` não tem calendário de água substituto. Um caso com
-tempo de viagem da água cujo `post_study_stages.json` não declara
-`water_bucket_stages` (ele usa a grafia `stages`, ou o caso não tem
-`post_study_stages.json`) data sua água em trânsito sobre o calendário térmico,
-estendido com cópias do seu último estágio até cobrir cada tempo de viagem.
-Declare esse calendário como `post_study_water_stages` para manter os mesmos
-resultados.
+Um caso obsoleto com tempo de viagem da água e sem `post_study_stages.json`
+estende seu calendário da água além do horizonte com cópias do último estágio do
+estudo até cobrir o maior `travel_time_hours`. O `boundary_conditions.json` não
+tem esse calendário substituto: para manter os mesmos resultados, declare essas
+cópias como `post_study_water_stages`, a partir do fim do horizonte do estudo,
+cada uma com a duração do último estágio do estudo.
 
 A validação verifica onde cada calendário pós-estudo começa e se seus estágios são
 contíguos, e reporta um defeito no `stages.json`.
 
-Os cortes e todas as saídas de um caso passado assim são idênticos aos do caso
-obsoleto, exceto em um caso com tempo de viagem da água: o
-`policy/cuts/*.bin` data as parcelas de água em trânsito (in-transit buckets) além
-do horizonte, onde o deck obsoleto grava uma data provisória.
+Um caso convertido assim dá os mesmos resultados que o caso obsoleto. Quando o caso
+obsoleto estende seu calendário da água, o caso convertido também data a água em
+trânsito além do horizonte que o caso obsoleto deixa sem data: as posições das
+parcelas de água em trânsito (in-transit buckets) em `policy/cuts/*.bin`, que o
+caso obsoleto grava com a sentinela `-2147483648` como data, e o `arrival_start_date`
+e o `arrival_end_date` de `simulation/in_transit/`, que ele grava como nulos.
 
 ---
 

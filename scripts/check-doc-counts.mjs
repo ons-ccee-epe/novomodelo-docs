@@ -75,7 +75,6 @@ const TARGET_FILES = [
   "reference/case-format/scenarios.mdx",
   "reference/case-format/constraints.mdx",
   "reference/case-format/penalties.mdx",
-  "reference/case-format/initial-conditions.mdx",
 ];
 
 // The two pages whose counts no adjacent "N columns" line introduces, and the
