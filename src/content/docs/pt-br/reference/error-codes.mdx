@@ -1068,7 +1068,10 @@ Três situações emitem este tipo: um `id` de grupo de unidades geradoras decla
 (os ids de grupos de unidades são únicos dentro da usina, não globalmente); um `id` de nó do grafo da política (policy graph)
 declarado duas vezes em `policy_graph.nodes[]` de `stages.json`; e duas linhas de um
 arquivo de sobrescrita `constraints/*_bounds.parquet` que definem a mesma coluna para a
-mesma entidade, estágio e patamar, ou duas linhas de
+mesma entidade, estágio e patamar, duas linhas de
+`constraints/penalty_overrides_bus.parquet`, `penalty_overrides_line.parquet`,
+`penalty_overrides_hydro.parquet` ou `penalty_overrides_ncs.parquet` que definem a
+mesma coluna para a mesma entidade e o mesmo estágio, ou duas linhas de
 `constraints/penalty_overrides_bus_deficit.parquet` que definem o mesmo
 `segment_index` para o mesmo barramento, estágio e patamar. Um `id` de entidade declarado duas vezes em um arquivo de cadastro,
 como dois barramentos com o mesmo `id` em `system/buses.json`, é um
@@ -1093,8 +1096,18 @@ reportado uma vez, qualquer que seja o número de linhas que o repetem:
 [DuplicateId] constraints/penalty_overrides_bus_deficit.parquet (bus_id=1, stage_id=1): Bus 1: penalty_overrides_bus_deficit sets depth_mw of segment_index=1 twice for stage_id=1, stage-wide
 ```
 
+Duas linhas de `constraints/penalty_overrides_bus.parquet` que definem o `excess_cost` do
+barramento 1 no estágio 0:
+
+{/* quoted from source: check_duplicate_penalty_override_rows and check_row_columns in crates/novomodelo-io/src/validation/semantic/block_bounds.rs at novomodelo commit SHA-PENDING */}
+
+```text
+[DuplicateId] constraints/penalty_overrides_bus.parquet (bus_id=1, stage_id=0): Bus 1: penalty_overrides_bus sets excess_cost twice for stage_id=0, stage-wide
+```
+
 **Solução:** Renomeie o `id` repetido do grupo de unidades ou do nó, ou remova ou mescle
-as linhas de sobrescrita de limites que definem a mesma coluna duas vezes e as
+as linhas de sobrescrita de limites que definem a mesma coluna duas vezes, as linhas de
+substituição de penalidades que definem o mesmo custo duas vezes e as
 linhas de substituição de déficit que repetem um segmento.
 
 ---

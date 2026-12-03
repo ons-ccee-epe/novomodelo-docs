@@ -1062,7 +1062,10 @@ Three cases emit this kind: a unit-group `id` declared twice in one hydro plant
 (unit-group ids are unique within a plant, not globally); a policy-graph node
 `id` declared twice in `policy_graph.nodes[]` of `stages.json`; and two rows of a
 `constraints/*_bounds.parquet` override file that set the same column for the
-same entity, stage and block, or two rows of
+same entity, stage and block, two rows of
+`constraints/penalty_overrides_bus.parquet`, `penalty_overrides_line.parquet`,
+`penalty_overrides_hydro.parquet` or `penalty_overrides_ncs.parquet` that set the
+same column for the same entity and stage, or two rows of
 `constraints/penalty_overrides_bus_deficit.parquet` that set the same
 `segment_index` for the same bus, stage and block. An entity `id` declared twice in a registry file,
 such as two buses with the same `id` in `system/buses.json`, is a
@@ -1087,9 +1090,18 @@ many rows repeat it:
 [DuplicateId] constraints/penalty_overrides_bus_deficit.parquet (bus_id=1, stage_id=1): Bus 1: penalty_overrides_bus_deficit sets depth_mw of segment_index=1 twice for stage_id=1, stage-wide
 ```
 
+Two rows of `constraints/penalty_overrides_bus.parquet` that set `excess_cost` of bus 1
+at stage 0:
+
+{/* quoted from source: check_duplicate_penalty_override_rows and check_row_columns in crates/novomodelo-io/src/validation/semantic/block_bounds.rs at novomodelo commit SHA-PENDING */}
+
+```text
+[DuplicateId] constraints/penalty_overrides_bus.parquet (bus_id=1, stage_id=0): Bus 1: penalty_overrides_bus sets excess_cost twice for stage_id=0, stage-wide
+```
+
 **Resolution:** Rename the repeated unit-group or node `id`, or remove or merge
-the bound-override rows that set the same column twice and the deficit-override
-rows that repeat a segment.
+the bound-override rows that set the same column twice, the penalty-override rows
+that set the same cost twice and the deficit-override rows that repeat a segment.
 
 ---
 
