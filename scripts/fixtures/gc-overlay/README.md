@@ -12,7 +12,7 @@ Paths are relative to the case directory. `replaced` overwrites a scaffold file 
 | Path | Scaffold file | Content |
 | --- | --- | --- |
 | `system/hydros.json` | replaced | Hydro `0` with `min_storage_hm3` 100.0 and `specific_productivity_mw_per_m3s_per_m` 0.0088; hydros `1`, `10` and `11` (`UHE2`, `UHE11`, `UHE12`) copy it with `min_storage_hm3` 0.0 and no specific productivity |
-| `initial_conditions.json` | replaced | Storage 500.0 hm³ for hydros `0`, `1`, `10` and `11` |
+| `boundary_conditions.json` | replaced | Storage 500.0 hm³ (`storage_hm3`) for hydros `0`, `1`, `10` and `11` |
 | `system/hydro_production_models.json` | replaced | Hydro `0`'s entry copied for hydros `1`, `10` and `11` |
 | `scenarios/inflow_seasonal_stats.parquet` | replaced | Hydro `0`'s four stage rows copied for hydros `1`, `10` and `11` |
 | `system/hydro_geometry.parquet` | added | Hydro `0`, `(volume_hm3, height_m, area_km2)`: `(100, 300, 10)`, `(500, 320, 30)`, `(1000, 335, 50)`; `novomodelo validate` does not depend on it (without the file the outcome is unchanged), it feeds the `novomodelo run` echo of the security-curve example |
@@ -37,6 +37,7 @@ Each checked fence is spliced alone (D-179-2). A fresh copy of the base case (th
 - Parquet writer: pyarrow 26.0.1, `compression="zstd"`
 - Source record: ticket-179 (overlay and per-fence results), captured 2026-11-24
 - Buses `3` and `7`, lines `0` and `1` and the bus load statistics (sections (i) to (k)): added 2026-12-01 for the `line_flow` example, from the `1dtoy` scaffold of a pre-release novomodelo 0.23.0 build whose version line 1 reads `novomodelo   v0.22.0`; with that build the script above regenerates the other files byte for byte
+- `boundary_conditions.json` (section (b)): added 2026-12-03, from the `1dtoy` scaffold of the pre-release novomodelo 0.23.0 build of novomodelo #52, whose version line 1 reads `novomodelo   v0.22.0` (binary sha256 `bdbd088d182a15cb55c67a793868f93322b27da156e8f7f31ca698c201479aea`); with that build the script above regenerates every other file of the overlay byte for byte
 
 ## Regenerate
 
@@ -96,10 +97,10 @@ for hid, name in NEW_HYDROS.items():
     hydros["hydros"].append(h)
 dump("system/hydros.json", hydros)
 
-# (b) initial_conditions.json
-ic = load("initial_conditions.json")
-ic["storage"] = [{"hydro_id": hid, "value_hm3": 500.0} for hid in ALL_HYDROS]
-dump("initial_conditions.json", ic)
+# (b) boundary_conditions.json
+bc = load("boundary_conditions.json")
+bc["hydros"] = [{"hydro_id": hid, "storage_hm3": 500.0} for hid in ALL_HYDROS]
+dump("boundary_conditions.json", bc)
 
 # (c) system/hydro_production_models.json
 models = load("system/hydro_production_models.json")
@@ -217,7 +218,7 @@ PY
 dest="$PWD/scripts/fixtures/gc-overlay"
 (cd "$d/case" && cp --parents \
   system/hydros.json \
-  initial_conditions.json \
+  boundary_conditions.json \
   system/hydro_production_models.json \
   scenarios/inflow_seasonal_stats.parquet \
   system/hydro_geometry.parquet \
