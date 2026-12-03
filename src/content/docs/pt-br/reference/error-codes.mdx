@@ -532,7 +532,7 @@ Toda mensagem começa com o fragmento problemático entre crases, como em
 `` `@zz`: unknown name … ``; um problema no final do texto termina, em vez disso, com
 `(at the end of the expression)`.
 
-{/* quoted from source: relation, condition, conditional and arity in crates/novomodelo-io/src/expression/parser.rs; check_condition, capacity_in_condition, conditional_unsupported, scalar_in, select, check_scale and push in crates/novomodelo-io/src/expression/lower.rs; unit_group_selector_error, variable_from_call, unit_group_bus, line_pair_from_call and read_bus_pair in crates/novomodelo-io/src/expression/catalog.rs at novomodelo commit SHA-PENDING */}
+{/* quoted from source: relation, condition, conditional and arity in crates/novomodelo-io/src/expression/parser.rs; check_condition, capacity_in_condition, conditional_unsupported, scalar_in, select, check_scale and push in crates/novomodelo-io/src/expression/lower.rs; read_entity_call, variable_from_call, line_pair_from_call, read_bus_pair and LineBusPairIndex::resolve in crates/novomodelo-io/src/expression/catalog.rs at novomodelo commit SHA-PENDING */}
 
 | Erro                                                               | Mensagem após o fragmento citado                                                                                                               |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -550,16 +550,15 @@ Toda mensagem começa com o fragmento problemático entre crases, como em
 | Uma condição de `if()` que lê uma variável do PL | `an if() condition may read only data, not an LP variable` |
 | Uma condição, em `active_when` ou em `if()`, que lê `hydro_availability` | `a condition cannot read hydro_availability: it is the capacity of a plant, resolved per stage and block, not a scenario value` |
 | Um `if()` em uma condição `active_when` | `an activation condition cannot use if()` |
-| Uma comparação encadeada (`30 <= bus_load_value(0) <= 50`) | `a comparison relates exactly two expressions; join comparisons with '&' or '\|'` |
+| Uma comparação encadeada (`30 <= bus_load_value(0) <= 50`) | `a comparison relates exactly two expressions; join comparisons with 'and' or 'or'` |
+| `and` ou `or` fora de uma condição (`hydro_generation(0) <= 5 and @a <= 1`) | `unexpected 'and' after a complete expression`; para `or`, `unexpected 'or' after a complete expression` |
 | Um `if()` sem exatamente três argumentos | `if() takes exactly three arguments: a condition and two expressions` |
 | Ramos de `if()` que diferem em um termo de variável do PL | `the branches of if() may differ only in constants and data` |
 | `hydro_availability` escalando uma variável do PL | `hydro_availability cannot scale an LP variable: a plant capacity moves only into the bounds` |
-| `unit_group=` em uma variável diferente de `hydro_generation` | `variable "<name>" does not accept a unit-group selector; only "hydro_generation" accepts a "unit_group=" argument` |
-| `bus=` e `unit_group=` em um mesmo termo | `variable "hydro_generation" takes "bus=" or "unit_group=", not both` |
-| `unit_group=` indicando um grupo que a usina não declara | `unit group <g> of hydro <h>: hydro <h> declares no unit group <g>` |
-| `unit_group=` indicando um grupo que compartilha seu barramento com outro grupo da usina | `unit group <g> of hydro <h> shares bus <b> with another group of the plant, so the stage LP has no generation of the group alone` |
+| Um argumento nomeado diferente de `bus=` e do par de barramentos (`hydro_turbined(5, foo=2)`) | `unknown named argument "<key>" in variable "<name>": only "bus" is supported` |
 | `line_flow` com um argumento diferente do par de barramentos (`line_flow(0)`) | `expected "source_bus" or "target_bus" in "line_flow" pair form; write "line_flow(source_bus=X, target_bus=Y)"` |
 | Um par de barramentos de `line_exchange` ou `line_flow` que nenhuma linha conecta | `no line connects buses source_bus=<a> and target_bus=<b>` |
+| Um par de barramentos de `line_exchange` ou `line_flow` que mais de uma linha conecta | `buses <a> and <b> are connected by more than one line, so (source_bus=<a>, target_bus=<b>) does not identify a single line; reference the intended line by its id, or sum the lines with a named expression` |
 
 **Campos:**
 
@@ -582,8 +581,8 @@ por uma constante desse tipo. Verifique se cada `@name` corresponde a um parâme
 `expressions` deste arquivo. Faça uma condição, em `active_when` ou em `if()`, ler
 apenas números, `@parameters`, `bus_load_value` e expressões nomeadas que não leem
 nenhuma variável do PL, e dê aos dois ramos de um `if()` os mesmos termos de variáveis
-do PL. Indique um grupo de unidades geradoras por um `unit_group=` que sua usina declara
-em um barramento só do grupo, e uma linha pelo par de barramentos de uma linha declarada.
+do PL. Una as comparações com `and` e `or`, e indique uma linha pelo par de barramentos de
+exatamente uma linha declarada, ou por seu id.
 Veja [Restrições genéricas — Gramática das expressões](/reference/generic-constraints/#gramatica-das-expressoes)
 para a gramática completa,
 [Dados de cenário e `if()`](/reference/generic-constraints/#dados-de-cenario-e-if) e
@@ -1962,7 +1961,7 @@ estágio cronológico exige um patamar nomeado para a evaporação, como em
 
 **Quando ocorre:** Uma restrição genérica com um termo `hydro_outflow_volume`,
 `hydro_diversion_volume` ou `pumping_volume` é uma única linha no nível do
-estágio; por isso, a verificação recusa três coisas nela:
+estágio; por isso, a verificação recusa quatro coisas nela:
 
 - um termo que não é um volume do estágio, `hydro_storage`, nem um termo
   `hydro_storage_initial`, `hydro_storage_final`, `hydro_useful_volume_initial`
@@ -1971,23 +1970,26 @@ estágio; por isso, a verificação recusa três coisas nela:
 - um parâmetro `per_stage_block` lido por um coeficiente ou limite, diretamente
   ou por meio de parâmetros `expression`;
 - uma linha da restrição em `constraints/generic_constraint_bounds.parquet` com
-  `block_id`.
+  `block_id`;
+- uma leitura de `hydro_availability`, ou de `bus_load_value` sem argumento de
+  patamar, em um coeficiente, um limite, no deslocamento dos extremos, na condição
+  `active_when` ou em um `if()`.
 
 As regras estão enunciadas em
 [Volumes do estágio](/reference/generic-constraints/#volumes-do-estagio).
 
-**Tipo, arquivo, entidade:** `BusinessRuleViolation`. A recusa de um termo ou de
-um parâmetro informa `constraints/generic_constraints.json` e a entidade
+**Tipo, arquivo, entidade:** `BusinessRuleViolation`. A recusa de um termo, de
+um parâmetro ou de uma leitura de dados informa `constraints/generic_constraints.json` e a entidade
 `constraint[id=N]`, em que `N` é o `id` da restrição, tenha a restrição linhas de
 limites ou não. A recusa de uma linha de limites informa
 `constraints/generic_constraint_bounds.parquet` e a entidade
 `constraint_id=N, stage_id=S` da linha.
 
 **Mensagens:** `novomodelo validate` imprime uma linha `error:` por termo,
-parâmetro e linha de limites recusados. Um termo trazido por uma expressão
+parâmetro, leitura de dados e linha de limites recusados. Um termo trazido por uma expressão
 nomeada é citado com `(from @name)` depois dele, nomeando cada expressão nomeada
-cujo próprio corpo escreve o termo. As três linhas abaixo mostram uma recusa de cada tipo, na ordem
-acima.
+cujo próprio corpo escreve o termo. As três linhas abaixo mostram uma recusa de cada um dos três
+primeiros tipos, na ordem acima.
 
 {/* capture: novomodelo validate case 2>&1 | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy with the check:gc-examples overlay scripts/fixtures/gc-overlay copied over it; constraints/generic_parameters.json replaced with one per_stage_block parameter, id 1, name cap, value 5000.0 at block 0 of stages 0-3; constraints/generic_constraints.json replaced with three constraints, slack disabled: id 1 release_vs_flow hydro_outflow_volume(0) - hydro_turbined(1) <= 0, id 2 release_cap hydro_outflow_volume(0) <= @cap, id 3 diverted_cap hydro_diversion_volume(1) <= 100; constraints/generic_constraint_bounds.parquet replaced with compression zstd, constraints 1 and 2 at stages 0-3 with block_id null and constraint 3 at stage 0 with block_id 0, bound_lower 0.0, bound_upper null; run with NO_COLOR=1, exit code 1; the Validation summary line is not quoted) */}
 
@@ -1997,11 +1999,23 @@ error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[
 error: [BusinessRuleViolation] constraints/generic_constraint_bounds.parquet (constraint_id=3, stage_id=0): Constraint "diverted_cap": the bounds row at stage_id=0 has block_id=0; a constraint with a stage-volume term takes one row per stage with a null block_id
 ```
 
+Uma leitura de dados é recusada em uma linha por leitura distinta, quantas
+vezes a restrição a fizer; `<read>` é a leitura como escrita, por exemplo
+`bus_load_value(3)` ou `hydro_availability(1, 0)`:
+
+{/* quoted from source: check_stage_volume_constraints in crates/novomodelo-io/src/validation/semantic/constraints.rs at novomodelo commit SHA-PENDING */}
+
+```text
+error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=<N>]): Constraint "<name>": `<read>` cannot appear beside a stage-volume term; such a constraint reads no hydro_availability and no bus_load_value without a block argument
+```
+
 **Solução:** Restrinja uma restrição com volume do estágio a volumes do estágio e
 ao armazenamento no nível do estágio: escreva uma vazão, uma geração ou outra
 grandeza por patamar como uma restrição própria, ou como o seu volume do estágio,
-quando houver um; substitua um parâmetro `per_stage_block` por um `per_stage`; e
-defina como nulo o `block_id` de cada linha de limites.
+quando houver um; substitua um parâmetro `per_stage_block` por um `per_stage`; leia a
+carga em um patamar especificado (`bus_load_value(n, k)`) e deixe
+`hydro_availability` fora da restrição; e defina como nulo o `block_id` de cada
+linha de limites.
 
 #### Usina elevatória fora das janelas de operação de suas extremidades
 

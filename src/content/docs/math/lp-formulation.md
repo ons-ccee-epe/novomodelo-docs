@@ -513,7 +513,7 @@ $$
 \sum_{k \in \mathcal{K}} \zeta_k \, (q_{h,k} + s_{h,k}), \qquad \sum_{k \in \mathcal{K}} \zeta_k \, u_{h,k}, \qquad \sum_{k \in \mathcal{K}} \zeta_k \, p_{y,k}.
 $$
 
-A constraint with a stage-volume term combines it only with other stage volumes and with the storage or the useful volume at the start or end of the stage, and no coefficient or endpoint of it varies by block, so it is a single stage-level row (row materialization below).
+A constraint with a stage-volume term combines it only with other stage volumes and with the storage or the useful volume at the start or end of the stage, no coefficient or endpoint of it varies by block, and it reads no plant capacity and a load only at a named block, so it is a single stage-level row (row materialization below).
 
 Either endpoint, $\underline{b}_g$ or $\bar{b}_g$, may be absent — never both — with an absent side read as the corresponding infinity. This single interval subsumes every shape a constraint can take: a present $\underline{b}_g$ alone is a floor, a present $\bar{b}_g$ alone is a cap, $\underline{b}_g = \bar{b}_g$ is an equality, and both present together bound a two-sided band. A constraint's shape — floor, cap, equality or band — follows from which endpoints are present and, when both are, whether they coincide.
 
@@ -527,7 +527,7 @@ A named scalar parameter takes one of six kinds: one value for every stage; one 
 
 Coefficients, and every endpoint that reads no scenario data, resolve once at LP-build time and must be finite, so the LP coefficients and those endpoints are numbers at solve time — the parameter mechanism does not introduce LP-variable coupling between constraints. Methodology relevance: it lets the corpus express ramping limits, capacity caps, and operator-imposed quotas that vary by stage, season, or block without authoring a separate constraint per stage. Coefficient and endpoint values can therefore be **stage- and block-varying constants**, not just literal numbers.
 
-An endpoint may also read **scenario data**: the load $D_{b,k}$ of a bus (§3) in the scenario being solved, at the row's block or at a named block of the stage, and a value that a condition on such data selects. Such an endpoint is evaluated at each solve from the data of its scenario and must be finite there, while the row's coefficients stay fixed: a coefficient that reads scenario data is refused. A constraint may also carry an **activation condition**, comparisons over loads and named scalar parameters joined by conjunction and disjunction; where it is false at a stage, block and scenario, the row holds no bound, both endpoints being open.
+An endpoint may also read **scenario data**: the load $D_{b,k}$ of a bus (§3) realized at the stage being solved, at the row's block or at a named block of the stage, and a value that a condition on such data selects. Such an endpoint is evaluated at each solve from the load realized at its stage and must be finite there, while the row's coefficients stay fixed: a coefficient that reads scenario data is refused. A constraint may also carry an **activation condition**, comparisons over loads and named scalar parameters joined by conjunction and disjunction, evaluated at each stage and block on the load realized at the stage being solved; where it is false, the row holds no bound, both endpoints being open.
 
 ### Two-Sided Slack
 

@@ -530,7 +530,7 @@ Every message starts with the offending fragment in backticks, as in
 `` `@zz`: unknown name … ``; a problem at the very end of the text ends in
 `(at the end of the expression)` instead.
 
-{/* quoted from source: relation, condition, conditional and arity in crates/novomodelo-io/src/expression/parser.rs; check_condition, capacity_in_condition, conditional_unsupported, scalar_in, select, check_scale and push in crates/novomodelo-io/src/expression/lower.rs; unit_group_selector_error, variable_from_call, unit_group_bus, line_pair_from_call and read_bus_pair in crates/novomodelo-io/src/expression/catalog.rs at novomodelo commit SHA-PENDING */}
+{/* quoted from source: relation, condition, conditional and arity in crates/novomodelo-io/src/expression/parser.rs; check_condition, capacity_in_condition, conditional_unsupported, scalar_in, select, check_scale and push in crates/novomodelo-io/src/expression/lower.rs; read_entity_call, variable_from_call, line_pair_from_call, read_bus_pair and LineBusPairIndex::resolve in crates/novomodelo-io/src/expression/catalog.rs at novomodelo commit SHA-PENDING */}
 
 | Mistake                                                            | Message after the quoted fragment                                                                                                              |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -548,16 +548,15 @@ Every message starts with the offending fragment in backticks, as in
 | An `if()` condition that reads an LP variable | `an if() condition may read only data, not an LP variable` |
 | A condition, in `active_when` or in `if()`, that reads `hydro_availability` | `a condition cannot read hydro_availability: it is the capacity of a plant, resolved per stage and block, not a scenario value` |
 | An `if()` in an `active_when` condition | `an activation condition cannot use if()` |
-| A chained comparison (`30 <= bus_load_value(0) <= 50`) | `a comparison relates exactly two expressions; join comparisons with '&' or '\|'` |
+| A chained comparison (`30 <= bus_load_value(0) <= 50`) | `a comparison relates exactly two expressions; join comparisons with 'and' or 'or'` |
+| `and` or `or` outside a condition (`hydro_generation(0) <= 5 and @a <= 1`) | `unexpected 'and' after a complete expression`; for `or`, `unexpected 'or' after a complete expression` |
 | An `if()` without exactly three arguments | `if() takes exactly three arguments: a condition and two expressions` |
 | `if()` branches that differ in an LP-variable term | `the branches of if() may differ only in constants and data` |
 | `hydro_availability` scaling an LP variable | `hydro_availability cannot scale an LP variable: a plant capacity moves only into the bounds` |
-| `unit_group=` on a variable other than `hydro_generation` | `variable "<name>" does not accept a unit-group selector; only "hydro_generation" accepts a "unit_group=" argument` |
-| `bus=` and `unit_group=` on one term | `variable "hydro_generation" takes "bus=" or "unit_group=", not both` |
-| `unit_group=` naming a group the plant does not declare | `unit group <g> of hydro <h>: hydro <h> declares no unit group <g>` |
-| `unit_group=` naming a group that shares its bus with another group of the plant | `unit group <g> of hydro <h> shares bus <b> with another group of the plant, so the stage LP has no generation of the group alone` |
+| A named argument other than `bus=` and the bus pair (`hydro_turbined(5, foo=2)`) | `unknown named argument "<key>" in variable "<name>": only "bus" is supported` |
 | `line_flow` with an argument other than the bus pair (`line_flow(0)`) | `expected "source_bus" or "target_bus" in "line_flow" pair form; write "line_flow(source_bus=X, target_bus=Y)"` |
 | A bus pair of `line_exchange` or `line_flow` that no line connects | `no line connects buses source_bus=<a> and target_bus=<b>` |
+| A bus pair of `line_exchange` or `line_flow` that more than one line connects | `buses <a> and <b> are connected by more than one line, so (source_bus=<a>, target_bus=<b>) does not identify a single line; reference the intended line by its id, or sum the lines with a named expression` |
 
 **Fields:**
 
@@ -580,8 +579,8 @@ by such a constant. Check that each `@name` matches a parameter declared in
 `expressions` array. Let a condition, in `active_when` or in `if()`, read
 only numbers, `@parameters`, `bus_load_value` and named expressions that read
 no LP variable, and give both branches of an `if()` the same LP-variable terms.
-Address a unit group by a `unit_group=` that its plant declares on a bus of
-the group's own, and a line by the bus pair of a declared line. See
+Join comparisons with `and` and `or`, and address a line by the bus pair of
+exactly one declared line, or by its id. See
 [Generic Constraints — Expression grammar](/en/reference/generic-constraints/#expression-grammar)
 for the full grammar,
 [Scenario data and `if()`](/en/reference/generic-constraints/#scenario-data-and-if) and
@@ -1952,7 +1951,7 @@ chronological stage requires a named block for evaporation, as in
 
 **When it occurs:** A generic constraint with a `hydro_outflow_volume`,
 `hydro_diversion_volume` or `pumping_volume` term is one stage-level row, so the
-check refuses three things in it:
+check refuses four things in it:
 
 - a term that is not a stage volume, `hydro_storage`, or a
   `hydro_storage_initial`, `hydro_storage_final`, `hydro_useful_volume_initial`
@@ -1961,22 +1960,25 @@ check refuses three things in it:
 - a `per_stage_block` parameter that a coefficient or a bound reads, directly or
   through `expression` parameters;
 - a row of the constraint in `constraints/generic_constraint_bounds.parquet`
-  with a `block_id`.
+  with a `block_id`;
+- a read of `hydro_availability`, or of `bus_load_value` without a block
+  argument, in a coefficient, a bound, the endpoint shift, the `active_when`
+  condition or an `if()`.
 
 The rules are stated under
 [Stage volumes](/en/reference/generic-constraints/#stage-volumes).
 
-**Kind, file, entity:** `BusinessRuleViolation`. A term or parameter refusal
-reports `constraints/generic_constraints.json` and the entity `constraint[id=N]`,
+**Kind, file, entity:** `BusinessRuleViolation`. A term, parameter or data-read
+refusal reports `constraints/generic_constraints.json` and the entity `constraint[id=N]`,
 where `N` is the constraint's `id`, whether or not the constraint has bounds
 rows. A bounds-row refusal reports
 `constraints/generic_constraint_bounds.parquet` and the entity
 `constraint_id=N, stage_id=S` of the row.
 
 **Messages:** `novomodelo validate` prints one `error:` line per refused term,
-parameter and bounds row. A term that a named expression brings in is quoted
+parameter, data read and bounds row. A term that a named expression brings in is quoted
 with `(from @name)` after it, naming each named expression whose own body
-writes the term. The three lines below show one refusal of each kind, in the order above.
+writes the term. The three lines below show one refusal of each of the first three kinds, in the order above.
 
 {/* capture: novomodelo validate case 2>&1 | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy with the check:gc-examples overlay scripts/fixtures/gc-overlay copied over it; constraints/generic_parameters.json replaced with one per_stage_block parameter, id 1, name cap, value 5000.0 at block 0 of stages 0-3; constraints/generic_constraints.json replaced with three constraints, slack disabled: id 1 release_vs_flow hydro_outflow_volume(0) - hydro_turbined(1) <= 0, id 2 release_cap hydro_outflow_volume(0) <= @cap, id 3 diverted_cap hydro_diversion_volume(1) <= 100; constraints/generic_constraint_bounds.parquet replaced with compression zstd, constraints 1 and 2 at stages 0-3 with block_id null and constraint 3 at stage 0 with block_id 0, bound_lower 0.0, bound_upper null; run with NO_COLOR=1, exit code 1; the Validation summary line is not quoted) */}
 
@@ -1986,11 +1988,22 @@ error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[
 error: [BusinessRuleViolation] constraints/generic_constraint_bounds.parquet (constraint_id=3, stage_id=0): Constraint "diverted_cap": the bounds row at stage_id=0 has block_id=0; a constraint with a stage-volume term takes one row per stage with a null block_id
 ```
 
+A data read is refused on one line per distinct read, however many parts of
+the constraint read it; `<read>` is the read as written, such as
+`bus_load_value(3)` or `hydro_availability(1, 0)`:
+
+{/* quoted from source: check_stage_volume_constraints in crates/novomodelo-io/src/validation/semantic/constraints.rs at novomodelo commit SHA-PENDING */}
+
+```text
+error: [BusinessRuleViolation] constraints/generic_constraints.json (constraint[id=<N>]): Constraint "<name>": `<read>` cannot appear beside a stage-volume term; such a constraint reads no hydro_availability and no bus_load_value without a block argument
+```
+
 **Resolution:** Keep a stage-volume constraint to stage volumes and stage-level
 storage: write a flow, generation or other per-block quantity as a constraint of
 its own, or as its stage volume where one exists; replace a `per_stage_block`
-parameter with a `per_stage` one; and set the `block_id` of each bounds row to
-null.
+parameter with a `per_stage` one; read a load at a named block
+(`bus_load_value(n, k)`) and leave `hydro_availability` out of the constraint;
+and set the `block_id` of each bounds row to null.
 
 #### Pumping station outside its endpoints' Operating windows
 

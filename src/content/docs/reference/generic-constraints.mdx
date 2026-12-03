@@ -185,13 +185,13 @@ unary       ::= ( "+" | "-" ) unary | operand
 operand     ::= number | "@" name | variable | data_term | conditional | "(" sum ")"
 variable    ::= var_name "(" integer ( "," integer )? ( "," selector )? ")"
               | ( "line_exchange" | "line_flow" ) "(" bus_pair ")"
-selector    ::= "bus" "=" integer | "unit_group" "=" integer
+selector    ::= "bus" "=" integer
 bus_pair    ::= "source_bus" "=" integer "," "target_bus" "=" integer
               | "target_bus" "=" integer "," "source_bus" "=" integer
 data_term   ::= ( "bus_load_value" | "hydro_availability" ) "(" integer ( "," integer )? ")"
 conditional ::= "if" "(" condition "," sum "," sum ")"
-condition   ::= conjunction ( "|" conjunction )*
-conjunction ::= comparison ( "&" comparison )*
+condition   ::= conjunction ( "or" conjunction )*
+conjunction ::= comparison ( "and" comparison )*
 comparison  ::= sum ( "<" | "<=" | ">" | ">=" | "==" ) sum
 number      ::= digits with at most one ".",
                 then an optional exponent ("e" or "E", an optional sign, digits)
@@ -203,9 +203,9 @@ A unary sign binds tightest, `*` and `/` bind tighter than `+` and `-`, and
 every binary operator is left-associative. A `number` carries no sign: `-3` is
 a unary minus applied to `3`, and a sign may stand on any term
 (`hydro_generation(0) + -thermal_generation(0)`). An `active_when` string is
-a `condition`. In a `condition`, `&` binds tighter than `|` and both fold to
-the left, so `@a <= 1 & @b <= 2 | @c <= 3` reads as
-`(@a <= 1 & @b <= 2) | @c <= 3`.
+a `condition`. In a `condition`, `and` binds tighter than `or` and both fold to
+the left, so `@a <= 1 and @b <= 2 or @c <= 3` reads as
+`(@a <= 1 and @b <= 2) or @c <= 3`. `and` and `or` are written in lowercase.
 
 The productions do not show these rules:
 
@@ -239,16 +239,15 @@ The productions do not show these rules:
   endpoint there: `hydro_generation(0) + 5` on a row with `bound_upper = 30`
   caps `hydro_generation(0)` at 25.
 - **Nesting is capped at 256 levels**, counting each open parenthesis, each
-  unary sign, each `if()` and each chained `&` or `|` on the path to a term.
+  unary sign, each `if()` and each chained `and` or `or` on the path to a term.
 - `var_name` is one of the names in the [variable catalog](#variable-catalog).
-  Only `hydro_turbined` and `hydro_generation` take `bus=`, and only
-  `hydro_generation` takes `unit_group=`; `hydro_storage`,
+  Only `hydro_turbined` and `hydro_generation` take `bus=`; `hydro_storage`,
   `hydro_withdrawal` and `anticipated_decision` take no block argument; only
   `line_exchange` and `line_flow` take a `bus_pair`, and `line_flow` takes
   nothing else.
 - `bus_load_value`, `hydro_availability` and `if` are not LP variables;
   [Scenario data and `if()`](#scenario-data-and-if) states where each may
-  stand. `<`, `>`, `&` and `|` belong to a `condition` and are rejected
+  stand. `<`, `>`, `and` and `or` belong to a `condition` and are rejected
   anywhere else.
 - Write `@` directly against its name (`@name`, never `@ name`). How an `@name`
   reads (a scalar parameter or a named expression) is stated under
@@ -380,8 +379,7 @@ An `expression` can name any of the 30 variables below. The reference
 grammar is `var_name(entity_id[, block_id][, bus=bus_id])` — an optional
 positional block argument, then an optional named `bus=` selector, in that
 order (`f(id)`, `f(id, block)`, `f(id, bus=b)`, `f(id, block, bus=b)` all
-parse); `hydro_generation` takes `unit_group=group_id` in place of `bus=`,
-`line_exchange` also takes a bus pair, and `line_flow` takes only a bus pair.
+parse); `line_exchange` also takes a bus pair, and `line_flow` takes only a bus pair.
 `bus_load_value` and `hydro_availability` read data, not LP variables, and are
 listed under [Scenario data and `if()`](#scenario-data-and-if).
 
@@ -402,12 +400,12 @@ listed under [Scenario data and `if()`](#scenario-data-and-if).
 | `hydro_spillage(id[, block])`    | Yes       | No     |                                                                           |
 | `hydro_diversion(id[, block])`   | Yes       | No     |                                                                           |
 | `hydro_outflow(id[, block])`     | Yes       | No     | Derived alias for turbined + spillage, not an independent LP column      |
-| `hydro_generation(id[, block][, bus=])` | Yes  | Yes    | Same `bus=` semantics as `hydro_turbined`; `unit_group=` in place of `bus=` selects the cell of one unit group (below) |
+| `hydro_generation(id[, block][, bus=])` | Yes  | Yes    | Same `bus=` semantics as `hydro_turbined` |
 | `thermal_generation(id[, block])` | Yes      | No     |                                                                           |
 | `line_direct(id[, block])`       | Yes       | No     | Forward flow only                                                        |
 | `line_reverse(id[, block])`      | Yes       | No     | Reverse flow only                                                        |
 | `line_exchange(id[, block])`     | Yes       | No     | Net flow (direct − reverse); also addressable by bus pair, below         |
-| `line_flow(source_bus=, target_bus=)` | No   | No     | Flow from `source_bus` to `target_bus` on the line that connects them; bus pair only ([`line_flow`](#line_flowsource_bus-target_bus)) |
+| `line_flow(source_bus=, target_bus=)` | No   | No     | Flow from `source_bus` to `target_bus` on the line that connects them, in that direction only, not the net flow `line_exchange` gives; bus pair only ([`line_flow`](#line_flowsource_bus-target_bus)) |
 | `bus_deficit(id[, block])`       | Yes       | No     | The bus's deficit, summed over its deficit segments                      |
 | `bus_excess(id[, block])`        | Yes       | No     |                                                                           |
 | `pumping_flow(id[, block])`      | Yes       | No     |                                                                           |
@@ -423,55 +421,6 @@ variable rejects it as "does not accept a bus selector." A `(hydro, bus)` cell
 is the part of a plant on one bus: a plant has one cell per distinct bus among
 its [unit groups](/en/reference/case-format/hydros/#systemhydrosjson), and `bus=`
 must name one of those buses.
-
-`unit_group=` on `hydro_generation` selects the cell of one unit group: the
-plant's generation on that group's bus. It is refused when the plant declares
-no such group, or when the group shares its bus with another group of the
-plant, since the stage LP then has no generation of that group alone; a term
-takes `bus=` or `unit_group=`, not both. For example, a cap on the
-generation of unit group `0` of hydro `0`:
-
-```json title="constraints/generic_constraints.json" gc-check="accept"
-{
-  "constraints": [
-    {
-      "id": 1,
-      "name": "c1",
-      "expression": "hydro_generation(0, unit_group=0) <= 45",
-      "slack": { "enabled": false }
-    }
-  ]
-}
-```
-
-A unit group the plant does not declare is refused, and so is `unit_group=` on
-any other variable:
-
-```json title="constraints/generic_constraints.json" gc-check="reject"
-{
-  "constraints": [
-    {
-      "id": 1,
-      "name": "c1",
-      "expression": "hydro_generation(0, unit_group=1) <= 45",
-      "slack": { "enabled": false }
-    }
-  ]
-}
-```
-
-```json title="constraints/generic_constraints.json" gc-check="reject"
-{
-  "constraints": [
-    {
-      "id": 1,
-      "name": "c1",
-      "expression": "thermal_generation(0, unit_group=0) <= 45",
-      "slack": { "enabled": false }
-    }
-  ]
-}
-```
 
 A `hydro_withdrawal` or `non_controllable_curtailment` term is accepted when
 the case loads but adds no coefficient to the LP row. A `contract_import` or `contract_export` term adds a
@@ -607,10 +556,11 @@ target_bus_id)` pair and its reverse:
   know which way a given line happened to be declared.
 
 The pair form reads exactly the line that the direct-id form reads, with the
-orientation sign applied. When two lines connect the same pair of buses, the
-pair identifies no single line, and the case is rejected whenever it has a
-`constraints/generic_constraints.json` file, even if no expression uses the
-pair form ([Authoring errors](#authoring-errors)).
+orientation sign applied. When two lines connect the same pair of buses, in
+either direction, the pair identifies no single line, and a pair-form call on
+those buses is refused; reference the intended line by its id
+(`line_exchange(id)`), or sum the lines with a named expression
+([Authoring errors](#authoring-errors)).
 
 <div style="width:min(100%,560px)">
 
@@ -643,8 +593,8 @@ the same line-topology index as the `line_exchange` pair form:
 - If the pair is **reversed** relative to the line's declared direction, the
   term is the line's reverse flow, the `line_reverse` column.
 
-Either way the term is one non-negative flow with coefficient `+1`, where
-`line_exchange` is the net flow, signed by the pair's orientation. For example,
+Either way the term is one non-negative flow with coefficient `+1`, in that
+direction only, where `line_exchange` is the net flow, signed by the pair's orientation. For example,
 on a case with a line between buses `3` and `7`, a cap on the flow from `7`
 to `3`:
 
@@ -689,6 +639,10 @@ A positional argument is refused, and so is a pair that no line connects:
 }
 ```
 
+A pair that more than one line connects is refused as in the `line_exchange`
+pair form; read one of those lines by its id with `line_direct(id)` or
+`line_reverse(id)`.
+
 ### Stage volumes
 
 `hydro_outflow_volume(h)`, `hydro_diversion_volume(h)` and `pumping_volume(y)`
@@ -711,6 +665,10 @@ where it is active, and none of its parts varies by block:
   through `expression` parameters.
 - Every row of the constraint in `generic_constraint_bounds.parquet` has a null
   `block_id`.
+- No part of the constraint reads `hydro_availability`, or `bus_load_value`
+  without a block argument: a coefficient, a bound, the endpoint shift, the
+  `active_when` condition and an `if()` included. `bus_load_value(n, k)` reads
+  one block and is accepted.
 
 Each refusal is a
 [`BusinessRuleViolation`](/en/reference/error-codes/#stage-volume-generic-constraints).
@@ -756,12 +714,12 @@ a value, not an LP column, and enters the row as a constant:
 
 | Term                          | Block arg | Value                                                                                                                                                                 |
 | ----------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bus_load_value(n[, k])`      | Yes       | The load of bus `n`, in MW, in the scenario the solve runs, at the row's block or at block `k`                                                                          |
+| `bus_load_value(n[, k])`      | Yes       | The load of bus `n`, in MW, realized at the stage being solved, at the row's block or at block `k`                                                                          |
 | `hydro_availability(h[, k])`  | Yes       | The capacity of hydro `h`, in MW: the sum of the maximum generation of its unit groups, with their stage and block overrides, at the row's block or at block `k`; `0` at a stage where the plant does not operate |
 
-Neither takes `bus=` or `unit_group=`. A `bus_load_value` reads a bus that
-has a load; its value changes with the scenario, so a bound that reads it is
-evaluated at each solve. A plant capacity is fixed when the study is set up,
+Neither takes `bus=`. A `bus_load_value` reads a bus that has a load; its
+value is the load realized at the stage being solved, so a bound that reads it
+is evaluated at each solve. A plant capacity is fixed when the study is set up,
 and [`data_reads.parquet`](/en/reference/output/simulation/#generic_constraintsdata_readsparquet) lists
 each one a row reads.
 
@@ -870,8 +828,8 @@ records the value each simulation solve gives it.
 
 A constraint's optional `active_when` field holds a `condition`
 ([Expression grammar](#expression-grammar)) that decides whether the
-constraint holds. It is tested at each solve, for each row the activation grid
-gives the constraint, from the data of the scenario the solve runs: where it
+constraint holds. It is evaluated at each stage and block where the activation grid gives the
+constraint a row, on the load realized at the stage being solved: where it
 holds, the row takes its bounds, and where it does not, the row is open,
 bounded on neither side.
 
@@ -883,7 +841,7 @@ decides, at each solve, whether a row of the grid binds. A constraint without
 
 The condition reads data only: numbers, `@parameters`, `bus_load_value` and
 named expressions that read no LP variable. An LP variable, `hydro_availability`
-(a plant capacity, not a scenario value) and `if()` are refused when the case
+(a plant capacity, fixed when the study is set up) and `if()` are refused when the case
 loads. For example, with activation rows that carry no bound of their own, a
 floor of 20 MW on hydro `0`'s generation that holds only at the solves where
 bus `0`'s load is at least 40 MW:
@@ -896,6 +854,23 @@ bus `0`'s load is at least 40 MW:
       "name": "c1",
       "expression": "hydro_generation(0) >= 20",
       "active_when": "bus_load_value(0) >= 40",
+      "slack": { "enabled": false }
+    }
+  ]
+}
+```
+
+Comparisons join with `and` and `or`. With the same activation rows, a floor
+that holds only at the solves where bus `0`'s load lies between 40 and 60 MW:
+
+```json title="constraints/generic_constraints.json" gc-check="accept"
+{
+  "constraints": [
+    {
+      "id": 1,
+      "name": "c1",
+      "expression": "hydro_generation(0) >= 20",
+      "active_when": "bus_load_value(0) >= 40 and bus_load_value(0) <= 60",
       "slack": { "enabled": false }
     }
   ]
@@ -1431,9 +1406,9 @@ brackets, as in `error: [SchemaViolation] …`.
 | An unknown variable name, including a catalog name written in another case (`Hydro_generation(0)`) | [`SchemaViolation`](/en/reference/error-codes/#schemaviolation) |
 | An `@name` declared as neither a scalar parameter nor a named expression, a product of two LP-variable terms or a division by one, a constant built from numbers that divides by zero or is not finite, nesting deeper than 256 levels, or any construct under [Not supported](#not-supported) | [`SchemaViolation`](/en/reference/error-codes/#generic-constraint-expression-rejected) |
 | A named-expression body with a relational operator | [`SchemaViolation`](/en/reference/error-codes/#generic-constraint-expression-rejected) |
-| An `active_when` condition that reads an LP variable, `hydro_availability` or `if()`; an `if()` condition that reads an LP variable or `hydro_availability`; `if()` branches that differ in an LP-variable term, or an `if()` without exactly three arguments; a chained comparison (`@a <= 1 <= @b`) | [`SchemaViolation`](/en/reference/error-codes/#generic-constraint-expression-rejected) |
+| An `active_when` condition that reads an LP variable, `hydro_availability` or `if()`; an `if()` condition that reads an LP variable or `hydro_availability`; `if()` branches that differ in an LP-variable term, or an `if()` without exactly three arguments; a chained comparison (`@a <= 1 <= @b`); `and` or `or` outside a condition | [`SchemaViolation`](/en/reference/error-codes/#generic-constraint-expression-rejected) |
 | `hydro_availability` scaling an LP variable | [`SchemaViolation`](/en/reference/error-codes/#generic-constraint-expression-rejected) |
-| `bus=` on a variable other than `hydro_turbined` and `hydro_generation`, `unit_group=` on a variable other than `hydro_generation`, `bus=` and `unit_group=` on one term, or a block argument on `hydro_storage`, `hydro_withdrawal`, a [stage volume](#stage-volumes) or `anticipated_decision`, or a second positional block argument (`hydro_turbined(5, 0, 1)`) | [`SchemaViolation`](/en/reference/error-codes/#schemaviolation) |
+| `bus=` on a variable other than `hydro_turbined` and `hydro_generation`, a named argument other than `bus=` and the bus pair, or a block argument on `hydro_storage`, `hydro_withdrawal`, a [stage volume](#stage-volumes) or `anticipated_decision`, or a second positional block argument (`hydro_turbined(5, 0, 1)`) | [`SchemaViolation`](/en/reference/error-codes/#schemaviolation) |
 | A duplicate constraint `id`, or a duplicate parameter `id` or `name` | [`SchemaViolation`](/en/reference/error-codes/#schemaviolation) |
 | A name declared both as a scalar parameter and as a named expression | [`SchemaViolation`](/en/reference/error-codes/#namespace-collision-between-a-scalar-parameter-and-a-named-expression) |
 | A reference cycle among named expressions, a self-reference included | [`SchemaViolation`](/en/reference/error-codes/#named-expression-reference-cycle) |
@@ -1448,10 +1423,8 @@ brackets, as in `error: [SchemaViolation] …`.
 | A bound or `active_when` operand that reads scenario data and evaluates to a value that is not finite at a solve | None: `novomodelo run` stops with exit `1` ([Non-finite generic-constraint values](/en/reference/error-codes/#non-finite-generic-constraint-values)) |
 | A term naming an entity id the case does not declare (`hydro_generation(7)` with no hydro `7`), a data term included (`bus_load_value(5)` with no bus `5`) | [`InvalidReference`](/en/reference/error-codes/#invalidreference) |
 | `bus=` naming a bus on which the plant has no unit group | [`InvalidReference`](/en/reference/error-codes/#invalidreference) |
-| `unit_group=` naming a group the plant does not declare, or a group that shares its bus with another group of the plant | [`SchemaViolation`](/en/reference/error-codes/#generic-constraint-expression-rejected) |
 | `anticipated_decision(N)` where thermal `N` has no `anticipated_config` | [`BusinessRuleViolation`](/en/reference/error-codes/#businessruleviolation) |
-| `line_exchange(source_bus=, target_bus=)` or `line_flow(source_bus=, target_bus=)` naming two buses that no line connects, or `line_flow` with an argument other than the bus pair | [`SchemaViolation`](/en/reference/error-codes/#schemaviolation) |
-| Two lines connecting the same pair of buses, in either direction, in a case that has `constraints/generic_constraints.json`, whether or not an expression uses the bus-pair form | [`SchemaViolation`](/en/reference/error-codes/#schemaviolation) |
+| `line_exchange(source_bus=, target_bus=)` or `line_flow(source_bus=, target_bus=)` naming two buses that no line connects or that more than one line connects, or `line_flow` with an argument other than the bus pair | [`SchemaViolation`](/en/reference/error-codes/#schemaviolation) |
 | Constraint declares a bound reference but has no activation rows             | [`InvalidReference`](/en/reference/error-codes/#invalidreference) |
 | A bounds row with neither endpoint, and no affine remainder to fill one      | [`InvalidValue`](/en/reference/error-codes/#invalidvalue) |
 | Inverted interval (`bound_upper < bound_lower`, both statically resolvable)  | [`InvalidValue`](/en/reference/error-codes/#invalidvalue) |
@@ -1459,6 +1432,7 @@ brackets, as in `error: [SchemaViolation] …`.
 | Beside a [stage-volume](#stage-volumes) term, a term that is not a stage volume, `hydro_storage`, or a `hydro_storage_*` or `hydro_useful_volume_*` term without a block argument | [`BusinessRuleViolation`](/en/reference/error-codes/#stage-volume-generic-constraints) |
 | A `per_stage_block` parameter that a coefficient or bound of a constraint with a stage-volume term reads, directly or through `expression` parameters | [`BusinessRuleViolation`](/en/reference/error-codes/#stage-volume-generic-constraints) |
 | A bounds row with a `block_id` for a constraint with a stage-volume term | [`BusinessRuleViolation`](/en/reference/error-codes/#stage-volume-generic-constraints) |
+| A `hydro_availability`, or a `bus_load_value` without a block argument, that a constraint with a stage-volume term reads in a coefficient, a bound, the endpoint shift, the `active_when` condition or an `if()` | [`BusinessRuleViolation`](/en/reference/error-codes/#stage-volume-generic-constraints) |
 | A term naming a block that its stage does not have, or an evaporation or storage reference that its stage's block mode cannot expose ([block references](#hydro_evaporation-block-references)) | [`BusinessRuleViolation`](/en/reference/error-codes/#per-block-generic-constraint-references) |
 | The same bound column (`bound_lower` or `bound_upper`) set twice for one `(constraint_id, stage_id, block_id)` — a `bound_lower` row and a `bound_upper` row for the same triple are distinct keys and legal | [`DuplicateId`](/en/reference/error-codes/#duplicateid) |
 | A `contract_import` or `contract_export` term naming no declared contract | [`UnusedEntity`](/en/reference/error-codes/#unusedentity) — warning, the case still validates |

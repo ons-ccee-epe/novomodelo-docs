@@ -185,13 +185,13 @@ unary       ::= ( "+" | "-" ) unary | operand
 operand     ::= number | "@" name | variable | data_term | conditional | "(" sum ")"
 variable    ::= var_name "(" integer ( "," integer )? ( "," selector )? ")"
               | ( "line_exchange" | "line_flow" ) "(" bus_pair ")"
-selector    ::= "bus" "=" integer | "unit_group" "=" integer
+selector    ::= "bus" "=" integer
 bus_pair    ::= "source_bus" "=" integer "," "target_bus" "=" integer
               | "target_bus" "=" integer "," "source_bus" "=" integer
 data_term   ::= ( "bus_load_value" | "hydro_availability" ) "(" integer ( "," integer )? ")"
 conditional ::= "if" "(" condition "," sum "," sum ")"
-condition   ::= conjunction ( "|" conjunction )*
-conjunction ::= comparison ( "&" comparison )*
+condition   ::= conjunction ( "or" conjunction )*
+conjunction ::= comparison ( "and" comparison )*
 comparison  ::= sum ( "<" | "<=" | ">" | ">=" | "==" ) sum
 number      ::= digits with at most one ".",
                 then an optional exponent ("e" or "E", an optional sign, digits)
@@ -203,9 +203,9 @@ O sinal unário tem a maior precedência, `*` e `/` têm precedência sobre `+` 
 todo operador binário é associativo à esquerda. Um `number` não tem sinal: `-3` é
 um menos unário aplicado a `3`, e um sinal pode acompanhar qualquer termo
 (`hydro_generation(0) + -thermal_generation(0)`). Uma string `active_when` é uma
-`condition`. Em uma `condition`, `&` tem precedência sobre `|`, e ambos se
-agrupam à esquerda; assim, `@a <= 1 & @b <= 2 | @c <= 3` é lido como
-`(@a <= 1 & @b <= 2) | @c <= 3`.
+`condition`. Em uma `condition`, `and` tem precedência sobre `or`, e ambos se
+agrupam à esquerda; assim, `@a <= 1 and @b <= 2 or @c <= 3` é lido como
+`(@a <= 1 and @b <= 2) or @c <= 3`. `and` e `or` são escritos em minúsculas.
 
 As produções não mostram estas regras:
 
@@ -238,16 +238,15 @@ As produções não mostram estas regras:
   extremo desse arquivo: `hydro_generation(0) + 5` em uma linha com `bound_upper = 30`
   limita `hydro_generation(0)` a 25.
 - **O aninhamento é limitado a 256 níveis**, contando cada parêntese aberto, cada
-  sinal unário, cada `if()` e cada `&` ou `|` encadeado no caminho até um termo.
+  sinal unário, cada `if()` e cada `and` ou `or` encadeado no caminho até um termo.
 - `var_name` é um dos nomes do [catálogo de variáveis](#catalogo-de-variaveis).
-  Apenas `hydro_turbined` e `hydro_generation` aceitam `bus=`, e apenas
-  `hydro_generation` aceita `unit_group=`; `hydro_storage`,
+  Apenas `hydro_turbined` e `hydro_generation` aceitam `bus=`; `hydro_storage`,
   `hydro_withdrawal` e `anticipated_decision` não aceitam argumento de patamar; apenas
   `line_exchange` e `line_flow` aceitam um `bus_pair`, e `line_flow` não aceita
   nenhum outro argumento.
 - `bus_load_value`, `hydro_availability` e `if` não são variáveis do PL;
   [Dados de cenário e `if()`](#dados-de-cenario-e-if) indica onde cada um pode
-  aparecer. `<`, `>`, `&` e `|` pertencem a uma `condition` e são rejeitados em
+  aparecer. `<`, `>`, `and` e `or` pertencem a uma `condition` e são rejeitados em
   qualquer outro lugar.
 - Escreva `@` colado ao nome (`@name`, nunca `@ name`). Como um `@name`
   é interpretado (parâmetro escalar ou expressão nomeada) está descrito em
@@ -379,8 +378,7 @@ Uma `expression` pode referenciar qualquer uma das 30 variáveis abaixo. A gram�
 de referência é `var_name(entity_id[, block_id][, bus=bus_id])` — um argumento
 posicional opcional de patamar e, em seguida, um seletor nomeado opcional `bus=`, nessa
 ordem (`f(id)`, `f(id, block)`, `f(id, bus=b)` e `f(id, block, bus=b)` são todos
-válidos); `hydro_generation` aceita `unit_group=group_id` no lugar de `bus=`,
-`line_exchange` aceita também um par de barramentos, e `line_flow` aceita apenas um
+válidos); `line_exchange` aceita também um par de barramentos, e `line_flow` aceita apenas um
 par de barramentos. `bus_load_value` e `hydro_availability` leem dados, não
 variáveis do PL, e estão listados em [Dados de cenário e `if()`](#dados-de-cenario-e-if).
 
@@ -401,12 +399,12 @@ variáveis do PL, e estão listados em [Dados de cenário e `if()`](#dados-de-ce
 | `hydro_spillage(id[, block])`    | Sim       | Não     |                                                                           |
 | `hydro_diversion(id[, block])`   | Sim       | Não     |                                                                           |
 | `hydro_outflow(id[, block])`     | Sim       | Não     | Alias derivado de turbinamento + vertimento, não uma coluna independente do PL      |
-| `hydro_generation(id[, block][, bus=])` | Sim  | Sim    | Mesma semântica de `bus=` de `hydro_turbined`; `unit_group=`, no lugar de `bus=`, seleciona a célula de um grupo de unidades geradoras (abaixo) |
+| `hydro_generation(id[, block][, bus=])` | Sim  | Sim    | Mesma semântica de `bus=` de `hydro_turbined` |
 | `thermal_generation(id[, block])` | Sim      | Não     |                                                                           |
 | `line_direct(id[, block])`       | Sim       | Não     | Apenas o fluxo no sentido direto                                                        |
 | `line_reverse(id[, block])`      | Sim       | Não     | Apenas o fluxo no sentido reverso                                                        |
 | `line_exchange(id[, block])`     | Sim       | Não     | Fluxo líquido (direto − reverso); também endereçável por par de barramentos, abaixo         |
-| `line_flow(source_bus=, target_bus=)` | Não  | Não     | Fluxo de `source_bus` para `target_bus` na linha que os conecta; apenas par de barramentos ([`line_flow`](#line_flowsource_bus-target_bus)) |
+| `line_flow(source_bus=, target_bus=)` | Não  | Não     | Fluxo de `source_bus` para `target_bus` na linha que os conecta, apenas nesse sentido, e não o fluxo líquido que `line_exchange` fornece; apenas par de barramentos ([`line_flow`](#line_flowsource_bus-target_bus)) |
 | `bus_deficit(id[, block])`       | Sim       | Não     | O déficit do barramento, somado em seus segmentos de déficit             |
 | `bus_excess(id[, block])`        | Sim       | Não     |                                                                           |
 | `pumping_flow(id[, block])`      | Sim       | Não     |                                                                           |
@@ -422,55 +420,6 @@ variável o rejeita com "does not accept a bus selector." Uma célula `(hydro, b
 é a parte de uma usina em um barramento: uma usina tem uma célula por barramento distinto entre
 seus [grupos de unidades geradoras](/reference/case-format/hydros/#systemhydrosjson), e `bus=`
 deve indicar um desses barramentos.
-
-`unit_group=` em `hydro_generation` seleciona a célula de um grupo de unidades
-geradoras: a geração da usina no barramento desse grupo. É recusado quando a usina
-não declara esse grupo, ou quando o grupo compartilha seu barramento com outro grupo
-da usina, pois o PL do estágio não tem então uma geração só desse grupo; um termo
-aceita `bus=` ou `unit_group=`, não ambos. Por exemplo, um teto para a geração do
-grupo `0` da UHE `0`:
-
-```json title="constraints/generic_constraints.json" gc-check="accept"
-{
-  "constraints": [
-    {
-      "id": 1,
-      "name": "c1",
-      "expression": "hydro_generation(0, unit_group=0) <= 45",
-      "slack": { "enabled": false }
-    }
-  ]
-}
-```
-
-Um grupo que a usina não declara é recusado, assim como `unit_group=` em qualquer
-outra variável:
-
-```json title="constraints/generic_constraints.json" gc-check="reject"
-{
-  "constraints": [
-    {
-      "id": 1,
-      "name": "c1",
-      "expression": "hydro_generation(0, unit_group=1) <= 45",
-      "slack": { "enabled": false }
-    }
-  ]
-}
-```
-
-```json title="constraints/generic_constraints.json" gc-check="reject"
-{
-  "constraints": [
-    {
-      "id": 1,
-      "name": "c1",
-      "expression": "thermal_generation(0, unit_group=0) <= 45",
-      "slack": { "enabled": false }
-    }
-  ]
-}
-```
 
 Um termo `hydro_withdrawal` ou `non_controllable_curtailment` é aceito no
 carregamento do caso, mas não acrescenta coeficiente à linha do PL. Um termo `contract_import` ou `contract_export` acrescenta um
@@ -606,10 +555,11 @@ target_bus_id)` de cada linha declarada e de seu inverso:
   saber em que sentido uma dada linha foi declarada.
 
 A forma de par lê exatamente a mesma linha que a forma de id direto, com o
-sinal de orientação aplicado. Quando duas linhas conectam o mesmo par de barramentos, o
-par não identifica uma única linha, e o caso é rejeitado sempre que tiver um arquivo
-`constraints/generic_constraints.json`, mesmo que nenhuma expressão use a
-forma de par ([Erros de autoria](#erros-de-autoria)).
+sinal de orientação aplicado. Quando duas linhas conectam o mesmo par de barramentos, em
+qualquer sentido, o par não identifica uma única linha, e uma chamada na forma de par
+sobre esses barramentos é recusada; indique a linha pretendida por seu id
+(`line_exchange(id)`) ou some as linhas com uma expressão nomeada
+([Erros de autoria](#erros-de-autoria)).
 
 <div style="width:min(100%,560px)">
 
@@ -642,8 +592,8 @@ mesmo índice de topologia de linhas da forma de par de `line_exchange`:
 - Se o par está **invertido** em relação ao sentido declarado da linha, o termo é o
   fluxo reverso da linha, a coluna `line_reverse`.
 
-Em ambos os casos, o termo é um único fluxo não negativo com coeficiente `+1`, ao
-passo que `line_exchange` é o fluxo líquido, com o sinal da orientação do par. Por
+Em ambos os casos, o termo é um único fluxo não negativo com coeficiente `+1`, apenas
+nesse sentido, ao passo que `line_exchange` é o fluxo líquido, com o sinal da orientação do par. Por
 exemplo, em um caso com uma linha entre os barramentos `3` e `7`, um teto para o
 fluxo de `7` para `3`:
 
@@ -688,6 +638,10 @@ Um argumento posicional é recusado, assim como um par que nenhuma linha conecta
 }
 ```
 
+Um par que mais de uma linha conecta é recusado como na forma de par de
+`line_exchange`; leia uma dessas linhas por seu id com `line_direct(id)` ou
+`line_reverse(id)`.
+
 ### Volumes do estágio
 
 `hydro_outflow_volume(h)`, `hydro_diversion_volume(h)` e `pumping_volume(y)`
@@ -712,6 +666,10 @@ patamar:
   ou por meio de parâmetros `expression`.
 - Toda linha da restrição em `generic_constraint_bounds.parquet` tem `block_id`
   nulo.
+- Nenhuma parte da restrição lê `hydro_availability`, nem `bus_load_value`
+  sem argumento de patamar: um coeficiente, um limite, o deslocamento dos
+  extremos, a condição `active_when` e um `if()` incluídos. `bus_load_value(n, k)`
+  lê um único patamar e é aceito.
 
 Cada recusa é um
 [`BusinessRuleViolation`](/reference/error-codes/#restricoes-genericas-com-volume-do-estagio).
@@ -757,12 +715,12 @@ dados é um valor, não uma coluna do PL, e entra na linha como constante:
 
 | Termo                         | Arg. de patamar | Valor                                                                                                                                                                 |
 | ----------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bus_load_value(n[, k])`      | Sim             | A carga do barramento `n`, em MW, no cenário em que a resolução é feita, no patamar da linha ou no patamar `k`                                                             |
+| `bus_load_value(n[, k])`      | Sim             | A carga do barramento `n`, em MW, realizada no estágio em resolução, no patamar da linha ou no patamar `k`                                                             |
 | `hydro_availability(h[, k])`  | Sim             | A capacidade da UHE `h`, em MW: a soma da geração máxima de seus grupos de unidades geradoras, com as sobreposições por estágio e por patamar, no patamar da linha ou no patamar `k`; `0` em um estágio em que a usina não opera |
 
-Nenhum dos dois aceita `bus=` ou `unit_group=`. Um `bus_load_value` lê um barramento
-que tem carga; seu valor muda com o cenário, de modo que um limite que o lê é avaliado a
-cada resolução. A capacidade de uma usina é fixada na preparação do estudo, e
+Nenhum dos dois aceita `bus=`. Um `bus_load_value` lê um barramento que tem
+carga; seu valor é a carga realizada no estágio em resolução, de modo que um
+limite que o lê é avaliado a cada resolução. A capacidade de uma usina é fixada na preparação do estudo, e
 [`data_reads.parquet`](/reference/output/simulation/#generic_constraintsdata_readsparquet) lista cada uma
 que uma linha lê.
 
@@ -871,8 +829,8 @@ registra o valor que cada resolução da simulação final lhe atribui.
 
 O campo opcional `active_when` de uma restrição contém uma `condition`
 ([Gramática das expressões](#gramatica-das-expressoes)) que decide se a restrição vale.
-Ela é testada a cada resolução, para cada linha que a grade de ativação dá à restrição,
-a partir dos dados do cenário em que a resolução é feita: onde ela vale, a linha assume
+Ela é avaliada em cada estágio e patamar em que a grade de ativação dá uma linha à
+restrição, sobre a carga realizada no estágio em resolução: onde ela vale, a linha assume
 seus limites, e onde não vale, a linha fica livre, sem limite em nenhum dos lados.
 
 A grade de ativação e a condição decidem coisas diferentes. A
@@ -883,7 +841,7 @@ decide, a cada resolução, se uma linha da grade é aplicada. Uma restrição s
 
 A condição lê apenas dados: números, `@parameters`, `bus_load_value` e expressões
 nomeadas que não leem nenhuma variável do PL. Uma variável do PL, `hydro_availability`
-(uma capacidade de usina, não um valor de cenário) e `if()` são rejeitados no
+(uma capacidade de usina, fixada na preparação do estudo) e `if()` são rejeitados no
 carregamento do caso. Por exemplo, com linhas de ativação sem limite próprio, um piso de
 20 MW para a geração da UHE `0` que vale apenas nas resoluções em que a carga do
 barramento `0` é de pelo menos 40 MW:
@@ -896,6 +854,23 @@ barramento `0` é de pelo menos 40 MW:
       "name": "c1",
       "expression": "hydro_generation(0) >= 20",
       "active_when": "bus_load_value(0) >= 40",
+      "slack": { "enabled": false }
+    }
+  ]
+}
+```
+
+As comparações se unem com `and` e `or`. Com as mesmas linhas de ativação, um piso
+que vale apenas nas resoluções em que a carga do barramento `0` está entre 40 e 60 MW:
+
+```json title="constraints/generic_constraints.json" gc-check="accept"
+{
+  "constraints": [
+    {
+      "id": 1,
+      "name": "c1",
+      "expression": "hydro_generation(0) >= 20",
+      "active_when": "bus_load_value(0) >= 40 and bus_load_value(0) <= 60",
       "slack": { "enabled": false }
     }
   ]
@@ -1428,9 +1403,9 @@ colchetes, como em `error: [SchemaViolation] …`.
 | Um nome de variável desconhecido, incluindo um nome do catálogo escrito com outra grafia de maiúsculas/minúsculas (`Hydro_generation(0)`) | [`SchemaViolation`](/reference/error-codes/#schemaviolation) |
 | Um `@name` declarado nem como parâmetro escalar nem como expressão nomeada, o produto de dois termos de variáveis do PL ou a divisão por um deles, uma constante formada por números que divida por zero ou não seja finita, aninhamento com mais de 256 níveis ou qualquer construção listada em [Não suportado](#nao-suportado) | [`SchemaViolation`](/reference/error-codes/#expressao-de-restricao-generica-rejeitada) |
 | Um corpo de expressão nomeada com operador relacional | [`SchemaViolation`](/reference/error-codes/#expressao-de-restricao-generica-rejeitada) |
-| Uma condição `active_when` que lê uma variável do PL, `hydro_availability` ou `if()`; uma condição de `if()` que lê uma variável do PL ou `hydro_availability`; ramos de `if()` que diferem em um termo de variável do PL, ou um `if()` sem exatamente três argumentos; uma comparação encadeada (`@a <= 1 <= @b`) | [`SchemaViolation`](/reference/error-codes/#expressao-de-restricao-generica-rejeitada) |
+| Uma condição `active_when` que lê uma variável do PL, `hydro_availability` ou `if()`; uma condição de `if()` que lê uma variável do PL ou `hydro_availability`; ramos de `if()` que diferem em um termo de variável do PL, ou um `if()` sem exatamente três argumentos; uma comparação encadeada (`@a <= 1 <= @b`); `and` ou `or` fora de uma condição | [`SchemaViolation`](/reference/error-codes/#expressao-de-restricao-generica-rejeitada) |
 | `hydro_availability` escalando uma variável do PL | [`SchemaViolation`](/reference/error-codes/#expressao-de-restricao-generica-rejeitada) |
-| `bus=` em uma variável diferente de `hydro_turbined` e `hydro_generation`, `unit_group=` em uma variável diferente de `hydro_generation`, `bus=` e `unit_group=` em um mesmo termo, ou um argumento de patamar em `hydro_storage`, `hydro_withdrawal`, um [volume do estágio](#volumes-do-estagio) ou `anticipated_decision`, ou um segundo argumento posicional de patamar (`hydro_turbined(5, 0, 1)`) | [`SchemaViolation`](/reference/error-codes/#schemaviolation) |
+| `bus=` em uma variável diferente de `hydro_turbined` e `hydro_generation`, um argumento nomeado diferente de `bus=` e do par de barramentos, ou um argumento de patamar em `hydro_storage`, `hydro_withdrawal`, um [volume do estágio](#volumes-do-estagio) ou `anticipated_decision`, ou um segundo argumento posicional de patamar (`hydro_turbined(5, 0, 1)`) | [`SchemaViolation`](/reference/error-codes/#schemaviolation) |
 | Um `id` de restrição duplicado, ou um `id` ou `name` de parâmetro duplicado | [`SchemaViolation`](/reference/error-codes/#schemaviolation) |
 | Um nome declarado tanto como parâmetro escalar quanto como expressão nomeada | [`SchemaViolation`](/reference/error-codes/#colisao-de-namespace-entre-um-parametro-escalar-e-uma-expressao-nomeada) |
 | Um ciclo de referências entre expressões nomeadas, incluindo autorreferência | [`SchemaViolation`](/reference/error-codes/#ciclo-de-referencias-entre-expressoes-nomeadas) |
@@ -1445,10 +1420,8 @@ colchetes, como em `error: [SchemaViolation] …`.
 | Um operando de limite ou de `active_when` que lê dados de cenário e resulta em um valor não finito em uma resolução | Nenhum: `novomodelo run` termina com saída `1` ([Valores não finitos de restrições genéricas](/reference/error-codes/#valores-nao-finitos-de-restricoes-genericas)) |
 | Um termo que indica um id de entidade não declarado no caso (`hydro_generation(7)` sem UHE `7`), inclusive um termo de dados (`bus_load_value(5)` sem barramento `5`) | [`InvalidReference`](/reference/error-codes/#invalidreference) |
 | `bus=` indicando um barramento no qual a usina não tem grupo de unidades geradoras | [`InvalidReference`](/reference/error-codes/#invalidreference) |
-| `unit_group=` indicando um grupo que a usina não declara, ou um grupo que compartilha seu barramento com outro grupo da usina | [`SchemaViolation`](/reference/error-codes/#expressao-de-restricao-generica-rejeitada) |
 | `anticipated_decision(N)` em que a UTE `N` não tem `anticipated_config` | [`BusinessRuleViolation`](/reference/error-codes/#businessruleviolation) |
-| `line_exchange(source_bus=, target_bus=)` ou `line_flow(source_bus=, target_bus=)` indicando dois barramentos que nenhuma linha conecta, ou `line_flow` com um argumento diferente do par de barramentos | [`SchemaViolation`](/reference/error-codes/#schemaviolation) |
-| Duas linhas conectando o mesmo par de barramentos, em qualquer sentido, em um caso que tem `constraints/generic_constraints.json`, independentemente de alguma expressão usar a forma de par de barramentos | [`SchemaViolation`](/reference/error-codes/#schemaviolation) |
+| `line_exchange(source_bus=, target_bus=)` ou `line_flow(source_bus=, target_bus=)` indicando dois barramentos que nenhuma linha conecta ou que mais de uma linha conecta, ou `line_flow` com um argumento diferente do par de barramentos | [`SchemaViolation`](/reference/error-codes/#schemaviolation) |
 | A restrição declara uma referência de limite, mas não tem linhas de ativação             | [`InvalidReference`](/reference/error-codes/#invalidreference) |
 | Uma linha de limites sem nenhum dos extremos e sem resto afim que preencha algum      | [`InvalidValue`](/reference/error-codes/#invalidvalue) |
 | Intervalo invertido (`bound_upper < bound_lower`, ambos estaticamente resolvíveis)  | [`InvalidValue`](/reference/error-codes/#invalidvalue) |
@@ -1456,6 +1429,7 @@ colchetes, como em `error: [SchemaViolation] …`.
 | Ao lado de um termo de [volume do estágio](#volumes-do-estagio), um termo que não é um volume do estágio, `hydro_storage`, nem um termo `hydro_storage_*` ou `hydro_useful_volume_*` sem argumento de patamar | [`BusinessRuleViolation`](/reference/error-codes/#restricoes-genericas-com-volume-do-estagio) |
 | Um parâmetro `per_stage_block` lido, diretamente ou por meio de parâmetros `expression`, por um coeficiente ou limite de uma restrição com um termo de volume do estágio | [`BusinessRuleViolation`](/reference/error-codes/#restricoes-genericas-com-volume-do-estagio) |
 | Uma linha de limites com `block_id` em uma restrição com um termo de volume do estágio | [`BusinessRuleViolation`](/reference/error-codes/#restricoes-genericas-com-volume-do-estagio) |
+| Um `hydro_availability`, ou um `bus_load_value` sem argumento de patamar, que uma restrição com um termo de volume do estágio lê em um coeficiente, um limite, no deslocamento dos extremos, na condição `active_when` ou em um `if()` | [`BusinessRuleViolation`](/reference/error-codes/#restricoes-genericas-com-volume-do-estagio) |
 | Um termo que indica um patamar que seu estágio não tem, ou uma referência de evaporação ou de armazenamento que o modo de patamares do estágio não pode expor ([referências de patamar](#referencias-de-patamar-em-hydro_evaporation)) | [`BusinessRuleViolation`](/reference/error-codes/#referencias-por-patamar-de-restricao-generica) |
 | A mesma coluna de limite (`bound_lower` ou `bound_upper`) definida duas vezes para um mesmo `(constraint_id, stage_id, block_id)` — uma linha `bound_lower` e uma linha `bound_upper` para a mesma tripla são chaves distintas e válidas | [`DuplicateId`](/reference/error-codes/#duplicateid) |
 | Um termo `contract_import` ou `contract_export` que não indica nenhum contrato declarado | [`UnusedEntity`](/reference/error-codes/#unusedentity) — aviso; o caso continua válido |
