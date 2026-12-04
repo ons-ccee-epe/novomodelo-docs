@@ -31,13 +31,11 @@ Each checked fence is spliced alone (D-179-2). A fresh copy of the base case (th
 
 ## Provenance
 
-- Version line (`novomodelo version`, line 1): `novomodelo   v0.22.0`
-- Release archive `novomodelo-cli-x86_64-unknown-linux-gnu.tar.xz`: sha256 prefix `235ff225` (the archive's hash)
-- Extracted `novomodelo` binary: sha256 `5c057b4d2c3cfe029d53cb503aedf518c63a9b702aa7ef576892e8b24b0e77a2` (the binary's hash, not the archive's)
+- Version line (`novomodelo version`, line 1): `novomodelo   v0.23.0`
+- Release archive `novomodelo-cli-x86_64-unknown-linux-gnu.tar.xz`: sha256 prefix `6c4ca1e9` (the archive's hash)
+- Extracted `novomodelo` binary: sha256 `5d8902b2931238707e4e064c0d87d56ddc6336da7a576c5677625211c8c7f2e2` (the binary's hash, not the archive's)
 - Parquet writer: pyarrow 26.0.1, `compression="zstd"`
-- Source record: ticket-179 (overlay and per-fence results), captured 2026-11-24
-- Buses `3` and `7`, lines `0` and `1` and the bus load statistics (sections (i) to (k)): added 2026-12-01 for the `line_flow` example, from the `1dtoy` scaffold of a pre-release novomodelo 0.23.0 build whose version line 1 reads `novomodelo   v0.22.0`; with that build the script above regenerates the other files byte for byte
-- `boundary_conditions.json` (section (b)): added 2026-12-03, from the `1dtoy` scaffold of the pre-release novomodelo 0.23.0 build of novomodelo #52, whose version line 1 reads `novomodelo   v0.22.0` (binary sha256 `bdbd088d182a15cb55c67a793868f93322b27da156e8f7f31ca698c201479aea`); with that build the script above regenerates every other file of the overlay byte for byte
+- Source record: ticket-179 (overlay and per-fence results), captured 2026-12-04
 
 ## Regenerate
 
