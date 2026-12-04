@@ -389,7 +389,7 @@ se combinam:
 
 ### `training.parallelism`
 
-Agrupa os parâmetros de escalonamento dos trabalhadores, que preservam o resultado e determinam como o trabalho da simulação backward é distribuído entre os trabalhadores, ao lado dos campos de semântica do algoritmo na raiz de `training`.
+Agrupa os parâmetros que determinam como o trabalho da simulação backward é distribuído entre os trabalhadores. O conjunto de cortes e o limite inferior do treinamento não dependem do número de trabalhadores nem da ordem em que os trabalhadores assumem as unidades de trabalho. O escalonador e o tamanho do bloco definem como as aberturas de cada estado visitado encadeiam o aproveitamento de base, de modo que, como os demais [parâmetros do estudo que alteram o tempo](/running/performance/#parametros-do-estudo-que-alteram-o-tempo), alterar qualquer um deles pode alterar os resultados, além do tempo.
 
 `backward_scheduler` define como as unidades de trabalho da simulação backward são assumidas pelos trabalhadores. É discriminado por `method`; fornecer um campo que não pertence ao método selecionado é um erro de carga (`deny_unknown_fields`), e não uma chave ignorada silenciosamente.
 
@@ -413,7 +413,7 @@ Agrupa os parâmetros de escalonamento dos trabalhadores, que preservam o result
 Dentro de um estágio, os blocos de aberturas são assumidos **do mais difícil para o mais fácil**: os blocos são classificados pelo custo médio, em pivôs do simplex, da iteração anterior por `(stage, block)`, em ordem decrescente (empates resolvidos pelo índice de bloco crescente; a primeira iteração, e qualquer bloco sem dados anteriores, ficam por último). Essa ordem de atribuição altera apenas qual trabalhador processa qual bloco, e quando — ela é **neutra quanto ao resultado**: o conjunto de cortes produzido e o limite inferior do treinamento são idênticos aos da atribuição em ordem canônica.
 
 :::caution[Interação com o método dinâmico]
-Se o [método de seleção `dynamic`](#trainingcut_selection) estiver definido (`cut_selection.selection.method = "dynamic"`), o escalonador `by_node` recai no escalonamento `by_scenario` a partir do `start_iteration` desse método (padrão `2`), de modo que `by_node` deixa de ter efeito a partir desse ponto. Nenhum aviso é emitido. O método **não** é o padrão — esta ressalva só se aplica quando ele está definido. Veja [Aceleradores de desempenho](/running/performance/) para o ajuste detalhado de `by_node`.
+Se o [método de seleção `dynamic`](#trainingcut_selection) estiver definido (`cut_selection.selection.method = "dynamic"`), o escalonador `by_node` recai no escalonamento `by_scenario` a partir do `start_iteration` desse método (padrão `2`), de modo que `by_node` deixa de ter efeito a partir desse ponto. Nenhum aviso é emitido. O método **não** é o padrão — esta ressalva só se aplica quando ele está definido. [Escalonamento por nó](/running/performance/#escalonamento-por-no) descreve como o `by_node` divide e encadeia o trabalho da simulação backward.
 :::
 
 Exemplo — padrão (`by_scenario`; nenhum bloco `parallelism` necessário):
@@ -451,7 +451,7 @@ Controla o processo de gestão de linhas do conjunto de linhas de cada estágio.
 processo tem até duas etapas: um método de seleção e um limite, por estágio, de linhas
 ativas. Desativar uma linha a remove dos PLs do estágio e a mantém no conjunto.
 Para uma explicação detalhada de cada etapa, veja
-[Aceleradores de desempenho](/running/performance/#processo-de-gerenciamento-de-cortes) e, para os próprios métodos de seleção, [Gerenciamento de cortes](/math/cut-management/).
+[Desempenho e ajuste — Processo de gerenciamento de cortes](/running/performance/#processo-de-gerenciamento-de-cortes) e, para os próprios métodos de seleção, [Gerenciamento de cortes](/math/cut-management/).
 
 O bloco tem dois parâmetros sempre ativos no nível superior, mais um subobjeto `selection`
 que escolhe o método e contém apenas os parâmetros desse método.
