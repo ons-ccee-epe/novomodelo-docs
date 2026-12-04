@@ -269,7 +269,7 @@ Resultados do balanço de carga nos barramentos. Uma linha por trinca (estágio,
 | `deficit_mwh` | Float64 | Não      | MWh      | Energia de carga não atendida no patamar, em MWh. |
 | `excess_mw`   | Float64 | Não      | MW       | Excesso de geração neste barramento, em MW. Zero em um despacho viável. |
 | `excess_mwh`  | Float64 | Não      | MWh      | Energia de excesso de geração no patamar, em MWh. |
-| `spot_price`  | Float64 | Não      | R\$/MWh  | Preço marginal locacional (preço-sombra da restrição de balanço de potência), em reais por MWh. |
+| `spot_price`  | Float64 | Não      | R\$/MWh  | Preço marginal locacional, em reais por MWh: a variável dual do balanço de energia, sem os termos de restrições genéricas que dependem da carga. |
 
 ---
 
@@ -363,7 +363,8 @@ Sem dimensão de patamar — as defasagens de afluência são variáveis de esta
 
 Volumes de água em trânsito decorrentes do tempo de viagem. Uma linha por trinca (estágio, usina hidrelétrica de jusante,
 defasagem de maturação). Sem dimensão de patamar — as parcelas de água em trânsito (in-transit buckets) são variáveis de estado
-do estágio. 7 colunas. Todas as colunas são não anuláveis. O diretório
+do estágio. 9 colunas. Todas as colunas, exceto `arrival_start_date` e
+`arrival_end_date`, são não anuláveis. O diretório
 existe **somente quando o sistema declara um arco com tempo de viagem**
 (`travel_time_hours` presente, estritamente positivo, com um `downstream_id`).
 
@@ -378,6 +379,8 @@ existe **somente quando o sistema declara um arco com tempo de viagem**
 | `lag`                   | Int32   | Não      | —        | Defasagem de maturação (base 1) da parcela de água em trânsito ao fim deste estágio: a defasagem 1 chega à usina receptora no estágio seguinte, a defasagem `k` chega `k` estágios depois. |
 | `in_transit_volume_hm3` | Float64 | Não      | hm³      | Volume nesta parcela de água em trânsito ao fim do estágio, em hm³. A água que maturaria após o último estágio é descartada quando nenhuma fronteira terminal é carregada, de modo que tal parcela registra `0` (veja [Limitação do horizonte](/math/state-augmentation#limitacao-de-horizonte)). |
 | `delayed_arrival_hm3`   | Float64 | Não      | hm³      | Volume da parcela de água em trânsito de defasagem 1 que chega, o qual entra no balanço hídrico da usina receptora neste estágio ou, enquanto essa usina estiver fora de sua janela de entrada em operação, no balanço da usina a jusante mais próxima que não esteja em pré-enchimento (se não houver, sai do sistema modelado), em hm³; gravado na linha com `lag` = 1 e `0` nas defasagens maiores. |
+| `arrival_start_date`    | Date32  | Sim      | —        | Primeiro dia do estágio em que o `in_transit_volume_hm3` desta linha chega à usina receptora (`lag` estágios após este). Uma parcela de água em trânsito que chega após o último estágio do estudo é datada pelo calendário da água pós-estudo (`post_study_water_stages` em `stages.json`); por isso, linhas próximas ao fim do estudo registram datas posteriores ao fim do estudo. Nulo quando a água chega após o fim desse calendário. |
+| `arrival_end_date`      | Date32  | Sim      | —        | Fim desse estágio: o primeiro dia após ele (exclusive). Nulo exatamente quando `arrival_start_date` é nulo. |
 
 ---
 
@@ -406,15 +409,14 @@ quando o sistema declara um arco com tempo de viagem.
 
 ## `simulation/anticipated_lanes/`
 
-Compromissos de despacho posteriores ao horizonte decididos pelo estudo, indexados por
-`(thermal_id, delivery_date)` — distintos das colunas por usina
+Compromissos de despacho posteriores ao horizonte decididos pelo estudo — distintos das colunas por usina
 `anticipated_committed_mw`/`anticipated_decision_mw` de
 [`simulation/thermals/`](#simulationthermals). Uma linha por cenário e
 decisão cujo estágio de entrega é um estágio pós-estudo, no seu estágio de decisão; um
-cenário sem tal decisão não grava partição. 7 colunas. Todas as colunas são
+cenário sem tal decisão não grava partição. 8 colunas. Todas as colunas são
 não anuláveis. Particionado (Hive) por `scenario_id`
-(`anticipated_lanes/scenario_id=NNNN/data.parquet`); gravado somente quando o
-estudo declara `post_study_stages`.
+(`anticipated_lanes/scenario_id=NNNN/data.parquet`); gravado somente quando
+`stages.json` declara `post_study_thermal_stages`.
 
 **Metodologia:** [Aumento do espaço de estados](/math/state-augmentation)
 
@@ -424,9 +426,10 @@ estudo declara `post_study_stages`.
 | `stage_id`              | Int32   | Não      | —        | Id declarado do estágio de decisão, no qual o compromisso é depositado em sua posição do anel de despacho antecipado (commitment ring slot). |
 | `node_id`               | Int32   | Não      | —        | Id do nó visitado do grafo da política; em uma cadeia de estágios, a posição do estágio com base 0 (não o id declarado do estágio). |
 | `thermal_id`            | Int32   | Não      | —        | ID da unidade termelétrica com antecipação de despacho. |
-| `delivery_date`         | Int32   | Não      | —        | Data do calendário em que o compromisso é entregue, codificada como `YYYYMMDD` (`year*10000 + month*100 + day`). |
-| `deposited_decision_mw` | Float64 | Não      | MW       | Compromisso decidido em `stage_id` para entrega em `delivery_date`, em MW. |
+| `deposited_decision_mw` | Float64 | Não      | MW       | Compromisso decidido em `stage_id` para entrega no estágio de `delivery_start_date` a `delivery_end_date`, em MW. |
 | `carried_committed_mw`  | Float64 | Não      | MW       | Valor da posição do anel de despacho antecipado que contém o compromisso em `stage_id`, em MW; a [linha de depósito](/math/state-augmentation#linhas-do-ring) o torna igual a `deposited_decision_mw`. |
+| `delivery_start_date`   | Date32  | Não      | —        | Primeiro dia do estágio de entrega. |
+| `delivery_end_date`     | Date32  | Não      | —        | Fim do estágio de entrega: o primeiro dia após ele (exclusive). |
 
 ---
 
@@ -434,8 +437,8 @@ estudo declara `post_study_stages`.
 
 Eco, em nível da execução, de todo compromisso de despacho **decidido antes do estudo** e entregue
 após o horizonte do estudo (para o termo equivalente em outras ferramentas de planejamento, veja o
-[Glossário](/reference/glossary)), declarado como janelas `past_anticipated_commitments`
-que se estendem além do fim do horizonte. Diferentemente de
+[Glossário](/reference/glossary)), declarado como janelas `thermals[].commitments`
+em `boundary_conditions.json` que se estendem além do fim do horizonte. Diferentemente de
 `simulation/anticipated_lanes/`, este arquivo **não** fica em `simulation/`, **não é
 particionado** e não tem eixo de cenário, estágio ou nó: cada linha é uma
 entrada resolvida, independente de cenário e de estágio. Uma linha por janela fixa
@@ -452,15 +455,15 @@ incorporada aos termos independentes dos cortes de fronteira.
 | ------------ | ------- | -------- | -------- | --------- |
 | `thermal_id` | Int32   | Não      | —        | ID da unidade termelétrica com antecipação de despacho. |
 | `start_date` | Date32  | Não      | —        | Primeira data de entrega da janela fixa. |
-| `end_date`   | Date32  | Não      | —        | Fim da janela fixa (exclusive): o `end_date` da janela conforme declarado em `past_anticipated_commitments`. |
+| `end_date`   | Date32  | Não      | —        | Fim da janela fixa (exclusive): o `end_date` da janela conforme declarado em `thermals[].commitments`. |
 | `value_mw`   | Float64 | Não      | MW       | Entrega comprometida, mantida constante ao longo da janela, em MW. |
 
 ---
 
 ## `simulation/violations/generic/`
 
-Folgas das restrições genéricas definidas pelo usuário. Uma linha por linha ativa de restrição genérica em cada estágio — uma por trinca (estágio, patamar,
-restrição), ou uma linha no nível do estágio (`block_id` nulo) para uma restrição independente de patamar —, haja ou não violação; `slack_value` e `slack_cost` são `0` quando não há violação e em todas as linhas de uma restrição com folga desabilitada. 7 colunas.
+Folgas das restrições genéricas definidas pelo usuário. Uma linha por linha de restrição genérica em cada estágio — uma por trinca (estágio, patamar,
+restrição), ou uma linha no nível do estágio (`block_id` nulo) para uma restrição independente de patamar —, haja ou não violação e valha ou não sua condição `active_when`; `slack_value` e `slack_cost` são `0` quando não há violação e em todas as linhas de uma restrição com folga desabilitada. 7 colunas.
 
 **Metodologia:** [Sistema de penalidades](/math/penalty-system)
 
@@ -473,6 +476,34 @@ restrição), ou uma linha no nível do estágio (`block_id` nulo) para uma rest
 | `constraint_id` | Int32   | Não      | —        | ID da restrição conforme definido nos arquivos de entrada do caso. |
 | `slack_value`   | Float64 | Não      | —        | Não negativo para uma restrição unilateral. Para uma restrição bilateral (de intervalo, com ambos os limites finitos), o valor líquido com sinal `s_plus - s_minus` — pode ser negativo. Zero significa ausência de violação. |
 | `slack_cost`    | Float64 | Não      | R\$      | Custo monetário atribuído a esta violação. |
+
+---
+
+## `simulation/generic_activation/`
+
+Para cada restrição genérica cujos limites são avaliados a cada resolução, se ela vale e
+os limites que assumiu. Essa restrição declara `active_when` ou tem um limite que
+lê `bus_load_value` ou `if()`; uma restrição sem nenhum dos dois não tem linhas. Uma linha
+por cenário e linha da restrição em cada estágio: uma por trinca (estágio, patamar,
+restrição), ou uma linha no nível do estágio (`block_id` nulo) para uma linha que
+vale para todos os patamares do estágio. 8 colunas.
+
+**Metodologia:** [Formulação do PL](/math/lp-formulation)
+
+O diretório só é gravado quando o estudo tem uma restrição desse tipo, com uma
+partição `scenario_id=NNNN/` por cenário que tem alguma linha: um cenário sem
+nenhuma não grava partição, e a primeira partição gravada cria o diretório.
+
+| Nome            | Tipo    | Anulável | Unidades | Descrição |
+| --------------- | ------- | -------- | -------- | --------- |
+| `scenario_id`   | Int32   | Não      | —        | Id do cenário (base 0). Duplica o diretório de partição Hive (`scenario_id=NNNN/`) como coluna explícita no arquivo. |
+| `stage_id`      | Int32   | Não      | —        | Id declarado do estágio (de `stages.json`). |
+| `node_id`       | Int32   | Não      | —        | Id do nó visitado do grafo da política; em uma cadeia de estágios, a posição do estágio com base 0 (não o id declarado do estágio). |
+| `block_id`      | Int32   | Sim      | —        | Índice do patamar de carga. `null` em uma linha que vale para todos os patamares do estágio. |
+| `constraint_id` | Int32   | Não      | —        | ID da restrição conforme definido nos arquivos de entrada do caso. |
+| `active`        | Boolean | Não      | —        | Se a restrição vale neste estágio e patamar, neste cenário: `false` onde sua condição `active_when` não se verifica, e então os dois limites são `null`. Sempre `true` para uma restrição sem `active_when`. |
+| `bound_lower`   | Float64 | Sim      | —        | Limite inferior da linha nesta resolução, na unidade da restrição. `null` em uma linha inativa ou quando a linha não tem lado inferior. |
+| `bound_upper`   | Float64 | Sim      | —        | Limite superior da linha nesta resolução, na unidade da restrição. `null` em uma linha inativa ou quando a linha não tem lado superior. |
 
 ---
 
@@ -501,41 +532,83 @@ A função Python `novomodelo.run.run()` grava as linhas.
 
 ---
 
-## `generic_constraints/resolved_echo.parquet`
+## `generic_constraints/rows.parquet`
 
-O diretório `generic_constraints/` é gravado quando o estudo declara alguma
-restrição genérica definida pelo usuário. Ele fica no nível superior de `<output_dir>/`,
-ao lado de `training/` e `simulation/`, e não dentro de nenhum deles. O diretório
-é totalmente omitido quando o estudo não tem restrições genéricas.
+O diretório `generic_constraints/` fica no nível superior de `<output_dir>/`,
+ao lado de `training/` e `simulation/`, e não dentro de nenhum deles. O treinamento
+grava seus três arquivos, `rows.parquet`, `terms.parquet` e
+`data_reads.parquet`, sempre que o estudo declara restrições genéricas; um arquivo
+sem conteúdo tem 0 linhas. O diretório não existe quando o estudo não tem
+restrições genéricas. Cada arquivo é gravado uma única vez, e não por cenário, e começa
+com a chave da linha do PL (`stage_id`, `block_id`, `constraint_id`); as linhas são
+ordenadas por `constraint_id`, `stage_id` e `block_id`, com o patamar `null` primeiro.
+Um limite avaliado a cada resolução não tem valor em `rows.parquet`;
+[`simulation/generic_activation/`](#simulationgeneric_activation) registra o
+valor que cada resolução da simulação lhe atribui.
 
 **Metodologia:** [Formulação do PL](/math/lp-formulation)
 
-O eco totalmente resolvido de cada restrição genérica, tal como o PL efetivamente a construiu
-— uma linha por `(constraint, stage, block, term)`. Gravado uma única vez, e não
-por cenário (a resolução é determinística dado o caso, independente do
-resultado da simulação). 14 colunas.
+As linhas do PL de cada restrição genérica, tal como o PL as construiu: uma linha por
+trinca `(constraint, stage, block)`, ou uma linha no nível do estágio (`block_id` nulo)
+para uma linha que vale para todos os patamares do estágio. 13 colunas.
 
 `bound_lower`/`bound_upper` são as extremidades resolvidas do intervalo (inferior antes do
-superior), cada uma `null` quando ilimitada daquele lado; `derived_shape` rotula a
-forma que essas extremidades implicam: `floor`, `cap`, `band` ou `equality`. As
-colunas por termo (`term_index`, `variable_kind`, `variable`, `coefficient`)
-são `null` na linha substituta de uma restrição sem termos, e `slack_penalty` e
-`slack_penalty_basis` são `null` quando a folga está desabilitada para a restrição. Um
-termo cujo coeficiente resulta exatamente em zero não é ecoado.
+superior). Um lado cujo limite lê `bus_load_value` ou `if()` é avaliado a cada
+resolução: sua extremidade é `null` e `lower_per_solve` ou `upper_per_solve` é
+`true`. `derived_shape` rotula a forma dos lados que a linha tem, incluído o lado
+avaliado a cada resolução: `floor`, `cap`, `band`, ou `equality` para duas
+extremidades fixas iguais.
 
-| Nome              | Tipo    | Anulável | Unidades | Descrição |
-| ----------------- | ------- | -------- | -------- | --------- |
-| `stage_id`        | Int32   | Não      | —        | Id declarado do estágio (de `stages.json`). |
-| `block_id`        | Int32   | Sim      | —        | Índice do patamar de carga no estágio. `null` para restrições no nível do estágio (sem patamar). |
-| `constraint_id`   | Int32   | Não      | —        | ID da restrição genérica conforme definido nos arquivos de entrada do caso. |
-| `constraint_name` | Utf8    | Não      | —        | Nome legível da restrição, dos arquivos de entrada do caso. |
-| `term_index`      | Int32   | Sim      | —        | Índice deste termo na expressão linear da restrição. `null` em uma linha substituta sem termos. |
-| `variable_kind`   | Utf8    | Sim      | —        | Tipo de variável de decisão referenciada por este termo. `null` em uma linha substituta sem termos. |
-| `variable`        | Utf8    | Sim      | —        | Identidade da variável referenciada dentro do seu tipo. `null` em uma linha substituta sem termos. |
-| `coefficient`     | Float64 | Sim      | —        | Coeficiente linear aplicado a este termo. `null` em uma linha substituta sem termos. |
-| `bound_lower`     | Float64 | Sim      | —        | Limite inferior resolvido do intervalo da restrição. `null` quando ilimitado inferiormente. |
-| `bound_upper`     | Float64 | Sim      | —        | Limite superior resolvido do intervalo da restrição. `null` quando ilimitado superiormente. |
-| `derived_shape`   | Utf8    | Não      | —        | Forma implicada pelos limites resolvidos: `floor`, `cap`, `band` ou `equality`. |
-| `slack_enabled`   | Boolean | Não      | —        | Se uma variável de folga está habilitada para esta restrição. |
-| `slack_penalty`   | Float64 | Sim      | —        | Custo de penalidade por unidade de folga, cobrado conforme indica `slack_penalty_basis`. `null` quando a folga está desabilitada. |
-| `slack_penalty_basis` | Utf8 | Sim     | —        | `per_hour` (cobrado por hora do período da linha) ou `per_unit` (cobrado uma vez por unidade). `null` quando a folga está desabilitada. |
+| Nome                  | Tipo    | Anulável | Unidades | Descrição |
+| --------------------- | ------- | -------- | -------- | --------- |
+| `stage_id`            | Int32   | Não      | —        | Id declarado do estágio (de `stages.json`). |
+| `block_id`            | Int32   | Sim      | —        | Índice do patamar de carga no estágio. `null` em uma linha no nível do estágio. |
+| `constraint_id`       | Int32   | Não      | —        | ID da restrição genérica conforme definido nos arquivos de entrada do caso. |
+| `constraint_name`     | Utf8    | Não      | —        | Nome da restrição, dos arquivos de entrada do caso. |
+| `bound_lower`         | Float64 | Sim      | —        | Extremidade inferior resolvida do intervalo da linha, na unidade da restrição. `null` quando a linha não tem lado inferior ou quando ele é avaliado a cada resolução. |
+| `bound_upper`         | Float64 | Sim      | —        | Extremidade superior resolvida do intervalo da linha, na unidade da restrição. `null` quando a linha não tem lado superior ou quando ele é avaliado a cada resolução. |
+| `derived_shape`       | Utf8    | Não      | —        | Forma dos lados que a linha tem, fixos ou avaliados a cada resolução: `floor`, `cap`, `band` ou `equality`. |
+| `slack_enabled`       | Boolean | Não      | —        | Se a restrição tem folga. |
+| `slack_penalty`       | Float64 | Sim      | —        | Penalidade por unidade de folga, em reais por unidade da restrição (por hora com `per_hour`), cobrada conforme indica `slack_penalty_basis`. `null` quando a folga está desabilitada. |
+| `slack_penalty_basis` | Utf8    | Sim      | —        | `per_hour` (cobrado por hora do período da linha) ou `per_unit` (cobrado uma vez por unidade). `null` quando a folga está desabilitada. |
+| `lower_per_solve`     | Boolean | Não      | —        | Se o limite inferior é avaliado a cada resolução, de modo que `bound_lower` não tem valor. `false` quando a linha não tem lado inferior. |
+| `upper_per_solve`     | Boolean | Não      | —        | Se o limite superior é avaliado a cada resolução, de modo que `bound_upper` não tem valor. `false` quando a linha não tem lado superior. |
+| `has_active_when`     | Boolean | Não      | —        | Se a restrição declara `active_when`, de modo que ela não vale em um estágio, patamar e cenário em que a condição é falsa. |
+
+## `generic_constraints/terms.parquet`
+
+Os termos do lado esquerdo de cada linha de
+[`generic_constraints/rows.parquet`](#generic_constraintsrowsparquet): uma linha por
+termo, com os termos de uma linha na ordem de `term_index`. Gravado junto com `rows.parquet`. 10
+colunas.
+
+| Nome                 | Tipo    | Anulável | Unidades | Descrição |
+| -------------------- | ------- | -------- | -------- | --------- |
+| `stage_id`           | Int32   | Não      | —        | Id declarado do estágio (de `stages.json`). |
+| `block_id`           | Int32   | Sim      | —        | Índice do patamar de carga da linha do termo. `null` em uma linha no nível do estágio. |
+| `constraint_id`      | Int32   | Não      | —        | ID da restrição genérica conforme definido nos arquivos de entrada do caso. |
+| `term_index`         | Int32   | Não      | —        | Posição do termo no lado esquerdo consolidado da restrição, ordenado por variável, qualquer que seja a ordem de autoria. Referências repetidas a uma mesma variável se fundem em um único termo; dois nomes de variável que endereçam a mesma coluna do PL, como `hydro_storage` e `hydro_storage_final`, continuam termos separados. |
+| `variable_kind`      | Utf8    | Não      | —        | Tipo da variável do termo, como `thermal_generation`. |
+| `variable`           | Utf8    | Não      | —        | Rótulo da variável: `kind(id=E)`, com `, bus=B` ou `, bus=all` para um tipo que aceita barramento e `, block=K` ou `, block=all` para um tipo que aceita patamar, como em `thermal_generation(id=3, block=all)`. |
+| `variable_entity_id` | Int32   | Não      | —        | ID da entidade à qual a variável pertence, do tipo indicado por `variable_kind`. |
+| `variable_block_id`  | Int32   | Sim      | —        | Índice do patamar que a variável seleciona. `null` quando ela não seleciona nenhum; o significado depende de `variable_kind`. |
+| `variable_bus_id`    | Int32   | Sim      | —        | ID do barramento que a variável seleciona em uma usina dividida entre barramentos. `null` quando ela não seleciona nenhum ou quando seu tipo não aceita barramento. |
+| `coefficient`        | Float64 | Não      | —        | Coeficiente resolvido do termo, antes de qualquer fator que o PL aplique às colunas da variável; converte a unidade da variável na unidade da restrição. Um coeficiente que lê um parâmetro mantém sua linha quando resulta em `0.0`; um coeficiente constante que resulta exatamente em zero tem seu termo descartado na leitura do caso. |
+
+## `generic_constraints/data_reads.parquet`
+
+As capacidades de usina que cada linha de
+[`generic_constraints/rows.parquet`](#generic_constraintsrowsparquet) lê como
+dado: uma linha por `hydro_availability(h)` ou `hydro_availability(h, k)` lido
+pelos seus limites, com o valor fixado na preparação do estudo. Gravado junto com `rows.parquet`, com 0
+linhas quando nenhuma restrição lê `hydro_availability`. 7 colunas.
+
+| Nome             | Tipo    | Anulável | Unidades | Descrição |
+| ---------------- | ------- | -------- | -------- | --------- |
+| `stage_id`       | Int32   | Não      | —        | Id declarado do estágio (de `stages.json`). |
+| `block_id`       | Int32   | Sim      | —        | Índice do patamar de carga da linha que faz a leitura. `null` em uma linha no nível do estágio. |
+| `constraint_id`  | Int32   | Não      | —        | ID da restrição genérica conforme definido nos arquivos de entrada do caso. |
+| `data_kind`      | Utf8    | Não      | —        | Tipo do valor lido: `hydro_availability`, a capacidade efetiva de uma usina hidrelétrica. |
+| `data_entity_id` | Int32   | Não      | —        | ID da entidade lida: a usina hidrelétrica de uma leitura de `hydro_availability`. |
+| `data_block_id`  | Int32   | Sim      | —        | Índice do patamar que a leitura seleciona, o `k` de `hydro_availability(h, k)`. `null` quando ela não seleciona nenhum, e a leitura é então no patamar da própria linha. |
+| `value`          | Float64 | Não      | MW       | Valor lido no estágio e no patamar da linha, fixado na preparação do estudo. |

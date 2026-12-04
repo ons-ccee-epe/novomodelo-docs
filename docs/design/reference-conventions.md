@@ -12,7 +12,7 @@ pages of `output/`, `error-codes`, `generic-constraints`, `cli-reference` and `j
 | Consumer               | Reads                                                                              | Section    |
 | ---------------------- | ---------------------------------------------------------------------------------- | ---------- |
 | Reference page authors | every table, heading and fence follows the conventions                             | 2-7        |
-| `check:input-schemas`  | input tables against the 17 bound vendored schemas (`config.json` is not bound)    | 2, 4, 5, 8 |
+| `check:input-schemas`  | input tables against the 16 bound vendored schemas (`config.json` is not bound)    | 2, 4, 5, 8 |
 | `check:type-spelling`  | the Type cell of every input and output table, against the vocabulary of section 4 | 2-5        |
 | `check:error-coverage` | error-codes headings                                                               | 6          |
 | `check:gc-examples`    | generic-constraint fences                                                          | 7          |
@@ -118,7 +118,7 @@ and differ from the names a user sees in the load error.
 
 The `(nullable)` suffix is for input tables only, which have no Nullable column; an output table writes the plain name and states nullability in its Nullable column.
 
-JSON fields use JSON Schema type keywords, as the 18 vendored input schemas (`public/schemas/*.schema.json`) do. The
+JSON fields use JSON Schema type keywords, as the 17 vendored input schemas (`public/schemas/*.schema.json`) do. The
 nullable form below applies to input tables only; output tables state nullability in the Nullable column.
 
 | Name              | Meaning                                                                                                                                                                                   |
@@ -235,7 +235,7 @@ The overlay's files, splice rule, provenance and regeneration steps are in `scri
 No binding marker comments are used. `check:input-schemas` binds a table to a schema by its file-path heading (section 5)
 and the full `Name` paths (section 2). The rows of a file are the input tables (section 2 header, exactly) under the
 heading whose text is that file's backticked path, up to the next heading of the same or a higher level; other
-tables are not read. The binding covers the 17 case-format JSON files; `config.json` is not bound.
+tables are not read. The binding covers the 16 case-format JSON files; `config.json` is not bound.
 
 **Door**: two-way.
 **Revisit trigger**: a split page that must group several files under one heading.

@@ -72,7 +72,7 @@ padrões por usina está documentado na aba Configurar da
 o mecanismo de valor substituto dos custos direcionais está descrito em
 [Custos direcionais de evaporação e de retirada](#custos-direcionais-de-evaporacao-e-de-retirada).
 
-### `deficit_segments` do barramento — Resolução em dois níveis
+### `deficit_segments` do barramento — Curva e sobrescritas de profundidade
 
 O déficit é precificado por uma curva de custo linear por partes, e não por
 um valor único constante. Cada segmento é um par `{ depth_mw, cost }`; os
@@ -89,16 +89,24 @@ custam o `cost` do segundo segmento, e assim por diante:
 
 O último segmento é ilimitado, de modo que o balanço de carga sempre tem solução,
 qualquer que seja o déficit. As regras dos campos (lista não vazia, custos positivos e
-estritamente crescentes e último `depth_mw` igual a `null`) estão em
+estritamente crescentes, um `depth_mw` finito de `0` ou mais em todo segmento
+exceto o último e último `depth_mw` igual a `null`) estão em
 [`penalties.json`](/reference/case-format/penalties/#penaltiesjson) e
 [`system/buses.json`](/reference/case-format/system/#systembusesjson).
 
-`deficit_segments` é resolvido a partir de exatamente duas fontes e **não**
-admite sobrescritas por estágio:
+A curva de um barramento é resolvida a partir de exatamente duas fontes:
 
 1. **Sobrescrita no nível do barramento** — o array `deficit_segments` no
    objeto do barramento em `system/buses.json`.
 2. **Padrão global** — o array `bus.deficit_segments` em `penalties.json`.
+
+As profundidades dessa curva podem então ser definidas por estágio, ou por
+patamar, em `constraints/penalty_overrides_bus_deficit.parquet`. Em um patamar,
+valem as linhas definidas para esse patamar; sem elas, valem as linhas do
+estágio inteiro; sem nenhuma das duas, vale a curva como declarada. O arquivo
+traz só profundidades, de modo que todo segmento mantém o custo da curva, e as
+linhas de um estágio ou patamar listam todos os segmentos da curva (veja a aba
+Entradas e saídas).
 
 `excess_cost` é resolvido por um par diferente de níveis: não há sobrescrita
 de `excess_cost` por barramento, mas o padrão global pode ser refinado por
@@ -127,7 +135,7 @@ consulta, e não uma regra única e uniforme:
 
 | Campo de penalidade | Sobrescrita no nível do estágio | Sobrescrita no nível da entidade | Padrão global |
 | --- | --- | --- | --- |
-| `bus.deficit_segments` | não admitida | `buses[].deficit_segments` | `penalties.json` → `bus.deficit_segments` |
+| `bus.deficit_segments` | `penalty_overrides_bus_deficit.parquet` (só profundidades, por estágio ou patamar) | `buses[].deficit_segments` | `penalties.json` → `bus.deficit_segments` |
 | `bus.excess_cost` | `penalty_overrides_bus.parquet` | não admitida | `penalties.json` → `bus.excess_cost` |
 | `line.exchange_cost` | `penalty_overrides_line.parquet` | `lines[].exchange_cost` | `penalties.json` → `line.exchange_cost` |
 | `hydro.*` | `penalty_overrides_hydro.parquet` | `hydros[].penalties` — veja a aba Configurar da [Visão geral da modelagem dos elementos do sistema](/math/system-elements#implementacao-no-novo-modelo) | `penalties.json` → `hydro.*` |
@@ -176,13 +184,17 @@ nenhuma folga é precificada por um custo simétrico.
 | `storage` | `min_storage_hm3`; `0` para uma usina com fase de enchimento em todas as fases e para uma usina fora de sua janela de operação | `max_storage_hm3`; enquanto a usina está em pré-enchimento (PreFilling), nunca abaixo de seu próprio `reservoir.max_storage_hm3` | Rígida (flexível para uma usina com fase de enchimento depois que entra em operação) | Vertimento |
 | `turbined_flow` | `0`; o mínimo `min_turbined_m3s`, somado sobre os grupos de unidades geradoras de uma célula (usina, barramento), é uma restrição flexível, acrescida de uma restrição flexível do total da usina quando o `min_turbined_m3s` próprio da usina excede essa soma; ambas são descartadas onde a usina não pode produzir ([Mínimo e máximo da usina](/math/lp-formulation#minimo-e-maximo-da-usina)) | `max_turbined_m3s`, aplicado também ao total da usina quando este é inferior à soma das capacidades das células | Com penalidade, quando esse mínimo é `> 0` | Rígida |
 | `spillage` | `min_spillage_m3s` (padrão `0`) | `max_spillage_m3s` (padrão: ilimitado) | Rígida | Rígida |
-| `outflow` | `min_outflow_m3s` | `max_outflow_m3s` (opcional) | Com penalidade, quando esse mínimo é `> 0` | Com penalidade, quando esse máximo é definido |
+| `outflow` | `min_outflow_m3s`; nenhum enquanto a usina está em pré-enchimento | `max_outflow_m3s` (opcional); nenhum enquanto a usina está em pré-enchimento | Com penalidade, quando esse mínimo é `> 0` | Com penalidade, quando esse máximo é definido |
 | `generation` | `0`; o mínimo `min_generation_mw`, somado sobre os grupos de unidades geradoras de uma célula (usina, barramento), é uma restrição flexível, acrescida de uma restrição flexível do total da usina quando o `min_generation_mw` próprio da usina excede essa soma; ambas são descartadas onde a usina não pode produzir ([Mínimo e máximo da usina](/math/lp-formulation#minimo-e-maximo-da-usina)) | `max_generation_mw`, aplicado também ao total da usina quando este é inferior à soma das capacidades das células | Com penalidade, quando esse mínimo é `> 0` | Rígida |
 | `evaporation` | menos o limite por estágio de [Evaporação líquida com sinal](#evaporacao-liquida-com-sinal) | mais esse limite | Com penalidade | Com penalidade |
 | `withdrawal` (nível do estágio) | `water_withdrawal_m3s` | `water_withdrawal_m3s` | Com penalidade | Com penalidade |
 
 Os limites de vertimento vêm de `constraints/hydro_bounds.parquet`; o
-vertimento de uma usina em pré-enchimento é fixado em `0`.
+vertimento de uma usina em pré-enchimento é fixado em `0`, e suas linhas de vazão
+defluente ficam livres, com as duas folgas de vazão defluente fixadas em `0`.
+Uma linha de `constraints/hydro_bounds.parquet` com `min_outflow_m3s` positivo
+em um desses estágios é reportada como aviso
+[`ModelQuality`](/reference/error-codes/#modelquality).
 
 :::note[Limites de geração]
 O usuário define explicitamente `min_generation_mw` e `max_generation_mw`.
@@ -235,7 +247,7 @@ apenas custos de mesma unidade. As verificações não leem nenhum custo
 de térmica, de contrato, de excesso, de intercâmbio ou de corte de geração, nem
 `turbined_cost` ou `inflow_nonnegativity_cost`.
 
-{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:55-60, 99-105 and 129-135 at novomodelo v0.22.0 */}
+{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:56-61, 100-106 and 130-136 at novomodelo v0.23.0 */}
 
 O texto de cada aviso é fixo, exceto pelos números e ids de usinas, aqui
 representados por `{…}`, e começa com `Penalty ordering violation:`:
@@ -258,7 +270,7 @@ ativa: veja a
 desses casos é uma restrição genérica com limite inferior sobre a geração da FPHA
 cujo preço de folga é igual ou superior ao preço da FPHA.
 
-{/* quoted from source: check_fpha_price_dominance in crates/novomodelo-io/src/validation/semantic/scenarios.rs at novomodelo v0.22.0 */}
+{/* quoted from source: check_fpha_price_dominance in crates/novomodelo-io/src/validation/semantic/scenarios.rs at novomodelo v0.23.0 */}
 
 ```text
 FPHA price ordering violation: fpha_violation_cost ({…}) should be > max(deficit_segment_costs) ({…}) + generation_violation_below_cost ({…}) (all $/MWh) -- {…} (hydro, stage) pair(s) at FPHA stages, {…} hydro(s) affected, smallest margin: Hydro {…} at stage {…}
@@ -273,7 +285,7 @@ menciona `penalties.json` mesmo quando o custo é fornecido pelo bloco
 Duas regras rejeitam o caso com um erro `BusinessRuleViolation` (veja
 [Códigos de erro — `BusinessRuleViolation`](/reference/error-codes/#businessruleviolation)):
 
-{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:406-409 and 1309-1315 at novomodelo v0.22.0 */}
+{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:407-410 and 1313-1319 at novomodelo v0.23.0 */}
 
 - **Custo de turbinamento negativo em uma usina com FPHA.** Uma usina cujo
   `generation.model` é `fpha` e cujo `turbined_cost` é negativo é rejeitada em
@@ -288,15 +300,15 @@ Duas regras rejeitam o caso com um erro `BusinessRuleViolation` (veja
   3600 / 1.000.000 e pela taxa mínima de acumulação do estágio deve alcançar
   `min_storage_hm3` menos o armazenamento inicial (semente). A taxa é o
   `filling_min_rate_m3s` da linha de `hydro_bounds` do estágio, quando houver,
-  ou, caso contrário, o `filling_min_rate_m3s` da usina; a semente é a entrada
-  `filling_storage` da usina em `initial_conditions.json`, ou 0 quando não
+  ou, caso contrário, o `filling_min_rate_m3s` da usina; a semente é o
+  `storage_hm3` da usina em `boundary_conditions.json`, ou 0 quando não
   houver. O caso é rejeitado em `system/hydros.json` quando a soma fica abaixo
   do necessário por mais que uma tolerância relativa de `1e-9`, aplicada ao maior entre |`min_storage_hm3` − semente| e 1 hm³. A mensagem é
   `Hydro {…}: filling schedule is insufficient to reach the dead volume before stage {…}; cumulative minimum-rate capacity over stages [{…}, {…}) is {…} hm3 but {…} hm3 (min_storage {…} - seed {…}) is required`.
   Para corrigir, aumente o `filling_min_rate_m3s` da usina (ou a taxa de
   `hydro_bounds` de um estágio), inicie o enchimento em um estágio anterior,
-  adie o `entry_stage_id` ou declare uma semente `filling_storage` maior em
-  `initial_conditions.json`.
+  adie o `entry_stage_id` ou declare uma semente `storage_hm3` maior em
+  `boundary_conditions.json`.
 
 Recomenda-se definir `turbined_cost` acima de `spillage_cost` para todas as
 usinas; essa condição não é verificada.

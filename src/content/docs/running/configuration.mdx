@@ -43,7 +43,7 @@ Every `config.json` key down to the second level, with its type and default; eac
 | `training.scenario_source`                   | object \| null  | No       | `null`       | —     | Per-class forward-pass noise source; `null` reads `in_sample` for every class. See [`training.scenario_source`](#trainingscenario_source).         |
 | `simulation`                                 | object          | No       | `{}`         | —     | Controls the post-training simulation phase. See [`simulation`](#simulation).                                                                      |
 | `simulation.enabled`                         | boolean         | No       | `false`      | —     | Runs the simulation phase after training. See [`simulation`](#simulation).                                                                         |
-| `simulation.selection`                       | object \| null  | No       | `null`       | —     | Scenario-selection method of the simulation phase; `null` resolves to 2000 sampled scenarios. See [`simulation.selection`](#simulationselection).  |
+| `simulation.selection`                       | object \| null  | No       | `null`       | —     | Scenario-selection method of the simulation phase, `sampled`, `enumerated` or `replay`; `null` resolves to 2000 sampled scenarios. See [`simulation.selection`](#simulationselection).  |
 | `simulation.io_channel_capacity`             | integer         | No       | `64`         | —     | Capacity of the queue between the simulation workers and the output writer. See [`simulation`](#simulation).                                       |
 | `simulation.solver`                          | object \| null  | No       | `null`       | —     | Solver profile of the simulation phase; `null` keeps the built-in profile. See [Solver profile fields](#solver-profile-fields).                                                       |
 | `simulation.scenario_source`                 | object \| null  | No       | `null`       | —     | Scenario source of the simulation phase; `null` reuses `training.scenario_source`. See [`simulation.scenario_source`](#simulationscenario_source). |
@@ -318,6 +318,8 @@ Stop when the relative improvement in the lower bound falls below a threshold.
 
 The rule cannot trigger before `iterations` bounds have been recorded; a resumed run continues the lower-bound series of its checkpoint, and a warm start begins with an empty series. With a positive `tolerance`, a window of `1` compares the bound with itself and triggers at the first iteration.
 
+`iterations` must be at least `1`, and `tolerance` a finite number of at least `0`. Any other value is rejected when the configuration is validated: `novomodelo validate` reports it as [`ConfigValidationError`](/en/reference/error-codes/#configvalidationerror), and `novomodelo run` prints the same message and exits `1`.
+
 #### `gap`
 
 Stop when the exact upper bound has closed to within tolerance of the lower
@@ -340,7 +342,16 @@ rule with neither field is rejected when the configuration is validated:
 `novomodelo run` prints the same message and exits `1`. When both are present, the
 two arms combine by **disjunction** — training stops as soon as
 either arm is satisfied, not both. The gap itself is
-`max(0, upper_bound − lower_bound)`.
+`max(0, upper_bound − lower_bound)` while the lower bound exceeds the upper
+bound by at most `1e-7 · max(1, |lower_bound|)`, the floating-point noise of a
+closed gap. A larger crossing satisfies neither tolerance, so the rule does not
+stop training on it, and `novomodelo run` logs one `WARN` line on stderr at the
+first iteration with such a crossing
+([Stopping Rules §5](/en/math/stopping-rules#5-gap-based-stopping-recommended)):
+
+```text
+WARN iteration {iteration}: the lower bound ({lower_bound}) is above the upper bound ({upper_bound}) by more than numerical noise, so the `gap` stopping rule does not stop training at this crossing; later crossings are not reported
+```
 
 **Admissibility** — the `gap` rule is accepted only when both hold:
 
@@ -679,7 +690,7 @@ Controls the optional post-training simulation phase.
 | Field       | Type    | Default | Description                                                                                                                                                                 |
 | ----------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`   | boolean | `false` | Enable the simulation phase after training.                                                                                                                                 |
-| `selection` | object \| null | `null`  | Scenario-selection method for the simulation phase — `sampled{num_scenarios}` or `enumerated{}` (see [`simulation.selection`](#simulationselection) below). Absent resolves to a sampled count of `2000`. |
+| `selection` | object \| null | `null`  | Scenario-selection method for the simulation phase — `sampled{num_scenarios}`, `enumerated{}` or `replay{}` (see [`simulation.selection`](#simulationselection) below). Absent resolves to a sampled count of `2000`. |
 | `io_channel_capacity` | integer | `64` | Capacity of the queue between the simulation workers and the output writer; `0` behaves as `1`. |
 | `solver` | object \| null   | `null` | Solver profile of the simulation phase, with the same fields as a `training.solver` phase profile (see [`training.solver`](#trainingsolver)). Absent leaves the phase's built-in profile. |
 | `scenario_source` | object \| null   | `null` | Scenario source of the simulation phase; absent reuses `training.scenario_source` (see [`simulation.scenario_source`](#simulationscenario_source)). |
@@ -709,15 +720,16 @@ the `policy.boundary` rows; set `"active"`, or use the `level1` method.
 ### `simulation.selection`
 
 Chooses how many trajectories the post-training simulation runs, or whether
-it walks every path of the policy graph instead of sampling. Internally
+it walks every path of the policy graph or each member of the scenario
+libraries instead of sampling. Internally
 tagged on `method`, mirroring [`training.selection`](#trainingselection)
 above. Unlike `training.selection`, this field is **optional**: an absent
 `simulation.selection` resolves to a sampled count of `2000`.
 
 | Field           | Type    | Required          | Description                                                                                                       |
 | --------------- | ------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `method`        | string  | Yes (if present)  | One of `"sampled"`, `"enumerated"`.                                                                               |
-| `num_scenarios` | integer | `sampled` only     | Number of independent Monte Carlo simulation scenarios to evaluate. Rejected under `"enumerated"`.               |
+| `method`        | string  | Yes (if present)  | One of `"sampled"`, `"enumerated"`, `"replay"`.                                                                             |
+| `num_scenarios` | integer | `sampled` only     | Number of independent Monte Carlo simulation scenarios to evaluate. Rejected under `"enumerated"` and `"replay"`.               |
 
 When `simulation.enabled` is `false`, or the sampled `num_scenarios` count
 resolves to `0`, the simulation phase is skipped entirely.
@@ -726,6 +738,22 @@ Under `enumerated`, the classes read the node's opening as in
 [`training.selection`](#trainingselection): a class that does not read it draws
 its own realization instead. The single-opening requirement of
 [`training.selection`](#trainingselection) applies here as well. When exactly one of training and simulation is `enumerated`, `novomodelo run` logs a setup warning naming the statistic the other phase lacks: with enumerated training and sampled simulation, the exact lower bound is available but the weighted census simulation statistics are not. The warning is advisory and the run proceeds; set both selections to `enumerated` for a census simulation.
+
+Under `replay`, the simulation runs one scenario per member of its scenario
+libraries: the window pool of a `historical` inflow class, in ascending year
+order, and the scenarios of an `external` class, in `scenario_id` order.
+Scenario `s` reads member `s` of each library for all its stages, in place of
+the hashed draw with replacement that `sampled` makes, so each member is
+simulated once. Each class reads the library of its simulation scheme: the
+training library when the simulation uses the training scheme for that class,
+and otherwise one built for the simulation. The scenario count is the library
+size, so every class with a library must hold the same number of members. A
+class whose scheme is `in_sample` or `out_of_sample` draws as under `sampled`,
+and a policy-graph node that points into its stage's external realization
+column uses that column. When the simulation is enabled, study setup refuses
+`replay` if no simulation class has a `historical` or `external` scheme, or if
+the libraries differ in size
+([`StudySetupError`](/en/reference/error-codes/#studysetuperror)).
 
 Example:
 
@@ -832,9 +860,11 @@ in the hydro's water balance:
 - `"truncation_with_penalty"` -- any amount from 0 to `max(-inflow, 0)`, priced
   as under `"penalty"`.
 
-Under `"truncation"` and `"truncation_with_penalty"` the lower bound can exceed
-the upper bound, and a [`gap`](#gap) stopping rule (admitted only under enumerated
-forward selection) can then report convergence that has not occurred.
+Under `"truncation"` and `"truncation_with_penalty"` the lower bound is not
+guaranteed to stay below the optimal value and can exceed the upper bound. A
+[`gap`](#gap) stopping rule (admitted only under enumerated forward selection)
+does not stop on such a crossing, but a gap that closes over a lower bound above
+the optimal value does not certify optimality.
 
 The simulation output reports the incremental inflow as `incremental_inflow_m3s`
 and the slack as `inflow_nonnegativity_slack_m3s`
@@ -1056,23 +1086,49 @@ is reconciled only when the run trains, so a case with training disabled reports
     "reconciled": true,
     "storage": { "copy": 44, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 0 },
     "inflow_lag": { "copy": 44, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 0 },
-    "transit_bucket": { "copy": 6, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 0 },
-    "anticipated": { "copy": 3, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 1 },
+    "transit_bucket": { "copy": 0, "fan_out": 1, "straddling": 0, "filled_from_storage": 1, "default_zero": 0, "dropped_source": 0 },
+    "anticipated": { "copy": 0, "fan_out": 3, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 1 },
     "anticipated_coverage": { "source_interval_count": 4 },
     "other_identity": { "copy": 0, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 0 },
     "dropped_source_slots": [
       { "family": "anticipated", "entity_id": 17, "subindex": 0, "interval": ["2028-01-01", "2028-02-01"], "reference_date": null }
     ],
     "straddling_slots": [],
-    "filled_from_storage_slots": []
+    "filled_from_storage_slots": [
+      { "family": "transit-bucket", "entity_id": 9, "subindex": 1, "interval": ["2027-12-01", "2028-01-01"], "reference_date": null }
+    ],
+    "transit_bucket_mapping": [
+      {
+        "target": { "family": "transit-bucket", "entity_id": 4, "subindex": 1, "interval": ["2027-12-01", "2028-01-01"], "reference_date": null },
+        "resolution": "fan_out",
+        "sources": [
+          { "slot": { "family": "transit-bucket", "entity_id": 4, "subindex": 1, "interval": ["2027-12-01", "2028-01-01"], "reference_date": null }, "weight": 1.0 }
+        ]
+      },
+      {
+        "target": { "family": "transit-bucket", "entity_id": 9, "subindex": 1, "interval": ["2027-12-01", "2028-01-01"], "reference_date": null },
+        "resolution": "filled_from_storage",
+        "sources": [
+          { "slot": { "family": "storage", "entity_id": 9, "subindex": 0, "interval": null, "reference_date": null }, "weight": 1.0 }
+        ]
+      }
+    ]
   }
 }
 ```
+
+A run that trains with `policy.boundary` writes the same `boundary_date` and `report`
+to
+[`training/boundary_reconciliation.json`](/en/reference/output/metadata/#trainingboundary_reconciliationjson).
 
 Here one anticipated-commitment slot the source priced (plant `17`, delivering
 in January 2028) is not modelled by this study, so it is dropped and counted
 under `anticipated.dropped_source`; with `strict: true` that same drop would
 reject the load instead.
+The source policy prices no in-transit water for plant `9`, so plant `9`'s in-transit
+bucket takes the source's storage coefficient of plant `9` (`filled_from_storage`); the
+[field reference](/en/reference/output/metadata/#trainingboundary_reconciliationjson)
+lists every resolution.
 
 See [Policy Management — Boundary Cuts](/en/running/policy-management/#boundary-cuts)
 for a full explanation of the coupling workflow, and
@@ -1189,7 +1245,7 @@ Each recipe is a `config.json` excerpt that merges into a case: a key in the exc
 
 Train with an enumerated forward pass and stop when the exact gap closes. `relative_tolerance` is a percent: `0.01` stops at a 0.01% gap. The `iteration_limit` entry ends the run if the gap does not close first; a sampled simulation after it logs an advisory setup warning ([`simulation.selection`](#simulationselection)). The [`gap`](#gap) rule is admitted only under `enumerated` selection with the same risk measure at every stage (the default `expectation` qualifies), and every stage declares a single opening (`num_openings: 1` in `stages.json`), because enumerated selection requires it ([`training.selection`](#trainingselection)).
 
-{/* capture: novomodelo validate case (exit 0); novomodelo run case --output <dir> (exit 0) | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: 1dtoy + config.json training.selection and training.stopping_rules as below, stages[].num_openings: 1 on every stage */}
+{/* capture: novomodelo validate case (exit 0); novomodelo run case --output <dir> (exit 0) | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: 1dtoy + config.json training.selection and training.stopping_rules as below, stages[].num_openings: 1 on every stage */}
 
 ```json
 {
@@ -1207,7 +1263,7 @@ Train with an enumerated forward pass and stop when the exact gap closes. `relat
 
 Bound a run by wall-clock time. Under the default [`stopping_mode`](#trainingstopping_mode) (`"any"`), training stops at the first rule that is satisfied, so pair [`time_limit`](#time_limit) with an `iteration_limit` above what the time allows: training never runs past the largest `iteration_limit` in the set.
 
-{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: 1dtoy + config.json training.stopping_rules as below (one iteration_limit entry, replacing the case's 128) */}
+{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: 1dtoy + config.json training.stopping_rules as below (one iteration_limit entry, replacing the case's 128) */}
 
 ```json
 {
@@ -1224,7 +1280,7 @@ Bound a run by wall-clock time. Under the default [`stopping_mode`](#trainingsto
 
 Train with in-sample noise and simulate with out-of-sample inflow. The `simulation.scenario_source.seed` (77) drives the simulation's out-of-sample draws ([Seed resolution](#seed-resolution)). The `simulation.scenario_source` fields are listed under [`simulation.scenario_source`](#simulationscenario_source).
 
-{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: 1dtoy + config.json training.selection, training.stopping_rules, training.scenario_source and simulation as below */}
+{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: 1dtoy + config.json training.selection, training.stopping_rules, training.scenario_source and simulation as below */}
 
 ```json
 {

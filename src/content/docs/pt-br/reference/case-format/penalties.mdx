@@ -1,10 +1,11 @@
 ---
 title: "Arquivos de penalidades"
-description: Os valores padrão globais de penalidades em penalties.json e as substituições esparsas de penalidades por estágio para barramentos, linhas, usinas hidrelétricas e fontes não despacháveis, campo a campo.
+description: Os valores padrão globais de penalidades em penalties.json, as substituições esparsas de penalidades por estágio para barramentos, linhas, usinas hidrelétricas e fontes não despacháveis e as profundidades de déficit de um barramento por estágio ou por patamar, campo a campo.
 ---
 
-Esta página documenta o `penalties.json`, que contém os valores padrão globais dos custos de penalidade, e os quatro
-arquivos `constraints/penalty_overrides_*.parquet`, que substituem valores padrão individuais para uma entidade em um estágio. As substituições compartilham
+Esta página documenta o `penalties.json`, que contém os valores padrão globais dos custos de penalidade, e os cinco
+arquivos `constraints/penalty_overrides_*.parquet`. Quatro substituem custos individuais para uma entidade em um estágio, e o
+`penalty_overrides_bus_deficit.parquet` define as profundidades dos segmentos de déficit de um barramento em um estágio ou em um patamar. As substituições compartilham
 o diretório `constraints/` com os arquivos de limites descritos em [Arquivos de restrições](/reference/case-format/constraints/). O
 [Resumo dos arquivos](/reference/case-format/#resumo-dos-arquivos) associa cada arquivo do caso à sua página, e as
 [Convenções](/reference/case-format/#convencoes) estabelecem as regras comuns a todos eles.
@@ -13,6 +14,14 @@ Todos os arquivos de substituição de penalidades usam armazenamento esparso. S
 em que a penalidade difere do valor padrão da entidade ou do valor padrão global.
 Todo valor de substituição deve ser finito. `turbined_cost` (usina hidrelétrica) e `curtailment_cost` (fonte não despachável)
 devem ser `>= 0.0`, como seus valores padrão de `penalties.json`; todo outro valor de substituição deve ser estritamente positivo (`> 0.0`).
+As linhas de um dos quatro arquivos de substituição de custos que compartilham uma entidade e um estágio se combinam
+coluna a coluna: cada linha define as colunas que preenche, e uma célula nula não define nada. Duas dessas linhas que
+definem a mesma coluna são recusadas pela `semantic.5a.36` ([`DuplicateId`](/reference/error-codes/#duplicateid)). O
+`evaporation_violation_cost` ou o `water_withdrawal_violation_cost` de uma linha de usina hidrelétrica também define os
+dois custos direcionais do mesmo tipo que a linha deixa nulos, de modo que colide com outra linha que defina um deles
+para a mesma usina e o mesmo estágio.
+As linhas de `constraints/penalty_overrides_bus_deficit.parquet` trazem profundidades de segmentos, e não custos, e seguem as regras da
+[seção própria](#constraintspenalty_overrides_bus_deficitparquet).
 
 ---
 
@@ -27,14 +36,14 @@ As quatro seções são obrigatórias. Todo custo escalar obrigatório deve ser 
 `non_controllable_source.curtailment_cost` (um custo `0.0` torna o corte de geração gratuito).
 Os custos opcionais, `hydro.inflow_nonnegativity_cost` e os quatro custos direcionais de
 evaporação e de retirada de água, são lidos sem verificação de faixa.
-Os segmentos de déficit não podem ser vazios, devem ter custos estritamente crescentes e o
-`depth_mw` do último segmento deve ser `null` (ilimitado).
+Os segmentos de déficit não podem ser vazios, devem ter custos estritamente crescentes, um `depth_mw` finito
+de `0` ou mais em todo segmento exceto o último, e o `depth_mw` do último segmento deve ser `null` (ilimitado).
 
 | Nome | Tipo | Obrigatório | Padrão | Unidade | Descrição |
 | ------------------------------------------- | -------------- | -------- | ------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `bus`                                       | object         | Sim      | —       | —            | Valores padrão das penalidades dos barramentos. |
 | `bus.deficit_segments`                      | array          | Sim      | —       | —            | Patamares de custo de déficit, lineares por partes |
-| `bus.deficit_segments[].depth_mw`           | number \| null | Não      | —       | MW           | Profundidade do segmento (MW); `null` para o último segmento, ilimitado |
+| `bus.deficit_segments[].depth_mw`           | number \| null | Não      | —       | MW           | Profundidade do segmento (MW), finita e `>= 0.0`; `null` no último segmento, ilimitado, e só nele |
 | `bus.deficit_segments[].cost`               | number         | Sim      | —       | R\$/MWh      | Custo por MWh de déficit neste patamar de custo (R\$/MWh) |
 | `bus.excess_cost`                           | number         | Sim      | —       | R\$/MWh      | Custo por MWh de injeção em excesso (R\$/MWh) |
 | `line`                                      | object         | Sim      | —       | —            | Valores padrão das penalidades das linhas. |
@@ -103,8 +112,59 @@ Os segmentos de déficit não podem ser vazios, devem ter custos estritamente cr
 | `stage_id`    | Int32   | Sim      | —       | —       | ID do estágio |
 | `excess_cost` | Float64 | Não      | —       | R\$/MWh | Substituição do custo de injeção em excesso (R\$/MWh) |
 
-Observação: os segmentos de déficit dos barramentos não variam por estágio. Apenas `excess_cost` pode ser
-substituído por estágio para os barramentos.
+Observação: `excess_cost` é o único custo de barramento substituído por estágio. As profundidades dos segmentos de déficit de um
+barramento são definidas por estágio ou por patamar em
+[`constraints/penalty_overrides_bus_deficit.parquet`](#constraintspenalty_overrides_bus_deficitparquet);
+seus custos não são substituídos.
+
+---
+
+## `constraints/penalty_overrides_bus_deficit.parquet`
+
+**Metodologia:** [Sistema de penalidades](/math/penalty-system/)
+
+Profundidades dos segmentos de déficit de um barramento por estágio e, opcionalmente, por patamar. Cada linha define a
+profundidade de um segmento da curva de um barramento. O custo do segmento é sempre o do próprio barramento:
+`buses[].deficit_segments` em [`system/buses.json`](/reference/case-format/system/#systembusesjson) ou, quando o barramento
+não declara nenhum, `bus.deficit_segments` em [`penalties.json`](#penaltiesjson).
+
+| Nome | Tipo | Obrigatório | Padrão | Unidade | Descrição |
+| --------------- | ------- | -------- | ------- | ----- | -------------------------------------------------------------------------------------------- |
+| `bus_id`        | Int32   | Sim      | —       | —     | ID do barramento |
+| `stage_id`      | Int32   | Sim      | —       | —     | ID do estágio do estudo |
+| `block_id`      | Int32   | Não      | —       | —     | Índice do patamar no estágio, a partir de 0; ausente ou nulo, a linha vale para o estágio inteiro |
+| `segment_index` | Int32   | Sim      | —       | —     | Índice do segmento na curva de déficit do barramento, a partir de 0 |
+| `depth_mw`      | Float64 | Sim      | —       | MW    | Profundidade do segmento (MW), finita e `>= 0.0`; `null` no último segmento e só nele |
+
+As linhas que compartilham um `(bus_id, stage_id, block_id)` formam uma chave, e uma chave define as profundidades da
+curva inteira do barramento:
+
+- Uma chave lista cada `segment_index` da curva do barramento exatamente uma vez, de `0` até o número de segmentos
+  menos um. Uma chave que omite um índice, ou que cita um índice que a curva não tem, é recusada pela
+  [`semantic.5a.74`](/reference/error-codes/#chave-incompleta-na-substituicao-de-deficit-do-barramento); um índice repetido
+  é recusado pela `semantic.5a.36` ([`DuplicateId`](/reference/error-codes/#duplicateid)).
+- As profundidades da chave, combinadas com os custos do barramento, formam uma curva válida: uma profundidade finita de
+  `0` ou mais em todo segmento exceto o último, e `null` no último. Uma chave que não cumpre isso é recusada pela
+  [`semantic.5a.75`](/reference/error-codes/#curva-invalida-na-substituicao-de-deficit-do-barramento).
+- `bus_id` identifica um barramento de `system/buses.json`, `stage_id` um estágio do estudo em `stages.json`
+  (`semantic.5a.49`) e `block_id`, quando definido, um patamar desse estágio (`semantic.5a.35`).
+
+Em um patamar, vale a chave desse patamar; sem ela, vale a chave do estágio inteiro (`block_id` nulo); sem nenhuma
+das duas, vale a curva do próprio barramento. Um estágio sem chave mantém a curva do barramento em todos os patamares.
+
+**Exemplo:** um barramento cuja curva tem 10 MW a 500 R\$/MWh seguidos de um segmento ilimitado a 5000 R\$/MWh, em um
+caso cujo estágio 1 tem dois patamares, `0` e `1`. Uma chave do estágio inteiro define o primeiro segmento com 0 MW no
+estágio 1, e uma chave do patamar `0` o define com 18 MW:
+
+| `bus_id` | `stage_id` | `block_id` | `segment_index` | `depth_mw` |
+| -------- | ---------- | ---------- | --------------- | ---------- |
+| 0        | 1          | null       | 0               | 0.0        |
+| 0        | 1          | null       | 1               | null       |
+| 0        | 1          | 0          | 0               | 18.0       |
+| 0        | 1          | 0          | 1               | null       |
+
+O patamar `0` do estágio 1 valora os primeiros 18 MW de déficit a 500 R\$/MWh, o patamar `1` valora todo o seu déficit a
+5000 R\$/MWh, e todos os patamares do estágio 0, que não tem chave, mantêm o primeiro segmento de 10 MW.
 
 ---
 

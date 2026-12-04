@@ -1,12 +1,12 @@
 ---
 title: "Arquivos de estágios"
-description: O eixo temporal de um caso, campo a campo — stages.json, com seu grafo da política, estágios, patamares e períodos sazonais, e o arquivo opcional post_study_stages.json, com os calendários pós-horizonte.
+description: O eixo temporal de um caso, campo a campo — stages.json, com seu grafo da política, estágios, patamares, períodos sazonais e calendários pós-estudo.
 ---
 
-Um caso do Novo Modelo descreve seu eixo temporal em dois arquivos na raiz do caso. `stages.json` é obrigatório: contém o
-grafo da política (policy graph), os estágios do estudo com seus patamares de carga, o mapa opcional de períodos sazonais e os estágios pré-estudo opcionais.
-`post_study_stages.json` é opcional: contém os calendários pós-horizonte das entregas das térmicas e da água em trânsito, e os
-limites de custo e de entrega por térmica para compromissos de despacho decididos dentro do estudo e entregues após o horizonte. O [Resumo dos arquivos](/reference/case-format/#resumo-dos-arquivos)
+Um caso do Novo Modelo descreve seu eixo temporal em `stages.json`, um arquivo obrigatório na raiz do caso. Ele contém o
+grafo da política (policy graph), os estágios do estudo com seus patamares de carga, o mapa opcional de períodos sazonais, os
+estágios pré-estudo opcionais e os calendários pós-estudo opcionais das entregas das térmicas e da água em trânsito.
+O [Resumo dos arquivos](/reference/case-format/#resumo-dos-arquivos)
 associa cada arquivo do caso à sua página, e [Convenções](/reference/case-format/#convencoes) apresenta as regras comuns a todos eles.
 
 ---
@@ -214,107 +214,55 @@ mais curto desses não pode ter, com tolerância de 7 dias, a duração de um pe
 mais fino; por isso, estágios mensais e trimestrais usam valores distintos de `season_id`. Um estágio
 que viola a regra é um erro [`BusinessRuleViolation`](/reference/error-codes/#businessruleviolation).
 
----
-
-## `post_study_stages.json`
+### Calendários pós-estudo
 
 **Metodologia:** [Fronteira pós-estudo e estudos encadeados](/math/post-study-boundary/)
 
-O arquivo da fronteira pós-estudo. Ele declara dois calendários pós-horizonte, um para cada tipo de
-compromisso, mais uma tabela de custo e de limites de entrega por `(thermal, post-study stage)`:
-`thermal_stages[]` data as entregas das térmicas, `water_bucket_stages[]` data as posições das
-parcelas de água em trânsito (in-transit buckets), e `thermal_bounds[]` é o **único meio** de declarar o limite e o
-custo de um compromisso de despacho que uma térmica com antecipação de despacho decide **dentro do estudo**, mas entrega
-após o horizonte (sua coluna de decisão é cobrada ao custo da célula,
-descontado até o estágio de decisão, e a fronteira carregada valora o compromisso
-que ela contém). O arquivo é opcional. Quando ele está ausente, não há estágios pós-estudo, e um
-caso em que alguma usina hidrelétrica declara um tempo de viagem é carregado com um aviso e data suas
-parcelas de água em trânsito sobre os estágios do estudo, estendidos com cópias da duração do último
-estágio do estudo até que o calendário cubra cada tempo de viagem. O arquivo
-é **obrigatório** sempre que a antecedência de alguma térmica com antecipação de despacho alcança
-um estágio pós-estudo — a falta de uma célula para um estágio alcançado é rejeitada na carga,
-com indicação da usina e do índice do estágio pós-estudo. Veja
-[Fronteira pós-estudo e estudos encadeados](/math/post-study-boundary) para a formulação da fronteira
-alimentada por este arquivo.
+Duas listas opcionais datam os compromissos que um estudo decide dentro do horizonte e entrega depois dele.
+`post_study_thermal_stages` data as entregas das térmicas; `post_study_water_stages` data as parcelas de água em
+trânsito entre usinas. Os estágios existem apenas para a fronteira: nunca são despachados, não têm patamares,
+aberturas, medida de risco nem período sazonal, e nunca carregam cortes de Benders. Cada entrada contém apenas `id`,
+`start_date` e uma `end_date` exclusiva. Os limites de custo e de entrega por térmica que
+esses estágios precificam ficam em `thermals[].post_study_bounds`, na [página de condições de contorno](/reference/case-format/boundary-conditions/#boundary_conditionsjson).
 
-**`thermal_stages[]`** — o calendário pós-horizonte das térmicas:
+| Nome                                 | Tipo    | Obrigatório | Padrão | Unidades | Descrição                                                                                              |
+| ------------------------------------ | ------- | -------- | ------- | ----- | ------------------------------------------------------------------------------------------------------ |
+| `post_study_thermal_stages`          | array   | Não      | —       | —     | Estágios de entrega térmica após o horizonte do estudo, em qualquer ordem; ordenados por `start_date` após a leitura |
+| `post_study_thermal_stages[].id`     | integer | Sim      | —       | —     | Identificador do estágio; o estágio na posição `j` em ordem de `start_date` tem id `max(stages[].id) + 1 + j` |
+| `post_study_thermal_stages[].start_date` | string | Sim   | —       | —     | Data de início do estágio (inclusive), ISO 8601 YYYY-MM-DD; única na lista                             |
+| `post_study_thermal_stages[].end_date`   | string | Sim   | —       | —     | Data de fim do estágio (exclusiva), ISO 8601 YYYY-MM-DD; posterior a `start_date`                      |
+| `post_study_water_stages`            | array   | Não      | —       | —     | Estágios de água em trânsito após o horizonte do estudo, em qualquer ordem; ordenados por `start_date` após a leitura |
+| `post_study_water_stages[].id`       | integer | Sim      | —       | —     | Identificador do estágio; único e acima de todo id de estágio do estudo                                |
+| `post_study_water_stages[].start_date`   | string | Sim   | —       | —     | Data de início do estágio (inclusive), ISO 8601 YYYY-MM-DD; única na lista                             |
+| `post_study_water_stages[].end_date`     | string | Sim   | —       | —     | Data de fim do estágio (exclusiva), ISO 8601 YYYY-MM-DD; posterior a `start_date`                      |
 
-| Nome                              | Tipo   | Obrigatório | Padrão | Unidades | Descrição                                                                                                           |
-| --------------------------------- | ------ | -------- | ------- | ----- | --------------------------------------------------------------------------------------------------------------------- |
-| `thermal_stages[].start_date`     | string | Sim      | —       | —     | Data de início do estágio (inclusive), ISO 8601 YYYY-MM-DD                                                            |
-| `thermal_stages[].duration_hours` | number | Sim      | —       | h     | Duração do estágio em horas; finita e `> 0.0`. `end_date` é derivada de `start_date + duration_hours`, nunca declarada |
+Uma entrada com qualquer outra chave é um erro [`ParseError`](/reference/error-codes/#parseerror).
 
-Os estágios são **contíguos em datas** (o `end_date` implícito de cada estágio é igual ao
-`start_date` do estágio seguinte) e o **primeiro `start_date` deve ser igual ao fim do horizonte
-do estudo** — a data imediatamente posterior ao último estágio do estudo. Os estágios
-pós-estudo **servem apenas como fronteira**: nunca são despachados, nunca são estágios do estudo
-e nunca contêm cortes de Benders — existem unicamente para dar a uma entrega posterior ao horizonte
-uma posição no calendário em relação à qual ela é valorada. Dois estágios não podem compartilhar o mesmo
-`start_date`. `thermal_stages[]` e `thermal_bounds[]` são declarados juntos: um arquivo
-que tem um sem o outro é rejeitado na carga. Em um caso sem térmica com antecipação de despacho,
-`thermal_stages[]` não tem efeito, e a carga emite um aviso. Os estágios pós-estudo não declaram taxa de desconto: o desconto acumulado
-continua sobre eles à taxa `policy_graph.annual_discount_rate`.
+As regras que valem entre as listas:
 
-**`water_bucket_stages[]`** — o calendário pós-horizonte das parcelas de água em trânsito:
-
-| Nome                                   | Tipo   | Obrigatório | Padrão | Unidades | Descrição                                                                                                           |
-| -------------------------------------- | ------ | -------- | ------- | ----- | --------------------------------------------------------------------------------------------------------------------- |
-| `water_bucket_stages[].start_date`     | string | Sim      | —       | —     | Data de início do estágio (inclusive), ISO 8601 YYYY-MM-DD                                                            |
-| `water_bucket_stages[].duration_hours` | number | Sim      | —       | h     | Duração do estágio em horas; finita e `> 0.0`. `end_date` é derivada de `start_date + duration_hours`, nunca declarada |
-
-O calendário é **obrigatório** quando alguma usina hidrelétrica declara um tempo de viagem (um
-`travel_time_hours` acima de zero no seu arco de jusante): um arquivo sem ele em um caso assim é rejeitado
-na carga, com indicação da usina. Ele segue as mesmas regras de contiguidade e de `start_date` não
-compartilhado de `thermal_stages[]`: o primeiro `start_date` é igual ao fim do horizonte do estudo, e
-cada estágio começa onde o anterior termina. Sua duração total deve cobrir o maior tempo de viagem entre
-as usinas hidrelétricas; um calendário mais curto é rejeitado na carga, com indicação da usina e das duas
-durações. O calendário é usado exatamente como declarado: nunca é estendido com estágios adicionais e
-nunca é incorporado ao calendário das térmicas, então declare todos os estágios que os tempos de viagem
-alcançam. Em um caso em que nenhuma usina hidrelétrica declara tempo de viagem, o calendário não tem
-efeito, e a carga emite um aviso.
-
-**`thermal_bounds[]`** — custo e capacidade de entrega por `(thermal, post-study stage)`:
-
-| Nome                                      | Tipo    | Obrigatório | Padrão | Unidades   | Descrição                                                                       |
-| ----------------------------------------- | ------- | -------- | ------- | ------- | --------------------------------------------------------------------------------- |
-| `thermal_bounds[].thermal_id`             | integer | Sim      | —       | —       | Identificador da usina termelétrica; deve referenciar uma térmica que declare `anticipated_config` |
-| `thermal_bounds[].post_study_stage_index` | integer | Sim      | —       | —       | Índice, com base zero, em `thermal_stages[]`; deve ser `< thermal_stages.len()`    |
-| `thermal_bounds[].cost_per_mwh`           | number  | Sim      | —       | R\$/MWh | Custo de combustível (R\$/MWh) nesta célula; finito                               |
-| `thermal_bounds[].min_mw`                 | number  | Sim      | —       | MW      | Limite inferior da potência entregue (MW) nesta célula; finito                      |
-| `thermal_bounds[].max_mw`                 | number  | Sim      | —       | MW      | Limite superior da potência entregue (MW) nesta célula; finito, `>= min_mw`         |
-
-Duas linhas não podem compartilhar o mesmo par `(thermal_id, post_study_stage_index)`. Todo
-estágio pós-estudo alcançado pela antecedência de uma térmica com antecipação de despacho deve ter uma linha
-`thermal_bounds` correspondente: o compromisso entregue é limitado pelo intervalo
-`[min_mw, max_mw]` dessa célula e cobrado ao seu `cost_per_mwh` na coluna de decisão,
-descontado do estágio pós-estudo até o estágio de decisão.
+- Os ids de estágio são únicos entre os estágios pré-estudo, os estágios do estudo e as duas listas pós-estudo.
+- O primeiro estágio de cada lista começa no fim do horizonte do estudo, e o `end_date` de cada estágio é igual ao
+  `start_date` do seguinte. Um calendário que viola isso é um erro [`BusinessRuleViolation`](/reference/error-codes/#businessruleviolation).
+- Um id que colide com outro estágio, um id térmico fora da sequência acima, um id de água igual ou abaixo de um id do
+  estudo e um `start_date` repetido são recusados na carga como [`SchemaViolation`](/reference/error-codes/#schemaviolation).
+- Um id térmico é derivado, não escolhido: acrescentar um estágio ao estudo, ou um estágio térmico antes de outro, desloca
+  os ids térmicos seguintes, e cada `thermals[].post_study_bounds[].stage_id` em `boundary_conditions.json` deve
+  acompanhá-los. Um id de água só precisa ser único e maior que todo id de estágio do estudo; nada mais se refere a ele.
+- Um caso em que alguma UHE declara tempo de viagem deve declarar `post_study_water_stages`, e o calendário da água deve
+  cobrir o maior `travel_time_hours` de qualquer UHE; o calendário é usado como declarado, nunca estendido. O calendário
+  térmico deve alcançar todo estágio pós-estudo que a antecedência de uma UTE com antecipação de despacho alcança.
+- Um calendário da água em um caso em que nenhuma UHE declara tempo de viagem, ou um calendário térmico em um caso sem
+  UTE com antecipação de despacho, não tem efeito, e o `novomodelo validate` emite um aviso.
 
 ```json
 {
-  "$schema": "https://docs.modelossetoreletrico.org.br/schemas/post_study_stages.schema.json",
-  "thermal_stages": [
-    { "start_date": "2026-11-01", "duration_hours": 720.0 },
-    { "start_date": "2026-12-01", "duration_hours": 744.0 }
+  "stages": [ /* estágios do estudo, ids 0 a 119 */ ],
+  "post_study_thermal_stages": [
+    { "id": 120, "start_date": "2026-11-01", "end_date": "2026-11-07" },
+    { "id": 121, "start_date": "2026-11-07", "end_date": "2026-11-14" }
   ],
-  "water_bucket_stages": [
-    { "start_date": "2026-11-01", "duration_hours": 720.0 },
-    { "start_date": "2026-12-01", "duration_hours": 744.0 }
-  ],
-  "thermal_bounds": [
-    {
-      "thermal_id": 86,
-      "post_study_stage_index": 0,
-      "cost_per_mwh": 210.0,
-      "min_mw": 0.0,
-      "max_mw": 350.0
-    },
-    {
-      "thermal_id": 86,
-      "post_study_stage_index": 1,
-      "cost_per_mwh": 220.0,
-      "min_mw": 0.0,
-      "max_mw": 300.0
-    }
+  "post_study_water_stages": [
+    { "id": 200, "start_date": "2026-11-01", "end_date": "2026-12-01" }
   ]
 }
 ```

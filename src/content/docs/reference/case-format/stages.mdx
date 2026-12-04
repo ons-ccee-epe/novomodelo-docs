@@ -1,12 +1,12 @@
 ---
 title: Stage Files
-description: The study time axis of a case, field by field — stages.json with its policy graph, stages, blocks and seasons, and the optional post_study_stages.json with the post-horizon calendars.
+description: The study time axis of a case, field by field — stages.json with its policy graph, stages, blocks, seasons and post-study calendars.
 ---
 
-A Novomodelo case describes its time axis in two files at the case root. `stages.json` is required: it holds the
-policy graph, the study stages with their load blocks, the optional season map, and the optional pre-study stages.
-`post_study_stages.json` is optional: it holds the post-horizon calendars of thermal deliveries and in-transit water, and the
-per-thermal cost and delivery bounds for commitments that are decided inside the study and delivered after the horizon. The [File summary](/en/reference/case-format/#file-summary)
+A Novomodelo case describes its time axis in `stages.json`, a required file at the case root. It holds the
+policy graph, the study stages with their load blocks, the optional season map, the optional pre-study stages, and the
+optional post-study calendars of thermal deliveries and in-transit water.
+The [File summary](/en/reference/case-format/#file-summary)
 maps every case file to its page, and [Conventions](/en/reference/case-format/#conventions) states the rules shared by all of them.
 
 ---
@@ -213,105 +213,55 @@ are. On a map that layers resolutions, as this one does, such a shorter stage ma
 of a finer level's season length, so monthly and quarterly stages use distinct `season_id` values. A
 stage that breaks the rule is a [`BusinessRuleViolation`](/en/reference/error-codes/#businessruleviolation) error.
 
----
-
-## `post_study_stages.json`
+### Post-study calendars
 
 **Methodology:** [Post-Study Boundary & Chained Studies](/en/math/post-study-boundary/)
 
-The post-study boundary file. It declares two post-horizon calendars, one per kind of
-commitment, plus a per-`(thermal, post-study stage)` cost and delivery-bound table:
-`thermal_stages[]` dates thermal deliveries, `water_bucket_stages[]` dates water-bucket
-slots, and `thermal_bounds[]` is the **sole surface** for declaring the bound and cost of a
-commitment an anticipated thermal decides **in-study** but delivers after the horizon (its
-decision column is charged at the cell's cost, discounted to the decision stage, and the
-loaded boundary prices the commitment it carries). The file is optional. When it is absent
-there are no post-study stages, and a case in which a hydro declares a travel time loads with a
-warning and dates its in-transit buckets on the study stages, extended with copies of the last
-study stage's duration until the calendar covers each travel time.
-The file is **required** once any anticipated thermal's lead reaches a post-study stage —
-a missing cell for a reached stage is rejected at load, naming the plant and the post-study
-stage index. See [Post-Study Boundary & Chained Studies](/en/math/post-study-boundary) for the
-boundary formulation this file feeds.
+Two optional lists date the commitments that a study decides inside its horizon and delivers after it.
+`post_study_thermal_stages` dates thermal deliveries; `post_study_water_stages` dates the slots of water in
+transit between plants. The stages are boundary-only: they are never dispatched, carry no blocks, openings,
+risk measure or season, and never carry Benders cuts. Each entry holds only `id`, `start_date` and an
+exclusive `end_date`. The per-thermal cost and delivery bounds that these stages price live in
+`thermals[].post_study_bounds` on the [boundary conditions page](/en/reference/case-format/boundary-conditions/#boundary_conditionsjson).
 
-**`thermal_stages[]`** — the post-horizon thermal calendar:
+| Name                                 | Type    | Required | Default | Units | Description                                                                                          |
+| ------------------------------------ | ------- | -------- | ------- | ----- | ---------------------------------------------------------------------------------------------------- |
+| `post_study_thermal_stages`          | array   | No       | —       | —     | Thermal-delivery stages after the study horizon, in any order; sorted by `start_date` after reading |
+| `post_study_thermal_stages[].id`     | integer | Yes      | —       | —     | Stage identifier; the stage at position `j` in `start_date` order has id `max(stages[].id) + 1 + j`  |
+| `post_study_thermal_stages[].start_date` | string | Yes   | —       | —     | Stage start date (inclusive), ISO 8601 YYYY-MM-DD; unique within the list                            |
+| `post_study_thermal_stages[].end_date`   | string | Yes   | —       | —     | Stage end date (exclusive), ISO 8601 YYYY-MM-DD; after `start_date`                                  |
+| `post_study_water_stages`            | array   | No       | —       | —     | Water-in-transit stages after the study horizon, in any order; sorted by `start_date` after reading  |
+| `post_study_water_stages[].id`       | integer | Yes      | —       | —     | Stage identifier; unique and above every study stage id                                              |
+| `post_study_water_stages[].start_date`   | string | Yes   | —       | —     | Stage start date (inclusive), ISO 8601 YYYY-MM-DD; unique within the list                            |
+| `post_study_water_stages[].end_date`     | string | Yes   | —       | —     | Stage end date (exclusive), ISO 8601 YYYY-MM-DD; after `start_date`                                  |
 
-| Name                              | Type   | Required | Default | Units | Description                                                                                                           |
-| --------------------------------- | ------ | -------- | ------- | ----- | --------------------------------------------------------------------------------------------------------------------- |
-| `thermal_stages[].start_date`     | string | Yes      | —       | —     | Stage start date (inclusive), ISO 8601 YYYY-MM-DD                                                                     |
-| `thermal_stages[].duration_hours` | number | Yes      | —       | h     | Stage duration in hours; finite and `> 0.0`. `end_date` is derived from `start_date + duration_hours`, never declared |
+An entry with any other key is a [`ParseError`](/en/reference/error-codes/#parseerror).
 
-Stages are **date-contiguous** (each stage's implicit `end_date` equals the
-next stage's `start_date`) and the **first `start_date` must equal the study
-horizon end** — the date immediately after the last in-study stage. Post-study
-stages are **boundary-only**: they are never dispatched, never a study stage,
-and never carry Benders cuts — they exist solely to give a post-horizon
-delivery a calendar position to be priced against. No two stages may share a
-`start_date`. `thermal_stages[]` and `thermal_bounds[]` are declared together: a file
-that has one without the other is rejected at load. On a case with no anticipated thermal,
-`thermal_stages[]` has no effect, and the load warns. Post-study stages declare no discount rate: the cumulative
-discount continues over them at `policy_graph.annual_discount_rate`.
+The rules that hold across the lists:
 
-**`water_bucket_stages[]`** — the post-horizon water-bucket calendar:
-
-| Name                                   | Type   | Required | Default | Units | Description                                                                                                           |
-| -------------------------------------- | ------ | -------- | ------- | ----- | --------------------------------------------------------------------------------------------------------------------- |
-| `water_bucket_stages[].start_date`     | string | Yes      | —       | —     | Stage start date (inclusive), ISO 8601 YYYY-MM-DD                                                                     |
-| `water_bucket_stages[].duration_hours` | number | Yes      | —       | h     | Stage duration in hours; finite and `> 0.0`. `end_date` is derived from `start_date + duration_hours`, never declared |
-
-The calendar is **required** when any hydro declares a travel time (a `travel_time_hours`
-above zero on its downstream arc): a file without it on such a case is rejected at load, naming
-the hydro. It follows the same contiguity and no-shared-`start_date` rules as
-`thermal_stages[]`: the first `start_date` equals the study horizon end, and each stage starts
-where the previous one ends. Its total duration must cover the largest travel time of any
-hydro; a shorter calendar is rejected at load, naming the hydro and both durations. The
-calendar is used exactly as declared: it is never padded and never digested into the thermal
-calendar, so declare every stage the travel times reach. On a case where no hydro declares a
-travel time, the calendar has no effect, and the load warns.
-
-**`thermal_bounds[]`** — per-`(thermal, post-study stage)` cost and delivery
-capability:
-
-| Name                                      | Type    | Required | Default | Units   | Description                                                                       |
-| ----------------------------------------- | ------- | -------- | ------- | ------- | --------------------------------------------------------------------------------- |
-| `thermal_bounds[].thermal_id`             | integer | Yes      | —       | —       | Thermal plant identifier; must reference a thermal declaring `anticipated_config` |
-| `thermal_bounds[].post_study_stage_index` | integer | Yes      | —       | —       | Zero-based index into `thermal_stages[]`; must be `< thermal_stages.len()`        |
-| `thermal_bounds[].cost_per_mwh`           | number  | Yes      | —       | USD/MWh | Fuel cost (`USD/MWh`) at this cell; finite                                        |
-| `thermal_bounds[].min_mw`                 | number  | Yes      | —       | MW      | Lower bound of the delivered MW rate at this cell; finite                         |
-| `thermal_bounds[].max_mw`                 | number  | Yes      | —       | MW      | Upper bound of the delivered MW rate at this cell; finite, `>= min_mw`            |
-
-No two rows may share a `(thermal_id, post_study_stage_index)` pair. Every
-post-study stage an anticipated thermal's lead reaches must carry a matching
-`thermal_bounds` row: the delivered commitment is bounded by that cell's
-`[min_mw, max_mw]` and charged at its `cost_per_mwh` on the decision column,
-discounted from the post-study stage to the decision stage.
+- Stage ids are unique across the pre-study stages, the study stages and both post-study lists.
+- The first stage of each list starts at the study horizon end, and each stage's `end_date` equals the next stage's
+  `start_date`. A calendar that breaks this is a [`BusinessRuleViolation`](/en/reference/error-codes/#businessruleviolation) error.
+- An id that collides with another stage, a thermal id off the sequence above, a water id at or below a study id, and a
+  repeated `start_date` are refused at load as a [`SchemaViolation`](/en/reference/error-codes/#schemaviolation).
+- A thermal id is derived, not chosen: adding a study stage, or a thermal stage before another, shifts the later thermal
+  ids, and each `thermals[].post_study_bounds[].stage_id` in `boundary_conditions.json` must shift with them. A water id
+  only has to be unique and above every study stage id; nothing else refers to it.
+- A case in which any hydro declares a travel time must declare `post_study_water_stages`, and the water calendar must
+  cover the largest `travel_time_hours` of any hydro; the calendar is used as declared, never extended. The thermal
+  calendar must reach every post-study stage that an anticipated thermal's lead reaches.
+- A water calendar in a case where no hydro declares a travel time, or a thermal calendar in a case with no anticipated
+  thermal, has no effect, and `novomodelo validate` warns.
 
 ```json
 {
-  "$schema": "https://docs.modelossetoreletrico.org.br/schemas/post_study_stages.schema.json",
-  "thermal_stages": [
-    { "start_date": "2026-11-01", "duration_hours": 720.0 },
-    { "start_date": "2026-12-01", "duration_hours": 744.0 }
+  "stages": [ /* study stages, ids 0 to 119 */ ],
+  "post_study_thermal_stages": [
+    { "id": 120, "start_date": "2026-11-01", "end_date": "2026-11-07" },
+    { "id": 121, "start_date": "2026-11-07", "end_date": "2026-11-14" }
   ],
-  "water_bucket_stages": [
-    { "start_date": "2026-11-01", "duration_hours": 720.0 },
-    { "start_date": "2026-12-01", "duration_hours": 744.0 }
-  ],
-  "thermal_bounds": [
-    {
-      "thermal_id": 86,
-      "post_study_stage_index": 0,
-      "cost_per_mwh": 210.0,
-      "min_mw": 0.0,
-      "max_mw": 350.0
-    },
-    {
-      "thermal_id": 86,
-      "post_study_stage_index": 1,
-      "cost_per_mwh": 220.0,
-      "min_mw": 0.0,
-      "max_mw": 300.0
-    }
+  "post_study_water_stages": [
+    { "id": 200, "start_date": "2026-11-01", "end_date": "2026-12-01" }
   ]
 }
 ```

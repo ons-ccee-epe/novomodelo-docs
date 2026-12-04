@@ -183,7 +183,7 @@ output/
   config.json
   stages.json
   penalties.json
-  initial_conditions.json
+  boundary_conditions.json
   conversion_manifest.json
   system/
     hydros.json
@@ -235,7 +235,8 @@ Um caso gravado pelo `convert decomp` não grava `scenarios/inflow_history.parqu
   `scenarios/external_ncs_scenarios.parquet`
 - `constraints/contract_bounds.parquet` e
   `constraints/hydro_unit_group_bounds.parquet`
-- `post_study_stages.json` no nível superior
+- as listas `post_study_thermal_stages` e `post_study_water_stages` no `stages.json`,
+  e os limites pós-estudo no `boundary_conditions.json`
 - a fronteira importada, em `boundary/` (veja
   [Convertendo um deck do DECOMP](#convertendo-um-deck-do-decomp))
 
@@ -270,8 +271,8 @@ essa correção atua, a vazão incremental, a afluência total e a energia natur
 do Novo Modelo ficam abaixo da afluência usada pelo balanço hídrico.
 
 O `compare` e o `dashboard` leem os coeficientes dos termos e os limites da restrição
-de cada restrição genérica a partir da saída `generic_constraints/resolved_echo.parquet`
-do Novo Modelo, tal como o PL os recebeu.
+de cada restrição genérica a partir das saídas `generic_constraints/terms.parquet` e
+`generic_constraints/rows.parquet` do Novo Modelo, tal como o Novo Modelo os resolveu.
 
 O `compare` e o `dashboard` leem apenas as saídas da versão do novomodelo pareada com o
 novomodelo-bridge instalado. Saídas gravadas por uma versão anterior não são carregadas:
@@ -430,8 +431,8 @@ O `dashboard` também compartilha as flags `-v/--verbose`, `--log-file`,
 O `dashboard` também é gerado para um caso executado com o treinamento ou a simulação desativados,
 e deixa de fora as abas e seções da fase que não foi executada. Sua
 aba Constraints, assim como as do `compare`, mostra cada restrição genérica tal como o Novo Modelo
-a resolveu, lida do `generic_constraints/resolved_echo.parquet` da execução
-([o eco resolvido](/reference/generic-constraints/#o-eco-resolvido)).
+a resolveu, lida do `generic_constraints/rows.parquet` e do `terms.parquet` da execução
+([Saídas da simulação](/reference/output/simulation/#generic_constraintsrowsparquet)).
 
 ### Exportando uma função de custo para o DESSEM
 
@@ -459,7 +460,7 @@ desse estágio; os demais coeficientes de GNL da política ficam de fora. Uma us
 coeficiente para essa entrega, ou com coeficiente exatamente zero, é gravada como `0.0`,
 com um aviso. O registro 10 do `mapcut` de cada estágio traz o custo da geração de GNL
 comandada antes do estudo, precificada a partir das janelas de comando do
-`initial_conditions.json` do caso.
+`boundary_conditions.json` do caso.
 
 | Flag                 | Descrição                                                       |
 | -------------------- | ----------------------------------------------------------------- |
@@ -635,6 +636,55 @@ A folga de cada restrição flexível declara sua `penalty_basis`: a VminOP é
 elétricas são `per_hour`. No fluxo do DECOMP, a RHE limita a energia armazenada útil
 da mesma forma que a VminOP, uma restrição por registro, e é `per_unit`; as restrições `RE`,
 `HQ`, `HV`, LIBS e `RI_ANDE` são `per_hour`.
+
+### Convertendo arquivos de contorno obsoletos
+
+Um caso cujo estado inicial está no `initial_conditions.json` obsoleto, com os
+calendários pós-estudo no `post_study_stages.json` obsoleto, passa à mão para o
+[`boundary_conditions.json`](/reference/case-format/boundary-conditions/#boundary_conditionsjson)
+e para as listas `post_study_thermal_stages` e `post_study_water_stages` do
+[`stages.json`](/reference/case-format/stages/#calendarios-pos-estudo): grave
+cada campo obsoleto no campo atual que a tabela abaixo indica e depois apague os
+arquivos obsoletos. Um caso que mantém qualquer um deles ao lado do
+`boundary_conditions.json` é recusado.
+
+O `convert newave` e o `convert decomp` gravam diretamente os arquivos atuais,
+então um caso produzido por eles já usa os arquivos atuais. A passagem vale para
+casos escritos à mão ou gravados por um conversor que emite os arquivos obsoletos.
+
+| Campo obsoleto                                                    | Campo atual                                                           |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `initial_conditions.json` `storage[]`, `filling_storage[]`        | `boundary_conditions.json` `hydros[].storage_hm3`                     |
+| `initial_conditions.json` `recent_observations`                   | `hydros[].recent_inflows`                                             |
+| `initial_conditions.json` `past_defluences`                       | `hydros[].past_defluences`                                            |
+| `initial_conditions.json` `past_anticipated_commitments`          | `thermals[].commitments`                                              |
+| `post_study_stages.json` `thermal_stages` (`start_date` e `duration_hours`) | `stages.json` `post_study_thermal_stages`, com ids e `end_date` |
+| `post_study_stages.json` `water_bucket_stages` (`start_date` e `duration_hours`) | `stages.json` `post_study_water_stages`, com ids e `end_date` |
+| `post_study_stages.json` `thermal_bounds[]` (`post_study_stage_index`) | `thermals[].post_study_bounds` (`stage_id`)                      |
+
+Os ids pós-estudo continuam a sequência de estágios do estudo: primeiro os
+estágios térmicos, depois os de água, cada lista em ordem de `start_date`. Um
+estágio pós-estudo atual é datado por seu `start_date` e seu `end_date`, ambos
+datas de calendário: o `end_date` de um estágio obsoleto é seu `start_date` mais
+seu `duration_hours`, e um estágio que não tem um número inteiro de dias não tem
+equivalente atual.
+
+Um caso obsoleto com tempo de viagem da água e sem `post_study_stages.json`
+estende seu calendário da água além do horizonte com cópias do último estágio do
+estudo até cobrir o maior `travel_time_hours`. O `boundary_conditions.json` não
+tem esse calendário substituto: para manter os mesmos resultados, declare essas
+cópias como `post_study_water_stages`, a partir do fim do horizonte do estudo,
+cada uma com a duração do último estágio do estudo.
+
+A validação verifica onde cada calendário pós-estudo começa e se seus estágios são
+contíguos, e reporta um defeito no `stages.json`.
+
+Um caso convertido assim dá os mesmos resultados que o caso obsoleto. Quando o caso
+obsoleto estende seu calendário da água, o caso convertido também data a água em
+trânsito além do horizonte que o caso obsoleto deixa sem data: as posições das
+parcelas de água em trânsito (in-transit buckets) em `policy/cuts/*.bin`, que o
+caso obsoleto grava com a sentinela `-2147483648` como data, e o `arrival_start_date`
+e o `arrival_end_date` de `simulation/in_transit/`, que ele grava como nulos.
 
 ---
 

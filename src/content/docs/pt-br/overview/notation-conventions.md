@@ -196,7 +196,7 @@ Os coeficientes de custo usam $c$ com um sobrescrito que identifica o tipo de cu
 | --------------- | ----------- | -------------------------------------------------------- |
 | $D_{b,k}$       | MW          | Carga no barramento $b$, patamar $k$                               |
 | $c^{def}_{b,s}$ | R\$/MWh      | Custo de déficit no barramento $b$, segmento $s$                     |
-| $\bar{d}_{b,s}$ | MW          | Profundidade do segmento de déficit                                    |
+| $\bar{d}_{b,k,s}$ | MW          | Profundidade do segmento de déficit no patamar $k$                     |
 | $c^{exc}_b$     | R\$/MWh      | Custo do excesso de geração                                   |
 | $c^{th}_j$ | R\$/MWh | Custo marginal da usina termelétrica $j$ |
 | $c^{spill}_h$   | R\$/(m³/s·h) | Custo de vertimento                                            |
@@ -337,7 +337,7 @@ As variáveis por patamar são indexadas por $k \in \mathcal{K}$:
 
 | Variável         | Domínio                         | Unidade | Descrição                                                                                                                                   |
 | ---------------- | ------------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| $\delta_{b,k,s}$ | $[0, \bar{d}_{b,s}]$           | MW    | Déficit no barramento $b$, segmento $s$                                                                                                               |
+| $\delta_{b,k,s}$ | $[0, \bar{d}_{b,k,s}]$         | MW    | Déficit no barramento $b$, patamar $k$, segmento $s$                                                                                                     |
 | $\epsilon_{b,k}$ | $\geq 0$                       | MW    | Excesso de geração no barramento $b$                                                                                                                  |
 | $f^+_{n,k}$   | $[0, \bar{F}^+_n]$          | MW    | Fluxo no sentido direto na linha $n$                                                                                                                    |
 | $f^-_{n,k}$   | $[0, \bar{F}^-_n]$          | MW    | Fluxo no sentido reverso na linha $n$                                                                                                                   |

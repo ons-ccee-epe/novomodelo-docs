@@ -182,7 +182,7 @@ output/
   config.json
   stages.json
   penalties.json
-  initial_conditions.json
+  boundary_conditions.json
   conversion_manifest.json
   system/
     hydros.json
@@ -233,7 +233,8 @@ A case written by `convert decomp` does not write `scenarios/inflow_history.parq
   `scenarios/external_ncs_scenarios.parquet`
 - `constraints/contract_bounds.parquet` and
   `constraints/hydro_unit_group_bounds.parquet`
-- `post_study_stages.json` at the top level
+- the `post_study_thermal_stages` and `post_study_water_stages` lists in `stages.json`,
+  and the post-study bounds in `boundary_conditions.json`
 - the imported boundary under `boundary/` (see
   [Converting a DECOMP Deck](#converting-a-decomp-deck))
 
@@ -268,8 +269,8 @@ that correction acts, the Novomodelo incremental inflow, total inflow and
 natural inflow energy sit below the inflow the water balance uses.
 
 `compare` and `dashboard` read each generic constraint's term coefficients and
-row bounds from Novomodelo's `generic_constraints/resolved_echo.parquet` output,
-as the LP received them.
+row bounds from Novomodelo's `generic_constraints/terms.parquet` and
+`generic_constraints/rows.parquet` outputs, as Novomodelo resolved them.
 
 `compare` and `dashboard` read only the outputs of the novomodelo release the
 installed novomodelo-bridge is paired with. Outputs an older release wrote do not
@@ -426,8 +427,8 @@ novomodelo-bridge dashboard /path/to/novomodelo/case
 `dashboard` also builds for a case run with training or simulation disabled,
 and leaves out the tabs and sections of the phase that did not run. Its
 Constraints tab, like those of `compare`, shows each generic constraint as Novomodelo
-resolved it, read from the run's `generic_constraints/resolved_echo.parquet`
-([the resolved echo](/en/reference/generic-constraints/#the-resolved-echo)).
+resolved it, read from the run's `generic_constraints/rows.parquet` and
+`terms.parquet` ([Simulation Output](/en/reference/output/simulation/#generic_constraintsrowsparquet)).
 
 ### Exporting a DESSEM Cost Function
 
@@ -455,7 +456,7 @@ hours; the policy's other GNL coefficients are left out. A plant with no
 coefficient for that delivery, or a coefficient of exactly zero, is written as
 `0.0` with a warning. Each stage's `mapcut` record 10 carries the cost of the
 GNL generation committed before the study, priced from the commitment windows
-in the case's `initial_conditions.json`.
+in the case's `boundary_conditions.json`.
 
 | Flag                 | Description                                                       |
 | -------------------- | ----------------------------------------------------------------- |
@@ -632,6 +633,54 @@ Each soft constraint's slack declares its `penalty_basis`: VminOP is
 constraints are `per_hour`. On the DECOMP track, RHE bounds useful stored energy
 the same way as VminOP, one constraint per record, and is `per_unit`; the `RE`,
 `HQ`, `HV`, LIBS and `RI_ANDE` constraints are `per_hour`.
+
+### Converting deprecated boundary files
+
+A case whose initial state lives in the deprecated `initial_conditions.json`, with
+the post-study calendars in the deprecated `post_study_stages.json`, moves to
+[`boundary_conditions.json`](/en/reference/case-format/boundary-conditions/#boundary_conditionsjson)
+and the `post_study_thermal_stages` and `post_study_water_stages` lists of
+[`stages.json`](/en/reference/case-format/stages/#post-study-calendars) by hand:
+write each deprecated field into the current field the table below names, then
+delete the deprecated files. A case that keeps either of them beside
+`boundary_conditions.json` is refused.
+
+`convert newave` and `convert decomp` write the current files directly, so a case
+they produce already uses the current files. The move applies to cases authored by
+hand or written by a converter that emits the deprecated files.
+
+| Deprecated field                                                  | Current field                                                         |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `initial_conditions.json` `storage[]`, `filling_storage[]`        | `boundary_conditions.json` `hydros[].storage_hm3`                     |
+| `initial_conditions.json` `recent_observations`                   | `hydros[].recent_inflows`                                             |
+| `initial_conditions.json` `past_defluences`                       | `hydros[].past_defluences`                                            |
+| `initial_conditions.json` `past_anticipated_commitments`          | `thermals[].commitments`                                              |
+| `post_study_stages.json` `thermal_stages` (`start_date` and `duration_hours`) | `stages.json` `post_study_thermal_stages`, with ids and `end_date` |
+| `post_study_stages.json` `water_bucket_stages` (`start_date` and `duration_hours`) | `stages.json` `post_study_water_stages`, with ids and `end_date` |
+| `post_study_stages.json` `thermal_bounds[]` (`post_study_stage_index`) | `thermals[].post_study_bounds` (`stage_id`)                       |
+
+The post-study ids continue the study's stage sequence: thermal stages first,
+then water stages, each in `start_date` order. A current post-study stage is
+dated by its `start_date` and `end_date`, both calendar dates: a deprecated
+stage's `end_date` is its `start_date` plus its `duration_hours`, and a stage
+that is not a whole number of days has no current equivalent.
+
+A deprecated case with a water travel time and no `post_study_stages.json`
+extends its water calendar past the horizon with copies of the last study stage
+until it covers the largest `travel_time_hours`. `boundary_conditions.json` has
+no such fallback: to keep the same results, declare those copies as
+`post_study_water_stages`, starting at the study horizon end, each as long as
+the last study stage.
+
+Validation checks where each post-study calendar starts and that its stages are
+contiguous, and reports a defect on `stages.json`.
+
+A case moved this way gives the same results as the deprecated case. Where the
+deprecated case extends its water calendar, the moved case also dates the
+in-transit water past the horizon that the deprecated case leaves undated: the
+transit-bucket slots of `policy/cuts/*.bin`, which the deprecated case writes
+with the date sentinel `-2147483648`, and the `arrival_start_date` and
+`arrival_end_date` of `simulation/in_transit/`, which it writes as null.
 
 ---
 

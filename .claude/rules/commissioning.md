@@ -9,7 +9,7 @@ paths:
   - "src/content/docs/**/entities/network/*"
   - "src/content/docs/**/entities/consumption/*"
   - "src/content/docs/**/reference/case-format/system.mdx"
-  - "src/content/docs/**/reference/case-format/initial-conditions.mdx"
+  - "src/content/docs/**/reference/case-format/boundary-conditions.mdx"
 ---
 
 # Spec Patterns — Filling, Commissioning & Initial Storage
@@ -31,7 +31,8 @@ Operating (Filling counts as not Operating) is rejected at case load by
 `semantic.5a.52` (`check_pumping_operating_window`,
 `validation/semantic/pumping.rs`).
 **Hydros are the exception**: outside its window a non-filling hydro is
-**PreFilling** — turbine/spillage/diversion pinned to 0, storage decoupled by a
+**PreFilling** — turbine/spillage/diversion pinned to 0, both outflow rows free
+with their slacks pinned `[0, 0]` (`outflow_bounds_apply`, `hydro_state.rs`), storage decoupled by a
 frozen identity, inflow (with the inflow slack, which follows the realized inflow) and maturing
 transit water passed downstream to its short-circuit target. **Spillage** is frozen to 0 in
 PreFilling only, free during Filling and Operating (`columns.rs`; the phase is
@@ -40,10 +41,10 @@ PreFilling only, free during Filling and Operating (`columns.rs`; the phase is
 initial storage at every dormant stage: its storage floor is not applied and its
 ceiling is never below its own `max_storage_hm3` (`storage_floor_relaxed`,
 `storage_ceiling`, `hydro_state.rs`).
-→ **Initial storage**: an `initial_conditions.json` seed outside the hydro's own
-`[min_storage_hm3, max_storage_hm3]` is refused at load (`semantic.5a.53`,
-InvalidValue), as is a filling hydro under `storage` or a non-filling one under
-`filling_storage` (`semantic.5a.54`); the seed is used as declared, never moved
+→ **Initial storage**: a `boundary_conditions.json` `hydros[].storage_hm3` seed outside
+the hydro's own `[min_storage_hm3, max_storage_hm3]` is refused at load for a hydro
+without `filling` (`semantic.5a.53`, InvalidValue), and outside `[0, min_storage_hm3)`
+for a hydro with `filling` (`semantic.5a.7a`, InvalidValue); the seed is used as declared, never moved
 into stage 0's `hydro_bounds` storage bounds, which bound the end of that stage,
 and `novomodelo validate` warns when it lies outside them (`semantic.5a.55`,
 ModelQuality; `check_initial_storage_*`, `validation/semantic/hydro.rs`).

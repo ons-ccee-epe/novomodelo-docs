@@ -1,10 +1,11 @@
 ---
 title: Penalty Files
-description: The global penalty defaults in penalties.json and the sparse per-stage penalty overrides for buses, lines, hydros and non-controllable sources, field by field.
+description: The global penalty defaults in penalties.json, the sparse per-stage penalty overrides for buses, lines, hydros and non-controllable sources, and the per-stage or per-block deficit depths of a bus, field by field.
 ---
 
-This page documents `penalties.json`, which holds the global penalty cost defaults, and the four
-`constraints/penalty_overrides_*.parquet` files, which override individual defaults for one entity at one stage. The overrides share
+This page documents `penalties.json`, which holds the global penalty cost defaults, and the five
+`constraints/penalty_overrides_*.parquet` files. Four override individual costs for one entity at one stage, and
+`penalty_overrides_bus_deficit.parquet` sets the depths of a bus's deficit segments at one stage or one block. The overrides share
 the `constraints/` directory with the bounds files on [Constraint Files](/en/reference/case-format/constraints/). The
 [File summary](/en/reference/case-format/#file-summary) maps every case file to its page, and
 [Conventions](/en/reference/case-format/#conventions) states the rules shared by all of them.
@@ -13,6 +14,14 @@ All penalty override files use sparse storage. Only rows for `(entity_id, stage_
 pairs where the penalty differs from the entity-level or global default are required.
 Every override value must be finite. `turbined_cost` (hydro) and `curtailment_cost` (non-controllable source)
 must be `>= 0.0`, as their `penalties.json` defaults; every other override value must be strictly positive (`> 0.0`).
+Rows of one of the four cost override files that share an entity and a stage merge column by column: each
+row sets the columns it fills, and a null cell sets nothing. Two such rows that set the same column are
+refused under `semantic.5a.36` ([`DuplicateId`](/en/reference/error-codes/#duplicateid)). A hydro row's
+`evaporation_violation_cost` or `water_withdrawal_violation_cost` also sets the two directional costs of
+its kind that the row leaves null, so it collides with another row that sets one of them for the same
+hydro and stage.
+The rows of `constraints/penalty_overrides_bus_deficit.parquet` carry segment depths, not costs, and follow the rules of
+[their own section](#constraintspenalty_overrides_bus_deficitparquet).
 
 ---
 
@@ -27,14 +36,14 @@ regularization cost (a `0.0` turbined cost — no turbine-flow penalty — is va
 `non_controllable_source.curtailment_cost` (a `0.0` cost makes curtailment free).
 The optional costs, `hydro.inflow_nonnegativity_cost` and the four directional
 evaporation and withdrawal costs, are read without a range check.
-The deficit segments must be non-empty, with costs strictly increasing and the last
-segment's `depth_mw` set to `null` (unbounded).
+The deficit segments must be non-empty, with costs strictly increasing, a finite `depth_mw` of `0` or
+more on every segment but the last, and the last segment's `depth_mw` set to `null` (unbounded).
 
 | Name                                        | Type           | Required | Default | Units        | Description                                                                                                                            |
 | ------------------------------------------- | -------------- | -------- | ------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `bus`                                       | object         | Yes      | —       | —            | Bus penalty defaults.                                                                                                                  |
 | `bus.deficit_segments`                      | array          | Yes      | —       | —            | Piecewise-linear deficit cost tiers                                                                                                    |
-| `bus.deficit_segments[].depth_mw`           | number \| null | No       | —       | MW           | Segment depth (MW); `null` for the final unbounded segment                                                                             |
+| `bus.deficit_segments[].depth_mw`           | number \| null | No       | —       | MW           | Segment depth (MW), finite and `>= 0.0`; `null` on the final unbounded segment and only there                                         |
 | `bus.deficit_segments[].cost`               | number         | Yes      | —       | USD/MWh      | Cost per MWh of deficit in this tier (USD/MWh)                                                                                         |
 | `bus.excess_cost`                           | number         | Yes      | —       | USD/MWh      | Cost per MWh of excess injection (USD/MWh)                                                                                             |
 | `line`                                      | object         | Yes      | —       | —            | Line penalty defaults.                                                                                                                 |
@@ -103,8 +112,60 @@ segment's `depth_mw` set to `null` (unbounded).
 | `stage_id`    | Int32   | Yes      | —       | —       | Stage ID                                 |
 | `excess_cost` | Float64 | No       | —       | USD/MWh | Excess injection cost override (USD/MWh) |
 
-Note: Bus deficit segments are not stage-varying. Only `excess_cost` can be
-overridden per stage for buses.
+Note: `excess_cost` is the only bus cost overridden per stage. The depths of a bus's deficit segments
+are set per stage or per block in
+[`constraints/penalty_overrides_bus_deficit.parquet`](#constraintspenalty_overrides_bus_deficitparquet);
+their costs are not overridden.
+
+---
+
+## `constraints/penalty_overrides_bus_deficit.parquet`
+
+**Methodology:** [Penalty System](/en/math/penalty-system/)
+
+Per-stage, optionally per-block depths of a bus's deficit segments. Each row sets the depth of one
+segment of one bus's curve. The segment's cost is always the bus's own: `buses[].deficit_segments` in
+[`system/buses.json`](/en/reference/case-format/system/#systembusesjson), or `bus.deficit_segments` in
+[`penalties.json`](#penaltiesjson) when the bus declares none.
+
+| Name            | Type    | Required | Default | Units | Description                                                                                  |
+| --------------- | ------- | -------- | ------- | ----- | -------------------------------------------------------------------------------------------- |
+| `bus_id`        | Int32   | Yes      | —       | —     | Bus ID                                                                                       |
+| `stage_id`      | Int32   | Yes      | —       | —     | Study stage ID                                                                               |
+| `block_id`      | Int32   | No       | —       | —     | 0-based block index within the stage; absent or null applies the row to the whole stage      |
+| `segment_index` | Int32   | Yes      | —       | —     | 0-based index into the bus's deficit curve                                                   |
+| `depth_mw`      | Float64 | Yes      | —       | MW    | Segment depth (MW), finite and `>= 0.0`; `null` on the last segment and only there          |
+
+The rows that share a `(bus_id, stage_id, block_id)` form one key, and a key sets the depths of the
+bus's whole curve:
+
+- A key lists each `segment_index` of the bus's curve exactly once, from `0` to the segment count
+  minus one. A key that leaves out an index, or names one the curve does not have, is refused under
+  [`semantic.5a.74`](/en/reference/error-codes/#incomplete-bus-deficit-override-key); a repeated index
+  is refused under `semantic.5a.36` ([`DuplicateId`](/en/reference/error-codes/#duplicateid)).
+- The key's depths, paired with the bus's costs, form a valid curve: a finite depth of `0` or more on
+  every segment but the last, and `null` on the last. A key that breaks it is refused under
+  [`semantic.5a.75`](/en/reference/error-codes/#invalid-bus-deficit-override-curve).
+- `bus_id` names a bus of `system/buses.json`, `stage_id` a study stage of `stages.json`
+  (`semantic.5a.49`), and `block_id`, when set, a block of that stage (`semantic.5a.35`).
+
+At a block, the key for that block applies; without one, the stage-wide key of the stage
+(`block_id` null) applies; without either, the bus's own curve applies. A stage with no key keeps the
+bus's curve at every block.
+
+**Example:** a bus whose curve is 10 MW at 500 USD/MWh followed by an unbounded segment at
+5000 USD/MWh, in a case whose stage 1 has two blocks, `0` and `1`. A stage-wide key sets the first
+segment to 0 MW in stage 1, and a key for block `0` sets it to 18 MW:
+
+| `bus_id` | `stage_id` | `block_id` | `segment_index` | `depth_mw` |
+| -------- | ---------- | ---------- | --------------- | ---------- |
+| 0        | 1          | null       | 0               | 0.0        |
+| 0        | 1          | null       | 1               | null       |
+| 0        | 1          | 0          | 0               | 18.0       |
+| 0        | 1          | 0          | 1               | null       |
+
+Block `0` of stage 1 prices its first 18 MW of deficit at 500 USD/MWh, block `1` prices all of its
+deficit at 5000 USD/MWh, and every block of stage 0, which has no key, keeps the 10 MW first segment.
 
 ---
 

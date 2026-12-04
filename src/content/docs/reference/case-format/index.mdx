@@ -17,8 +17,7 @@ my_case/
 ├── config.json                              # Solver configuration (required)
 ├── penalties.json                           # Global penalty defaults (required)
 ├── stages.json                              # Stage sequence and policy graph (required)
-├── initial_conditions.json                  # Reservoir storage at study start (required)
-├── post_study_stages.json                   # Post-study boundary calendar + thermal bounds (optional)
+├── boundary_conditions.json                 # Initial storage and per-plant boundary data (required)
 ├── system/
 │   ├── buses.json                           # Electrical buses (required)
 │   ├── lines.json                           # Transmission lines (optional)
@@ -58,6 +57,7 @@ my_case/
     ├── generic_constraint_bounds.parquet    # Bounds for generic constraints (optional)
     ├── generic_parameters.json              # Named parameters for constraint expressions (optional)
     ├── penalty_overrides_bus.parquet        # Stage-varying bus penalty overrides (optional)
+    ├── penalty_overrides_bus_deficit.parquet # Per-stage or per-block bus deficit depths (optional)
     ├── penalty_overrides_line.parquet       # Stage-varying line penalty overrides (optional)
     ├── penalty_overrides_hydro.parquet      # Stage-varying hydro penalty overrides (optional)
     └── penalty_overrides_ncs.parquet        # Stage-varying NCS penalty overrides (optional)
@@ -72,8 +72,7 @@ my_case/
 | `config.json`                                   | JSON    | Yes      | [Case Format](#configjson)                                                                         | Solver configuration                                                                    |
 | `penalties.json`                                | JSON    | Yes      | [Penalty Files](/en/reference/case-format/penalties/#penaltiesjson)                                   | Global penalty defaults                                                                 |
 | `stages.json`                                   | JSON    | Yes      | [Stage Files](/en/reference/case-format/stages/#stagesjson)                                        | Stage sequence and policy graph                                                         |
-| `initial_conditions.json`                       | JSON    | Yes      | [Initial Condition Files](/en/reference/case-format/initial-conditions/#initial_conditionsjson)                | Initial reservoir storage                                                               |
-| `post_study_stages.json`                        | JSON    | No       | [Stage Files](/en/reference/case-format/stages/#post_study_stagesjson)                             | Post-study boundary calendar and per-thermal delivery bounds                            |
+| `boundary_conditions.json`                      | JSON    | Yes      | [Boundary Condition Files](/en/reference/case-format/boundary-conditions/#boundary_conditionsjson) | Initial reservoir storage and per-plant boundary data                                   |
 | `system/buses.json`                             | JSON    | Yes      | [System Entity Files](/en/reference/case-format/system/#systembusesjson)                           | Electrical bus registry                                                                 |
 | `system/lines.json`                             | JSON    | No       | [System Entity Files](/en/reference/case-format/system/#systemlinesjson)                           | Transmission line registry                                                              |
 | `system/hydros.json`                            | JSON    | Yes      | [Hydro Plant Files](/en/reference/case-format/hydros/#systemhydrosjson)                            | Hydro plant registry                                                                    |
@@ -110,6 +109,7 @@ my_case/
 | `constraints/generic_constraint_bounds.parquet` | Parquet | No       | [Constraint Files](/en/reference/case-format/constraints/#constraintsgeneric_constraint_boundsparquet)  | Generic constraint RHS bounds                                                           |
 | `constraints/generic_parameters.json`           | JSON    | No       | [Constraint Files](/en/reference/case-format/constraints/#constraintsgeneric_parametersjson)            | Named parameters for constraint expressions                                             |
 | `constraints/penalty_overrides_bus.parquet`     | Parquet | No       | [Penalty Files](/en/reference/case-format/penalties/#constraintspenalty_overrides_busparquet)         | Stage-varying bus excess cost                                                           |
+| `constraints/penalty_overrides_bus_deficit.parquet` | Parquet | No | [Penalty Files](/en/reference/case-format/penalties/#constraintspenalty_overrides_bus_deficitparquet) | Per-stage or per-block bus deficit segment depths |
 | `constraints/penalty_overrides_line.parquet`    | Parquet | No       | [Penalty Files](/en/reference/case-format/penalties/#constraintspenalty_overrides_lineparquet)        | Stage-varying line exchange cost                                                        |
 | `constraints/penalty_overrides_hydro.parquet`   | Parquet | No       | [Penalty Files](/en/reference/case-format/penalties/#constraintspenalty_overrides_hydroparquet)       | Stage-varying hydro penalty costs                                                       |
 | `constraints/penalty_overrides_ncs.parquet`     | Parquet | No       | [Penalty Files](/en/reference/case-format/penalties/#constraintspenalty_overrides_ncsparquet)         | Stage-varying NCS curtailment cost                                                      |
@@ -143,9 +143,10 @@ my_case/
   | `Float64` | `pa.float64()` | `pl.Float64` | `float64`                              |
   | `Date32`  | `pa.date32()`  | `pl.Date`    | `datetime.date` objects (object dtype) |
 
-- **Compression.** Input Parquet files must be uncompressed or zstd-compressed; Snappy, gzip and LZ4 are rejected at
-  load (`Parquet error: Disabled feature at compile time: snap` for Snappy). pyarrow `pq.write_table` and pandas
-  `DataFrame.to_parquet` write Snappy by default, so pass `compression="zstd"`; polars `write_parquet` already defaults to zstd.
+- **Compression.** Input Parquet files may be uncompressed or compressed with zstd, Snappy, gzip or LZ4 (`LZ4` and
+  `LZ4_RAW`), so the Snappy files that pyarrow `pq.write_table` and pandas `DataFrame.to_parquet` write by default are
+  read as written. Brotli and LZO are rejected at load (`Parquet error: Disabled feature at compile time: brotli` for
+  Brotli). Novomodelo writes its own outputs with zstd.
 - **`$schema`.** Every JSON file accepts an optional `$schema` string key for editor validation; its value is not
   checked. The
   examples point at the schemas of the latest documented novomodelo release (`https://docs.modelossetoreletrico.org.br/schemas/<name>.schema.json`,

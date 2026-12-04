@@ -9,7 +9,7 @@ Convenções usadas em todas as entradas:
 
 - Os caminhos aceitam `str` ou `pathlib.Path`.
 - O pacote é executado em um único processo. Ele nunca inicializa o MPI e libera o GIL (o global interpreter lock do Python) enquanto o solver calcula.
-- Os diagnósticos de aviso são gravados no descritor de arquivo 2. `contextlib.redirect_stderr` não os captura.
+- Os diagnósticos vão para o logger `novomodelo` (`logging.getLogger("novomodelo")`): os avisos de gravação da simulação, de exportação estocástica e de validação da política, e o aviso de que um checkpoint retomado não tem iteração restante, no nível `WARNING`, e as linhas de resumo dos cortes de fronteira, no nível `INFO`. O pacote não instala nenhum handler, de modo que, sem uma configuração de logging, os avisos chegam a `sys.stderr` pelo handler de último recurso do Python e as linhas `INFO` não são exibidas. Uma exceção levantada dentro de uma chamada de logging vai para `sys.unraisablehook`. Os avisos que o motor registra durante a preparação ou o treinamento, que `novomodelo run` imprime como linhas `WARN` no stderr, não chegam ao Python.
 - Cada cabeçalho é o nome qualificado de um símbolo e é a âncora dessa entrada (`#novomodelostudytrain` para `novomodelo.Study.train`).
 
 ## `novomodelo`
@@ -20,7 +20,7 @@ Convenções usadas em todas as entradas:
 __version__: str
 ```
 
-A string de versão do pacote, por exemplo `0.22.0`.
+A string de versão do pacote, por exemplo `0.23.0`.
 
 ### `novomodelo.version_info`
 
@@ -28,11 +28,11 @@ A string de versão do pacote, por exemplo `0.22.0`.
 def version_info() -> dict[str, Any]: ...
 ```
 
-Descreve a compilação em execução. O dict tem as chaves `version` (igual a `novomodelo.__version__`), `solver` (o backend de PL e sua versão), `comm` (sempre `local`, pois o pacote é de processo único), `zstd` (`enabled`), `arch` (arquitetura-alvo e sistema operacional) e `build` (`debug` ou `release`).
+Descreve a compilação em execução. O dict tem as chaves `version` (igual a `novomodelo.__version__`), `solver` (o backend de PL e sua versão), `comm` (sempre `local`, pois o pacote é de processo único), `codecs` (os codecs de compressão que um arquivo Parquet de entrada pode usar, como lista de nomes), `arch` (arquitetura-alvo e sistema operacional) e `build` (`debug` ou `release`).
 
 **Retorna**: o dict de descrição da compilação.
 
-{/* capture: python t231-version-info | novomodelo-python 0.22.0 (PyPI wheel sha256 360cd66b) | python 3.12.3 | case: none */}
+{/* capture: python t231-version-info | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: none */}
 
 ```python
 import novomodelo
@@ -41,7 +41,7 @@ print(novomodelo.version_info())
 ```
 
 ```text
-{'version': '0.22.0', 'solver': 'HiGHS 1.13.1', 'comm': 'local', 'zstd': 'enabled', 'arch': 'x86_64-linux', 'build': 'release'}
+{'version': '0.23.0', 'solver': 'HiGHS 1.13.1', 'comm': 'local', 'codecs': ['zstd', 'snappy', 'gzip', 'lz4'], 'arch': 'x86_64-linux', 'build': 'release'}
 ```
 
 ### `novomodelo.Study`
@@ -144,7 +144,7 @@ Treina uma política PDDE (SDDP) sobre a preparação em memória do estudo e re
 
 - `on_iteration`: chamado uma vez em cada fronteira entre iterações com um dict contendo `kind`, `iteration`, `lower_bound`, `upper_bound`, `gap` e `wall_time_ms`. `gap` é o gap relativo bruto, não multiplicado por 100. Um retorno verdadeiro solicita uma parada cooperativa em uma fronteira de iteração posterior; a parada é assíncrona, de modo que a iteração em que a execução termina não é fixa. Uma exceção levantada pelo callback é relançada sem alteração depois que os artefatos são gravados.
 
-Uma parada solicitada pelo callback, ou uma exceção levantada por ele, encerra a execução com `convergence.termination_reason` igual a `"graceful_shutdown"` e `status` igual a `"partial"` em `training/metadata.json`, a menos que os critérios de parada ou o limite de iterações também a tenham encerrado nessa iteração; veja [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson).
+Uma parada solicitada pelo callback, uma exceção levantada por ele ou um Ctrl-C durante o treinamento encerra a execução com `convergence.termination_reason` igual a `"graceful_shutdown"` e `status` igual a `"partial"` em `training/metadata.json`, a menos que os critérios de parada ou o limite de iterações também a tenham encerrado nessa iteração; veja [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson).
 
 **Retorna**: um [`novomodelo.Policy`](#novomodelopolicy). Com `training.enabled` igual a `false`, `train` retorna uma política com zero iterações e sem cortes; `simulate` a rejeita. Nesse caso, carregue uma política treinada com `load_policy`.
 
@@ -157,7 +157,8 @@ Uma segunda chamada a `train` no mesmo `Study` é executada sobre uma preparaç�
 - `novomodelo.errors.PolicyIncompatibleError` quando o checkpoint de partida a quente ou de retomada em `policy.path` não atende ao [Contrato de carga da política](/running/policy-management/#contrato-de-carga-da-politica), quando um checkpoint de `policy.boundary` foi gravado por outro software ou outra versão, ou quando o `manifest.bin` de um checkpoint está ausente ou não pode ser decodificado.
 - `novomodelo.errors.CaseIoError` quando a gravação da política ou de um artefato do treinamento falha; uma falha na gravação de checkpoint periódico levanta `FileNotFoundError`, `CaseIoError`, `novomodelo.errors.OutputError` ou `ValidationError`, conforme a causa.
 - `novomodelo.errors.InternalError` quando a thread do callback entra em pânico (panic).
-- Qualquer exceção levantada pelo callback, e `KeyboardInterrupt`, relançadas depois que os artefatos são gravados.
+- Qualquer exceção levantada pelo callback, relançada depois que os artefatos são gravados.
+- `KeyboardInterrupt` para um Ctrl-C durante o treinamento, levantada depois que os artefatos parciais são gravados, com ou sem `on_iteration`. O treinamento roda em uma thread separada enquanto a thread chamadora executa os handlers de sinal do Python a cada 100 ms, de modo que um Ctrl-C solicita uma parada que tem efeito em uma fronteira entre iterações.
 
 #### `novomodelo.Study.load_policy`
 
@@ -199,7 +200,7 @@ Executa a fase de simulação com `policy` e grava os artefatos de `simulation/`
 - `policy`: um [`novomodelo.Policy`](#novomodelopolicy) obtido de `train` ou `load_policy`.
 - `output_dir`: onde o diretório `simulation/` é gravado. Padrão: o `output_dir` do estudo.
 
-**Retorna**: `{"n_scenarios": int, "completed": int}`, por exemplo `{'n_scenarios': 10, 'completed': 10}`.
+**Retorna**: `{"n_scenarios": int, "completed": int, "failed": int}`, por exemplo `{'n_scenarios': 10, 'completed': 10, 'failed': 0}`.
 
 **Levanta**
 
@@ -288,7 +289,7 @@ Retorna os cortes ativos de um estágio como dois arrays NumPy, em ordem crescen
 - `OverflowError` (embutida) quando `stage` é negativo.
 - `ImportError` (embutida) quando o NumPy não está instalado.
 
-{/* capture: python t232-policy-units | novomodelo-python 0.22.0 (PyPI wheel sha256 360cd66b) | python 3.12.3 | case: 1dtoy scaffold */}
+{/* capture: python t232-policy-units | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: 1dtoy scaffold */}
 
 ```python
 import novomodelo
@@ -378,7 +379,7 @@ Carrega um caso, executa o treinamento, executa a simulação quando a configura
 
 `gap_percent` é o gap relativo vezes 100; veja [Gap de otimalidade](/math/stopping-rules/#gap-de-otimalidade). Uma execução somente de simulação carrega a política de `<output_dir>/<policy.path>/` (padrão `policy/`); veja [Modo somente simulação](/running/policy-management/#modo-somente-de-simulacao). As chaves `stochastic`, `hydro_models` e `provenance` contêm os mesmos resumos que as propriedades de `Study`.
 
-Um Ctrl-C durante a execução é entregue como `KeyboardInterrupt` depois que a chamada retorna ao interpretador, e não em uma fronteira entre iterações. Para encerrar uma execução antecipadamente, retorne um valor verdadeiro em `on_iteration`.
+Um Ctrl-C durante o treinamento o interrompe em uma fronteira entre iterações, como em [`novomodelo.Study.train`](#novomodelostudytrain), com ou sem `on_iteration`: `run` grava as saídas do treinamento e o checkpoint da política, pula a simulação configurada, que [`simulation/metadata.json`](/reference/output/metadata/#simulationmetadatajson) registra com `status` `"partial"`, e então levanta `KeyboardInterrupt`. Uma parada solicitada por `on_iteration` mantém a simulação.
 
 Uma parada solicitada por `on_iteration` registra `convergence.termination_reason` como `"graceful_shutdown"` em `training/metadata.json`, a menos que os critérios de parada ou o limite de iterações também a tenham encerrado nessa iteração; veja [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson).
 
@@ -389,7 +390,7 @@ Uma parada solicitada por `on_iteration` registra `convergence.termination_reaso
 - As classes listadas para [`novomodelo.Study`](#novomodelostudy), [`novomodelo.Study.train`](#novomodelostudytrain) e [`novomodelo.Study.simulate`](#novomodelostudysimulate), conforme a fase que falhar.
 - Qualquer exceção levantada pelo callback, relançada sem alteração depois que os artefatos são gravados.
 
-{/* capture: python t231-run-on-iteration | novomodelo-python 0.22.0 (PyPI wheel sha256 360cd66b) | python 3.12.3 | case: 1dtoy scaffold */}
+{/* capture: python t231-run-on-iteration | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: 1dtoy scaffold */}
 
 ```python
 import novomodelo.run
@@ -404,9 +405,9 @@ novomodelo.run.run("case", output_dir="output", on_iteration=on_iteration)
 ```
 
 ```text
-{'kind': 'iteration', 'iteration': 1, 'lower_bound': 12282078.645359337, 'upper_bound': 21236944.064237654, 'gap': 0.7291001529502358, 'wall_time_ms': 5}
-{'kind': 'iteration', 'iteration': 2, 'lower_bound': 14580933.839768976, 'upper_bound': 594119.1709722562, 'gap': -0.9592536954422071, 'wall_time_ms': 8}
-{'kind': 'iteration', 'iteration': 3, 'lower_bound': 15245185.133569857, 'upper_bound': 18707186.646276567, 'gap': 0.22708819095173807, 'wall_time_ms': 12}
+{'kind': 'iteration', 'iteration': 1, 'lower_bound': 12282078.645359337, 'upper_bound': 21236944.064237654, 'gap': 0.7291001529502358, 'wall_time_ms': 8}
+{'kind': 'iteration', 'iteration': 2, 'lower_bound': 14580933.839768976, 'upper_bound': 594119.1709722562, 'gap': -0.9592536954422071, 'wall_time_ms': 12}
+{'kind': 'iteration', 'iteration': 3, 'lower_bound': 15245185.133569857, 'upper_bound': 18707186.646276567, 'gap': 0.22708819095173807, 'wall_time_ms': 15}
 ```
 
 `wall_time_ms` varia entre execuções. A parada solicitada na iteração 3 só tem efeito em uma fronteira de iteração posterior, de modo que a execução pode terminar depois de mais de três iterações.
@@ -457,7 +458,7 @@ Executa todo o processo de validação (estrutura do caso, esquema, configuraç�
 
 - `ValueError` (embutida) apenas quando `config_overrides` está malformado.
 
-{/* capture: python t231-io-validate | novomodelo-python 0.22.0 (PyPI wheel sha256 360cd66b) | python 3.12.3 | case: 1dtoy scaffold */}
+{/* capture: python t231-io-validate | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: 1dtoy scaffold */}
 
 ```python
 import novomodelo.io
@@ -518,7 +519,7 @@ Lê `training/convergence.parquet`; para as colunas, veja [`training/convergence
 - `FileNotFoundError` (embutida) quando `output_dir` ou `training/convergence.parquet` está ausente.
 - `OSError` (embutida) para outras falhas de E/S e falhas de decodificação do Parquet.
 
-{/* capture: python t232-load-convergence | novomodelo-python 0.22.0 (PyPI wheel sha256 360cd66b) | python 3.12.3 | case: 1dtoy scaffold */}
+{/* capture: python t232-load-convergence | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: 1dtoy scaffold */}
 
 ```python
 import novomodelo.results
@@ -711,7 +712,7 @@ O sistema carregado: contagens de entidades e uma lista por classe de entidade.
 | `pumping_stations` | `list[PumpingStation]` | As usinas elevatórias, na ordem canônica. Vazia quando o caso não tem nenhuma. |
 | `non_controllable_sources` | `list[NonControllableSource]` | As fontes não despacháveis, na ordem canônica. Vazia quando o caso não tem nenhuma. |
 
-{/* capture: python t231a-load-case | novomodelo-python 0.22.0 (PyPI wheel sha256 360cd66b) | python 3.12.3 | case: 1dtoy scaffold */}
+{/* capture: python t231a-load-case | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: 1dtoy scaffold */}
 
 ```python
 import novomodelo.io
@@ -736,7 +737,7 @@ Um nó da rede elétrica no qual se mantém o balanço de energia.
 | --- | --- | --- |
 | `id` | `int` | O id da entidade no arquivo do caso. |
 | `name` | `str` | O nome da entidade no arquivo do caso. |
-| `deficit_segments` | `list[dict]` | Os segmentos da curva de custo de déficit linear por partes, um dict por segmento com as chaves `depth_mw` (`float`, ou `None` para o último segmento, ilimitado) e `cost_per_mwh` (`float`, R\$/MWh). |
+| `deficit_segments` | `list[dict]` | A curva-base de custo de déficit linear por partes do barramento, um dict por segmento com as chaves `depth_mw` (`float`, ou `None` para o último segmento, ilimitado) e `cost_per_mwh` (`float`, R\$/MWh). As profundidades por estágio e por patamar de `constraints/penalty_overrides_bus_deficit.parquet` não são refletidas. |
 | `excess_cost` | `float` | O custo de absorver o excedente de geração, em R\$/MWh. |
 
 ### `novomodelo.model.Line`
@@ -912,7 +913,7 @@ Uma falha interna do software ou do ambiente, como o pânico (panic) de uma thre
 
 Algumas falhas levantam uma exceção embutida que não é uma `NovomodeloError`: diretório do caso ausente (`OSError`), `threads=0` e mapeamento `config_overrides` malformado (`ValueError`), e a própria exceção de um callback.
 
-{/* capture: python t231-validation-error | novomodelo-python 0.22.0 (PyPI wheel sha256 360cd66b) | python 3.12.3 | case: 1dtoy scaffold */}
+{/* capture: python t231-validation-error | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: 1dtoy scaffold */}
 
 ```python
 import novomodelo
@@ -951,7 +952,7 @@ Grava o arquivo JSON Schema de cada tipo de entrada do diretório do caso em `ou
 - `ValueError` (embutida) quando a geração ou a serialização do esquema falha.
 - `OSError` (embutida) quando o diretório não pode ser criado ou um arquivo não pode ser gravado.
 
-{/* capture: python t232-schema-export | novomodelo-python 0.22.0 (PyPI wheel sha256 360cd66b) | python 3.12.3 | case: none */}
+{/* capture: python t232-schema-export | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: none */}
 
 ```python
 import novomodelo.schema
@@ -960,7 +961,7 @@ print(novomodelo.schema.export("schemas"))
 ```
 
 ```text
-18
+19
 ```
 
 ## `novomodelo._types`
@@ -980,7 +981,7 @@ def final_lower_bound(result: RunResult) -> float:
     return result["lower_bound"]
 ```
 
-`StochasticSummary`, `HydroModelsSummary` e `ProvenanceReport` são declarados com `total=False`; os dicts que o pacote retorna contêm todas as chaves listadas.
+`StochasticSummary`, `HydroModelsSummary` e `ProvenanceReport` são declarados com `total=False`; os dicts que o pacote retorna contêm todas as chaves listadas, exceto a `post_study` de `ProvenanceReport`, ausente quando `training/model_provenance.json` não tem a seção `post_study`.
 
 ### `novomodelo._types.RunResult`
 
@@ -1023,6 +1024,7 @@ O dict em `RunResult["simulation"]` e o valor de retorno de `novomodelo.Study.si
 | --- | --- | --- |
 | `n_scenarios` | `int` | O número de cenários da simulação. |
 | `completed` | `int` | O número de cenários concluídos. |
+| `failed` | `int` | O número de cenários cujos resultados não puderam ser gravados, como `scenarios.failed` em [`simulation/metadata.json`](/reference/output/metadata/#simulationmetadatajson) os conta. |
 
 ### `novomodelo._types.StochasticSummary`
 
@@ -1070,3 +1072,4 @@ O dict que `novomodelo.Study.provenance` retorna.
 | `ar_max_order` | `int \| None` | A ordem AR máxima entre todas as usinas hidrelétricas quando os coeficientes AR foram estimados. `None` caso contrário. |
 | `white_noise_fallbacks` | `list[int]` | Os ids das usinas hidrelétricas que recorreram a ruído branco. Vazia, a menos que o caminho seja `"partial_estimation"`. |
 | `hydro_production` | `dict` | As contagens das fontes de produção hidrelétrica. O dict tem as chaves inteiras `n_fpha_computed_from_geometry`, `n_fpha_precomputed_hyperplanes`, `n_evaporation_ref_user_supplied` e `n_evaporation_ref_default_midpoint`. |
+| `post_study` | `dict` | A seção `post_study` de `training/model_provenance.json`, com os calendários pós-estudo ([campos](/reference/output/metadata/#trainingmodel_provenancejson)). Ausente quando o arquivo não tem a seção `post_study`. |

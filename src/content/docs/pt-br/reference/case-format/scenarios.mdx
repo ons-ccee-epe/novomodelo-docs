@@ -44,8 +44,8 @@ O histórico cumpre quatro papéis:
   O intervalo não restringe nenhum outro papel.
 - **Tendência hidrológica derivada.** O registro de inicialização padrão a partir do qual o Novo Modelo deriva a
   cadeia de defasagens do PAR e o acumulador de meio de período, sobreposto pelo condicionamento
-  `recent_observations` de `initial_conditions.json` onde ambos cobrem a mesma data
-  (veja [`initial_conditions.json`](/reference/case-format/initial-conditions/#initial_conditionsjson)).
+  `hydros[].recent_inflows` de `boundary_conditions.json` onde ambos cobrem a mesma data
+  (veja [`boundary_conditions.json`](/reference/case-format/boundary-conditions/#boundary_conditionsjson)).
 - **Janelas de reprodução.** As janelas do esquema `historical` (veja
   [Conjunto de janelas históricas](/math/scenario-generation/#conjunto-de-janelas-historicas)).
 - **Aberturas por resíduos históricos.** As janelas do método `historical_residuals` (veja
@@ -441,6 +441,18 @@ uso do arquivo em cada caminho de execução.
 - **Grupos.** Um grupo lista pelo menos uma entidade. Dentro de um perfil, um valor de `id` aparece em no máximo um grupo, e uma única vez
   nele, qualquer que seja o seu `type`: um grupo `inflow` e um grupo `load` que listem ambos o id `0` são rejeitados (a mensagem termina com
   `groups must be disjoint`). Tipo: `StochasticPreparationError`.
+
+Um grupo cujas entidades carregam ruído apenas em parte (um barramento sem ruído de carga, por exemplo) correlaciona
+apenas os membros que o carregam, pela submatriz principal da sua matriz sobre eles
+([Geração de cenários §2.1](/math/scenario-generation/#21-geracao-de-ruidos-correlacionados)). `novomodelo validate` e
+`novomodelo run` registram no stderr um aviso que nomeia cada um desses grupos:
+
+```text
+WARN correlation group(s) {groups} resolve only part of their entities; only their resolved entities are correlated
+```
+
+Cada entrada de `{groups}` tem a forma `'{group}' of profile '{profile}' ({class} id(s) [{ids}] carry no noise)`, em que
+`{ids}` são os ids dos membros que não carregam ruído.
 
 ---
 

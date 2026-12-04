@@ -55,7 +55,7 @@ Substituições, variáveis por estágio, dos limites operativos das usinas hidr
 | `max_turbined_m3s`     | Float64          | Não      | —       | m³/s  | Vazão turbinada máxima (m³/s). Limita a parcela de cada barramento e, em uma usina cujos grupos de unidades geradoras estão em vários barramentos, o total da usina quando inferior à soma das capacidades dos barramentos |
 | `min_storage_hm3`      | Float64          | Não      | —       | hm³   | Armazenamento mínimo do reservatório (hm³) |
 | `max_storage_hm3`      | Float64          | Não      | —       | hm³   | Armazenamento máximo do reservatório (hm³) |
-| `min_outflow_m3s`      | Float64          | Não      | —       | m³/s  | Vazão defluente total mínima (m³/s) |
+| `min_outflow_m3s`      | Float64          | Não      | —       | m³/s  | Vazão defluente total mínima (m³/s). Em um estágio em que a usina está em pré-enchimento, não tem efeito, e um valor positivo é reportado como aviso [`ModelQuality`](/reference/error-codes/#modelquality) |
 | `max_outflow_m3s`      | Float64          | Não      | —       | m³/s  | Vazão defluente total máxima (m³/s) |
 | `min_generation_mw`    | Float64          | Não      | —       | MW    | Geração mínima da usina (MW). Quando excede a soma dos mínimos resolvidos dos grupos de unidades geradoras, aplica-se à geração total da usina, com a insuficiência cobrada uma única vez pela penalidade da usina; um valor menor deixa ativos os mínimos dos grupos, e a preparação do estudo emite um aviso sobre isso. É descartada, e não cobrada, onde a usina não pode produzir, por exemplo em um patamar em que ela não tem [capacidade de turbinamento](/math/hydro-production-models#usinas-e-celulas-sem-capacidade-de-turbinamento) ([Mínimo e máximo da usina](/math/lp-formulation#minimo-e-maximo-da-usina)) |
 | `max_generation_mw`    | Float64          | Não      | —       | MW    | Geração máxima (MW). Limita a parcela de cada barramento e, em uma usina cujos grupos de unidades geradoras estão em vários barramentos, o total da usina quando inferior à soma das capacidades dos barramentos |
@@ -241,6 +241,13 @@ genérica é acrescentada.
       "name": "cap_ant_t1",
       "expression": "anticipated_decision(2)",
       "slack": { "enabled": false }
+    },
+    {
+      "id": 2,
+      "name": "peak_import",
+      "expression": "line_flow(source_bus=3, target_bus=0) <= 0.2 * bus_load_value(0)",
+      "active_when": "bus_load_value(0) > 40",
+      "slack": { "enabled": true, "penalty": 1000.0, "penalty_basis": "per_hour" }
     }
   ],
   "expressions": [
@@ -258,7 +265,8 @@ genérica é acrescentada.
 | ----------------------------- | -------------- | ----------- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------------- |
 | `constraints[].id`            | integer        | Sim         | —       | —     | Identificador da restrição. Deve ser único no arquivo. |
 | `constraints[].name`          | string         | Sim         | —       | —     | Nome curto usado em relatórios e no log. |
-| `constraints[].expression`    | string         | Sim         | —       | —     | Expressão aritmética sobre referências a variáveis, números e referências `@name`, linear nas variáveis (ver abaixo). |
+| `constraints[].expression`    | string         | Sim         | —       | —     | Expressão aritmética sobre referências a variáveis, números, referências `@name`, dados de cenário e `if()`, linear nas variáveis (ver abaixo). Sem operador relacional, sua parte de constantes e dados desloca os extremos de `generic_constraint_bounds.parquet`. |
+| `constraints[].active_when`   | string \| null | Não         | —       | —     | Condição sobre dados que decide, a cada resolução, se a restrição vale; onde ela é falsa, a linha fica livre. Quando ausente, a restrição vale onde quer que a grade de ativação tenha uma linha. Ver [Condições `active_when`](/reference/generic-constraints/#condicoes-active_when). |
 | `constraints[].description`   | string \| null | Não         | —       | —     | Descrição opcional legível. |
 | `constraints[].slack`         | object         | Sim         | —       | —     | Configuração da variável de folga: `enabled`, `penalty` e `penalty_basis`. |
 | `constraints[].slack.enabled` | boolean        | Sim         | —       | —     | Indica se é permitida uma variável de folga. |
@@ -271,7 +279,7 @@ genérica é acrescentada.
 | --------------------------- | -------------- | -------- | ------- | ----- | ------------------------------------------------------------------------------------------------------- |
 | `expressions`               | array          | Não      | —       | —     | Expressões lineares nomeadas, compartilhadas por todas as restrições e referenciadas por `@name`. Ausente significa nenhuma. |
 | `expressions[].name`        | string         | Sim      | —       | —     | Nome associado à expressão. Deve ser único no arquivo e distinto de todos os nomes de parâmetros escalares. |
-| `expressions[].expression`  | string         | Sim      | —       | —     | Expressão linear representada por `name`, escrita na mesma gramática de `constraints[].expression`, sem operador relacional; deve ler pelo menos uma variável do PL. |
+| `expressions[].expression`  | string         | Sim      | —       | —     | Expressão linear representada por `name`, escrita na mesma gramática de `constraints[].expression`, sem operador relacional. Um corpo que não lê nenhuma variável do PL é um dado. |
 | `expressions[].description` | string \| null | Não      | —       | —     | Descrição opcional legível. |
 
 A gramática de `expression`, as variáveis que ela pode referenciar, as expressões nomeadas (`@name`) e a forma como
@@ -279,6 +287,8 @@ a forma de uma restrição decorre dos seus limites estão especificadas em
 [Restrições genéricas](/reference/generic-constraints/):
 [Gramática das expressões](/reference/generic-constraints/#gramatica-das-expressoes),
 [Catálogo de variáveis](/reference/generic-constraints/#catalogo-de-variaveis),
+[Dados de cenário e `if()`](/reference/generic-constraints/#dados-de-cenario-e-if),
+[Condições `active_when`](/reference/generic-constraints/#condicoes-active_when),
 [A gramática de `@name`](/reference/generic-constraints/#a-gramatica-name),
 [Intervalo e derivação da forma](/reference/generic-constraints/#derivacao-do-intervalo-e-da-forma).
 
@@ -293,7 +303,8 @@ genéricas declaradas em `constraints/generic_constraints.json`. Esta tabela
 **é** a grade de ativação: uma restrição está ativa em um dado `(stage[,
 block])` se, e somente se, existir uma linha para ela aqui, independentemente de essa
 linha fornecer ou não algum valor de limite (um resto afim embutido na expressão pode fornecer o
-valor — ver abaixo).
+valor — ver abaixo). Uma condição `active_when` decide então, a cada resolução, se uma
+linha da grade é aplicada.
 
 | Nome | Tipo | Obrigatório | Padrão | Unidade | Descrição |
 | --------------- | ------------------ | -------- | ------- | ----- | ----------------------------------------------------------------------------------------- |
@@ -349,7 +360,7 @@ por `@name`.
 | `scalar_parameters[].computed_spec.tag`      | string         | Sim         | —       | —     | Um de `"equivalent_productivity"`, `"accumulated_productivity"`, `"reference_volume"`, `"reference_turbine"`, `"min_storage"`, `"max_storage"`, `"specific_productivity"`, `"integrated_equivalent_productivity"`, `"integrated_accumulated_productivity"`, `"max_stored_energy"`, `"integrated_equivalent_productivity_mwh_per_hm3"`, `"integrated_accumulated_productivity_mwh_per_hm3"`, `"max_stored_energy_mwh"`. Ver a tabela de valores de tag de `computed_spec` abaixo. |
 | `scalar_parameters[].computed_spec.hydro_id` | integer        | Sim         | —       | —     | ID da usina hidrelétrica. |
 | `scalar_parameters[].block_values`           | array \| null  | Condicional | —       | —     | Vetor de triplas `[stage_id, block_id, value]`. Obrigatório para `per_stage_block`; cada par `(stage_id, block_id)` dentro de uma entrada deve ser único. |
-| `scalar_parameters[].expression`             | string \| null | Condicional | —       | —     | Fórmula aritmética sobre números e outros parâmetros escalares (`@name`), sem variável do PL, expressão nomeada nem operador relacional. Obrigatório para `expression`. |
+| `scalar_parameters[].expression`             | string \| null | Condicional | —       | —     | Fórmula aritmética sobre números e outros parâmetros escalares (`@name`), sem variável do PL, expressão nomeada, dados de cenário, capacidade de usina, `if()` nem operador relacional. Obrigatório para `expression`. |
 
 **Valores de tag de `computed_spec`:**
 

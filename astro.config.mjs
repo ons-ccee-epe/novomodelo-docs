@@ -204,11 +204,23 @@ export default defineConfig({
     "/guide/water-travel-time.html": "/en/math/state-augmentation/",
     "/examples/1dtoy.html": "/en/examples/toy-single-reservoir/",
     "/examples/4ree.html": "/en/examples/toy-four-reservoir/",
-    // Retired site slugs (merged or split chapters; R8): one hop to the survivor or the split's index
-    "/math/weekly-monthly-coupled-studies": "/en/math/post-study-boundary/",
-    "/math/reproducibility-and-provenance": "/en/math/determinism-guarantees/",
-    "/reference/case-directory-format": "/en/reference/case-format/",
-    "/reference/output-format": "/en/reference/output/",
+    // Retired site slugs (merged or split chapters; R8), in both locales: one hop
+    // to the survivor or the split's index
+    "/math/weekly-monthly-coupled-studies": "/math/post-study-boundary/",
+    "/en/math/weekly-monthly-coupled-studies": "/en/math/post-study-boundary/",
+    "/math/reproducibility-and-provenance": "/math/determinism-guarantees/",
+    "/en/math/reproducibility-and-provenance":
+      "/en/math/determinism-guarantees/",
+    "/reference/case-directory-format": "/reference/case-format/",
+    "/en/reference/case-directory-format": "/en/reference/case-format/",
+    "/reference/output-format": "/reference/output/",
+    "/en/reference/output-format": "/en/reference/output/",
+    // The initial-conditions page, in both locales: one hop to the page of the
+    // current boundary format
+    "/reference/case-format/initial-conditions":
+      "/reference/case-format/boundary-conditions/",
+    "/en/reference/case-format/initial-conditions":
+      "/en/reference/case-format/boundary-conditions/",
   },
   // D4: manual math renderer — remark-math parses $…$ / $$…$$, rehype-katex
   // renders to static .katex HTML at build time (zero client JS). NOT
@@ -428,7 +440,7 @@ export default defineConfig({
                     "reference/case-format/scenarios",
                     "reference/case-format/constraints",
                     "reference/case-format/penalties",
-                    "reference/case-format/initial-conditions",
+                    "reference/case-format/boundary-conditions",
                   ],
                 },
                 "running/configuration",
