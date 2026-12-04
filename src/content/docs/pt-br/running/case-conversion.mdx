@@ -30,11 +30,11 @@ O `novomodelo-python` é uma dependência de execução **obrigatória**, e não
 opcional — ele fornece os bindings Python de que precisam `convert --validate`,
 `dashboard`, a importação da FCF de fronteira do `convert decomp` e `export dessem`;
 por isso, a instalação do novomodelo-bridge o instala automaticamente. (O `compare` não
-usa os bindings: ele lê diretamente os arquivos parquet de saída da simulação do Novo Modelo.)
+usa os bindings: ele lê diretamente os arquivos parquet de saída do Novo Modelo.)
 
 Uma versão `X.Y.Z` do novomodelo-bridge corresponde à versão `X.Y.Z` do novomodelo: o
 caso convertido segue o contrato de entrada dessa versão. O bridge registra a versão
-mínima do novomodelo (`0.22.0`) no manifesto de conversão e a usa para decidir se o
+mínima do novomodelo (`0.23.0`) no manifesto de conversão e a usa para decidir se o
 `novomodelo-python` instalado pode executar `convert --validate`.
 A seção [Dependências](#dependencias) lista a fixação de versão que acompanha esse
 mínimo. Se o
@@ -84,12 +84,15 @@ Flags do `convert newave`:
 | `--json`                  | Emite um único veredito JSON legível por máquina na saída padrão (stdout) e suprime a saída legível por humanos (Rich).                   |
 | `--dry-run`               | Executa a conversão completa em memória e informa o que seria gravado, sem criar nem modificar o destino.     |
 | `--json-float-digits N`   | Grava cada número de ponto flutuante dos arquivos JSON do caso com `N` dígitos significativos, de `1` a `17`. Padrão: `15`; `17` mantém a precisão completa. Os arquivos Parquet não são afetados. Abaixo de `10` dígitos, o novomodelo pode rejeitar o caso, porque ele confere os valores do JSON com as tabelas Parquet e com as somas dos grupos de unidades com tolerância relativa de `1e-9`. |
+| `--study-months N`        | Mantém só os `N` primeiros meses do estudo, de `12` até os meses de estudo do deck no `dger.dat`. Abaixo dos meses de estudo do deck, o pós-estudo segue o mês `N` e toma seus valores do último ano do estudo, e não dos registros `POS` do deck, e as usinas que entram do mês `N` em diante ficam no caso sem operar. Um `N` acima dos meses de estudo do deck interrompe a conversão (`study-months-out-of-range`). Os resultados diferem dos da execução do NEWAVE com o deck, a menos que `N` seja igual aos seus meses de estudo. |
+| `--post-study-months Q`   | Usa `Q` meses de pós-estudo no lugar dos 12 × `num_anos_pos_estudo` do deck. As usinas que entram nos meses cortados ficam no caso sem operar, e os meses acrescentados repetem os valores do pós-estudo mês a mês. Os resultados diferem dos da execução do NEWAVE com o deck, a menos que `Q` seja igual a 12 × `num_anos_pos_estudo`. |
 | `-v, --verbose INTEGER`   | Exibe por completo os avisos e as notas e eleva o nível de detalhe do log no console (`-v` INFO, `-vv` DEBUG). Padrão: `0`. |
 | `--log-file PATH`         | Grava o log DEBUG completo em `PATH` (o nível de detalhe do console não é afetado). Diretórios-pai ausentes são criados; um caminho que não pode ser aberto é reportado como erro da opção `--log-file`, e o comando sai com `2`. |
 | `--no-color`              | Desativa a saída colorida (também respeitada pela variável de ambiente `NO_COLOR`).                                                     |
 | `--quiet`                 | Suprime o resumo e as notas informativas; avisos/erros continuam sendo exibidos.                                                        |
 
-O `convert decomp` (abaixo) aceita o mesmo conjunto de flags, mais `--no-fcf`.
+O `convert decomp` (abaixo) aceita o mesmo conjunto de flags, exceto `--study-months` e
+`--post-study-months`, mais `--no-fcf`.
 
 #### Códigos de saída
 
@@ -120,7 +123,7 @@ encontrou antes da falha junto ao erro, nas notas da conversão e no
 `diagnostics` do `--json`.
 
 Para a referência completa de flags de todos os comandos, consulte a
-[referência da CLI do novomodelo-bridge](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.22.1/docs/cli.md).
+[referência da CLI do novomodelo-bridge](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/cli.md).
 
 ### Convertendo um deck do DECOMP
 
@@ -147,7 +150,7 @@ recusada na leitura pela verificação de formato.
 Para executar o caso com outra versão do novomodelo, instale a versão do novomodelo-bridge
 pareada com essa versão do novomodelo, que fixa seu `novomodelo-python`, e converta o
 deck novamente. O guia de DECOMP do novomodelo-bridge trata de
-[executar um caso com uma fronteira importada](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.22.1/docs/decomp.md#running-a-case-with-an-imported-boundary).
+[executar um caso com uma fronteira importada](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/decomp.md#running-a-case-with-an-imported-boundary).
 :::
 
 ### O que é convertido
@@ -162,17 +165,17 @@ diretório de caso completo do Novo Modelo, organizado por subdiretório de saí
   carga e fontes não despacháveis.
 - **`constraints/`** -- limites por estágio, substituições de penalidades e restrições
   genéricas.
-- **Nível superior** -- configuração do estudo, definição dos estágios, penalidades e
-  condições iniciais.
+- **Nível superior** -- configuração do estudo, definição dos estágios, penalidades,
+  condições de contorno e o manifesto de conversão.
 
 Para a rastreabilidade oficial, em nível de campo, da origem ao Novo Modelo -- qual arquivo
 do deck, registro e coluna alimenta qual campo de saída e qual transformação
 é aplicada --, consulte os mapas de dados gerados pelo próprio bridge. Eles são produzidos por
 `scripts/gen-lineage-docs.py`, verificados por testes contra uma conversão real,
 marcados como "Do not edit by hand" e escritos em português:
-[`newave-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.22.1/docs/newave-data-map.md)
+[`newave-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/newave-data-map.md)
 e
-[`decomp-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.22.1/docs/decomp-data-map.md).
+[`decomp-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/decomp-data-map.md).
 
 ### Estrutura do diretório de saída
 
@@ -209,6 +212,7 @@ output/
     thermal_bounds.parquet              (condicional)
     pumping_bounds.parquet              (condicional)
     penalty_overrides_bus.parquet       (condicional)
+    penalty_overrides_bus_deficit.parquet (condicional)
     penalty_overrides_hydro.parquet     (condicional)
     generic_constraints.json            (condicional: o deck tem restrições genéricas)
     generic_constraint_bounds.parquet   (condicional: o deck tem restrições genéricas)
@@ -218,6 +222,13 @@ Os arquivos marcados como *(condicional)* só são gravados quando o deck de ori
 os dados correspondentes (*conditional: deck has generic constraints* = somente quando o
 deck tem restrições genéricas); `--dry-run` não grava absolutamente nada (o campo
 `would_write_paths` do relatório de conversão antecipa o conjunto que uma execução real gravaria).
+
+O `constraints/penalty_overrides_bus_deficit.parquet` traz as
+[profundidades de déficit](/reference/case-format/penalties/#constraintspenalty_overrides_bus_deficitparquet)
+de cada barramento em cada estágio e patamar de carga. Os dois fluxos o gravam quando
+um barramento tem uma curva de déficit de dois ou mais segmentos. Uma curva com um
+segmento ausente ou a mais (`bus-deficit-curve-incomplete`), ou uma que o Novo Modelo
+rejeita (`bus-deficit-curve-invalid`), interrompe a conversão.
 
 O Novo Modelo estima o modelo de afluências de um caso NEWAVE a partir de
 `scenarios/inflow_history.parquet`, nos anos de
@@ -230,7 +241,8 @@ Um caso gravado pelo `convert decomp` não grava `scenarios/inflow_history.parqu
 `convert newave` nunca grava:
 
 - `system/energy_contracts.json`
-- `scenarios/external_inflow_scenarios.parquet`,
+- `scenarios/inflow_seasonal_stats.parquet`,
+  `scenarios/external_inflow_scenarios.parquet`,
   `scenarios/external_load_scenarios.parquet` e
   `scenarios/external_ncs_scenarios.parquet`
 - `constraints/contract_bounds.parquet` e
@@ -263,6 +275,14 @@ seus pontos de operação apenas quando a execução do NEWAVE tem as tabelas `n
 por usina, produzidas com a lista de usinas do `nwlistop.dat` definida como `999`; sem elas,
 os pontos de operação ficam de fora, com uma nota.
 
+O `compare newave` lê os meses de estudo e de pós-estudo do caso no seu
+`conversion_manifest.json`, informa-os em todos os formatos e marca nos gráficos o
+fim de um estudo encurtado. Sem o manifesto, ele compara no horizonte do deck e
+informa isso em uma nota `report-file-missing`. Quando o manifesto não condiz com o
+`stages.json` ou com o deck, ou quando um caso sem manifesto tem um número de estágios
+diferente do do deck, ele compara no horizonte do deck e emite um aviso
+(`study-horizon-mismatch`).
+
 O `compare newave` compara as afluências que o Novo Modelo informa. Elas contêm o sorteio
 PAR bruto, que pode ser negativo; a correção que eleva um sorteio negativo no
 balanço hídrico é informada à parte, como `inflow_nonnegativity_slack_m3s`
@@ -274,9 +294,11 @@ O `compare` e o `dashboard` leem os coeficientes dos termos e os limites da rest
 de cada restrição genérica a partir das saídas `generic_constraints/terms.parquet` e
 `generic_constraints/rows.parquet` do Novo Modelo, tal como o Novo Modelo os resolveu.
 
-O `compare` e o `dashboard` leem apenas as saídas da versão do novomodelo pareada com o
-novomodelo-bridge instalado. Saídas gravadas por uma versão anterior não são carregadas:
-execute o caso novamente com a versão pareada.
+O `compare newave`, o `compare decomp` e o `dashboard` leem apenas as saídas da versão do
+novomodelo pareada com o novomodelo-bridge instalado. Saídas gravadas por uma versão
+anterior não são carregadas: execute o caso novamente com a versão pareada.
+O `compare novomodelo` compara duas execuções que podem vir de versões diferentes do
+novomodelo (veja [Comparando duas execuções do Novo Modelo](#comparando-duas-execucoes-do-novo-modelo)).
 
 | Flag                | Descrição                                                                                                                    |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -314,7 +336,7 @@ quanto no `decomp`, o código de saída indica apenas se a comparação pôde se
 | Código de saída | Significado                                                                  |
 | --------- | ------------------------------------------------------------------------ |
 | `0`       | A comparação foi executada (tendo ou não encontrado alguma divergência).            |
-| `1`       | O caso ou deck de origem não é encontrado: o diretório não existe ou não contém um caso do NEWAVE ou um deck do DECOMP. No `compare decomp`, também um deck que o bridge recusa (`source-unsupported`, `source-field-parse` ou `source-file-missing`). |
+| `1`       | O caso ou deck de origem não é encontrado ou é recusado: o diretório não existe ou não contém um caso do NEWAVE ou um deck do DECOMP, ou o bridge o recusa (`source-unsupported`, `source-field-parse` ou `source-file-missing`). |
 | `2`       | Um token de `--format` inválido; um arquivo de saída do Novo Modelo de que a comparação precisa e que não pode ser lido (dados ausentes ou malformados); ou, no `compare decomp`, um caso convertido a partir de outro deck (`case-deck-mismatch`). |
 
 Um arquivo de resultado sem o qual o relatório pode seguir, de qualquer um dos
@@ -329,6 +351,30 @@ Um caso do NEWAVE cujo `dger.dat` solicita o treinamento (training) sem simulaç
 `simulation.enabled` definido como `false`. O `novomodelo run` então não grava saída de
 simulação, de modo que o `compare newave` não encontra saída de simulação do Novo Modelo para ler e sai com `2`, indicando
 o diretório ausente `simulation/hydro_bus_generation/`.
+
+### Comparando duas execuções do Novo Modelo
+
+`compare novomodelo <BASELINE_OUTPUT> <CANDIDATE_OUTPUT>` põe lado a lado os
+resultados de dois casos resolvidos do Novo Modelo:
+
+```bash
+novomodelo-bridge compare novomodelo /path/to/old_case/output /path/to/new_case/output
+```
+
+Cada argumento é o diretório `output/` de um caso resolvido, e o primeiro é a
+referência (baseline) em relação à qual todo gap é medido. As duas execuções podem
+vir de versões diferentes do novomodelo ou da mesma. As entidades são pareadas pelo
+nome, nunca pelo id, e o que só uma das saídas contém fica de fora, com um aviso. O
+comando recebe as flags `--tolerance`, `--format`, `--out-dir` e `--json` dos demais
+comandos `compare`, mais `--baseline-label` e `--candidate-label`, que nomeiam as
+execuções no relatório. Ele grava seus arquivos em
+`<CANDIDATE_OUTPUT>/version_comparison_artifacts/`, a menos que `--out-dir` indique
+outro diretório. O comando é informativo: uma diferença entre as execuções nunca
+altera o código de saída. Ele sai com `1` quando um diretório de saída não é
+encontrado ou não tem sua lista de hidrelétricas ou de barramentos, e com `2` quando
+um diretório não é uma saída do Novo Modelo ou um de seus arquivos não pode ser lido.
+O [guia de comparação](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/compare-novomodelo.md)
+trata do alinhamento, do veredito e dos arquivos gravados.
 
 ---
 
@@ -352,14 +398,18 @@ print(report)
 ```
 
 `convert_newave_case(src, dst, *, force=False, on_phase=None, dry_run=False,
-float_digits=15) -> ConversionReport` recebe `src`/`dst` como `Path`s posicionais,
-mais quatro argumentos somente nomeados: `force` (padrão `False`), sem o qual um
-`dst` que já contém arquivos levanta `OutputExistsError`; um callback de progresso
+float_digits=15, study_months=None, post_study_months=None) -> ConversionReport`
+recebe `src`/`dst` como `Path`s posicionais, mais seis argumentos somente nomeados:
+`force` (padrão `False`), sem o qual um `dst` que já contém arquivos levanta
+`OutputExistsError`; um callback de progresso
 opcional `on_phase`, chamado com o nome da fase corrente da conversão;
 `dry_run` (padrão `False`) — defina-o como `True` para executar a conversão
-completa em memória e preencher o relatório sem gravar nada em `dst`; e
+completa em memória e preencher o relatório sem gravar nada em `dst`;
 `float_digits`, os dígitos significativos dos números de ponto flutuante dos
-arquivos JSON do caso (`None` mantém a precisão completa).
+arquivos JSON do caso (`None` mantém a precisão completa); e `study_months` e
+`post_study_months`, o horizonte de `--study-months` e `--post-study-months`
+(`None` mantém o do deck). Um `study_months` acima dos meses de estudo do deck
+levanta `StudyMonthsError`.
 
 O `ConversionReport` retornado contém `hydro_count`, `thermal_count`,
 `bus_count`, `line_count`, `stage_count`, `diagnostics` (achados
@@ -369,8 +419,8 @@ caminhos de saída gravados, ou que teriam sido gravados com
 
 As conversões do DECOMP usam a função equivalente
 `novomodelo_bridge.decomp.pipeline.convert_decomp_case(src, dst, *, force=False,
-on_phase=None, dry_run=False, fcf_inputs_out=None, float_digits=15) ->
-ConversionReport`.
+on_phase=None, dry_run=False, fcf_inputs_out=None, boundary_fcf=False,
+float_digits=15) -> ConversionReport`.
 
 ---
 
@@ -400,7 +450,9 @@ comentário do DECOMP, cujo primeiro caractere não branco é `&`, são ignorada
 que encontra alguma informa "pronto, com avisos".
 
 O `check` compartilha as flags `--json`, `-v/--verbose`, `--log-file`,
-`--no-color` e `--quiet` do `convert`.
+`--no-color` e `--quiet` do `convert`. O `check newave` também recebe
+`--study-months` e `--post-study-months` e dá o veredito que o `convert newave` dá
+nesse horizonte.
 
 #### Códigos de saída
 
@@ -460,7 +512,11 @@ desse estágio; os demais coeficientes de GNL da política ficam de fora. Uma us
 coeficiente para essa entrega, ou com coeficiente exatamente zero, é gravada como `0.0`,
 com um aviso. O registro 10 do `mapcut` de cada estágio traz o custo da geração de GNL
 comandada antes do estudo, precificada a partir das janelas de comando do
-`boundary_conditions.json` do caso.
+`boundary_conditions.json` do caso. O lado direito de cada corte do `cortdeco` está
+em volume útil, medido a partir do armazenamento mínimo de cada usina vigente ao
+final do estágio do corte, e um deck com um número de estágios diferente do do caso
+é recusado. O `export dessem` lê o `boundary_conditions.json` do caso ou o
+`initial_conditions.json` obsoleto e recusa um caso que contenha os dois.
 
 | Flag                 | Descrição                                                       |
 | -------------------- | ----------------------------------------------------------------- |
@@ -535,7 +591,7 @@ apenas onde nenhuma curva `polinjus` se aplica. Os avisos trazem códigos
 `tailrace-*` na saída `--json` de `check decomp` e `convert decomp`.
 
 Para a lista completa de regras de conversão, consulte o
-[guia do fluxo NEWAVE](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.22.1/docs/newave.md) do novomodelo-bridge.
+[guia do fluxo NEWAVE](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/newave.md) do novomodelo-bridge.
 
 ### Configurações do estudo
 
@@ -545,14 +601,23 @@ quando uma conversão não ativa nenhuma seleção de cortes, todos os cortes pe
 conjuntos coincidem. Quando o `dger.dat` ativa a seleção de cortes em qualquer das simulações,
 o `convert newave` define o `selection` de
 [`training.cut_selection`](/running/configuration/#trainingcut_selection) como o
-método `level1`, com `check_frequency` `1` e `lookback_iterations` `2`, e,
+método `level1`, com `check_frequency` `1` e `lookback_iterations` `10`, e,
 quando o `dger.dat` ativa a janela de cortes, emite um aviso de que o Novo Modelo não tem janela de cortes
-e mantém todos os cortes. O `convert newave` define
+e mantém todos os cortes. O `convert newave` define o `backward_scheduler` de
+[`training.parallelism`](/running/configuration/#trainingparallelism) como
+`by_node`, com um `block_size` igual ao número de aberturas do deck dividido por cinco
+e arredondado para cima, de modo que cada estado visitado da simulação backward se
+divide em no máximo cinco blocos de aberturas. O `convert newave` define
 [`modeling.inflow_non_negativity`](/running/configuration/#modelinginflow_non_negativity)
 como `truncation`, que eleva a zero uma afluência negativa, sem custo, e o
 `convert decomp` o define como `penalty`, cuja
 correção ilimitada mantém viável a passagem de uma iteração da importação da FCF de fronteira
 quando uma meta de volume se torna um piso rígido de armazenamento. O `convert decomp` treina e simula com a seleção `enumerated`.
+O `convert newave` simula um deck cuja simulação final percorre a série histórica
+(`tipo_simulacao_final` 2) com a seleção
+[`replay`](/running/configuration/#simulationselection), cada ano inicial uma vez,
+como faz o NEWAVE. Ele simula qualquer outro deck com a seleção `sampled`, com o
+número de séries sintéticas do deck.
 
 O `convert newave` define o `distribution` de
 [`modeling.inflow_residual`](/running/configuration/#modelinginflow_residual)
@@ -593,16 +658,25 @@ reunidas com IDs inteiros sequenciais, e limites de lado direito por estágio em
   A [base de penalização](/reference/generic-constraints/#base-de-penalizacao) da folga é
   `per_unit`, um preço por MWh de violação.
 - **Elétricas** -- restrições operativas sobre a geração hidrelétrica e termelétrica e os
-  fluxos nas linhas, cujos termos de demanda e constantes são incorporados aos limites,
-  com uma folga `per_hour` precificada pela penalidade de restrição elétrica do
-  `penalid.dat`, ou por 10 vezes o maior custo de déficit quando o caso não declara nenhuma.
-  Uma restrição com um termo que o caso não comporta fica de fora, com um aviso.
+  fluxos nas linhas, do `restricao-eletrica.csv` e do `re.dat`. Cada fórmula do
+  `restricao-eletrica.csv` é traduzida termo a termo para os termos e ids do Novo Modelo:
+  a carga passa a ser `bus_load_value` e um `se` passa a ser um `if`. Os limites são
+  escritos tal como o arquivo os declara, e a carga e as constantes da fórmula
+  permanecem na expressão. Cada restrição tem uma folga `per_hour` precificada pela
+  penalidade de restrição elétrica do `penalid.dat`, ou por 10 vezes o maior custo de
+  déficit quando o caso não declara nenhuma. Uma restrição com um termo que o caso não
+  comporta fica de fora, com um aviso.
 - **AGRINT** -- limites de agrupamentos de intercâmbio, cada um um teto sobre uma soma ponderada de
   fluxos direcionais nas linhas, sem folga.
 
-O `convert decomp` converte as restrições elétricas `RE`, `RHQ`, `RHV` e LIBS do deck
-com uma folga `per_hour`, e suas restrições de energia armazenada `RHE` com
-uma folga `per_unit`. Um termo `FE` de uma restrição `RE` passa a ser um termo no contrato
+O `convert decomp` converte as restrições `RE` e `RHQ` do deck com uma folga
+`per_hour`, suas restrições `RHV` com uma folga `per_unit` precificada por hm³ e suas
+restrições de energia armazenada `RHE` com uma folga `per_unit`. As folgas das
+restrições `RE`, `RHQ` e `RHV` são precificadas a partir do big-M do DECOMP, 850 vezes
+o maior custo de déficit mais 50. A folga de uma `RHE` é precificada pela penalidade
+do próprio registro, ou pelo big-M quando ele não tem nenhuma. Uma restrição elétrica
+LIBS segue seu tratamento de violação: uma `hard` não tem folga, e uma `soft` tem uma
+folga `per_hour` ao seu próprio custo, ou ao big-M quando não tem custo. Um termo `FE` de uma restrição `RE` passa a ser um termo no contrato
 de importação `CI` ou de exportação `CE` com esse número no seu submercado; um termo que
 não corresponde a um único contrato desse tipo descarta a sua restrição, com um aviso
 `decomp-fe-no-contract`.
@@ -616,26 +690,32 @@ geração chegue ao submercado, de modo que só essas unidades a atendem; o caso
 carga à demanda da barra do submercado onde elas ficam, e sem a restrição as demais
 usinas do submercado poderiam atendê-la.
 
-Uma restrição LIBS mantém seus termos de decisão na expressão e incorpora seus
-termos de dados ao limite em cada estágio e patamar: a carga, os aliases, a
-potência disponível, um termo `peq_<name>_<subsystem>` (a geração da série de
-pequenas usinas `PQ` desse subsistema) e o `ger_usit` de uma usina GNL do `dadgnl`
-(a geração comandada pelo seu registro `GL`). Um termo `peq_` que não corresponde a nenhuma série `PQ`
-descarta sua restrição, com um aviso, e um termo GNL interrompe a
-conversão quando a restrição está ativa em um estágio no qual nenhuma semana `GL`
-começa. Uma restrição declarada apenas por linhas
-`RESTRICAO-ELETRICA-INEQUACAO-PERIODO-PATAMAR` se aplica nos estágios e
-patamares que essas linhas cobrem, e um limite escrito como `1E+31` deixa esse lado
-ilimitado. Nas duas trilhas, um nome de registro no arquivo de restrições elétricas só é
-lido por extenso e em maiúsculas, como o manual o escreve, e toda linha que não é um
-registro lido pela conversão, exceto linhas em branco e comentários `&`, é listada em um
-aviso `libs-unread-lines`.
+O `convert decomp` traduz cada restrição LIBS termo a termo para os termos e ids do
+Novo Modelo, como lista a seção
+[Restrições elétricas](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/decomp.md#electrical-constraints)
+do guia de DECOMP. A carga passa a ser `bus_load_value`, a potência disponível
+`hydro_availability`, o `ger_usit` de uma usina GNL a sua `thermal_generation`, e um
+`se` um `if`. Um alias, uma expressão, uma série `peq_<name>_<subsystem>` e a carga da
+ANDE passam a ser parâmetros nomeados `@<name>`. Nada é incorporado aos limites, e a
+regra de ativação da restrição passa a ser sua condição `active_when`. Cada restrição
+passa a ser a restrição `constraint_<code>`, ou várias restrições
+`constraint_<code>_<k>` quando sua relação ou seu tratamento de violação difere entre
+as células em que ela vale. Um nome que o arquivo não declara, ou um alias ou termo de
+dados sem valor em uma célula que o lê, interrompe a conversão. Uma restrição declarada
+apenas por linhas `RESTRICAO-ELETRICA-INEQUACAO-PERIODO-PATAMAR` se aplica nos
+estágios e patamares que essas linhas cobrem, e um limite escrito como `1E+31` deixa
+esse lado ilimitado. Nas duas trilhas, um nome de registro no arquivo de restrições
+elétricas só é lido em maiúsculas, como o manual o escreve, e o `convert decomp` também
+lê os nomes curtos dos registros (`RE`, `RE-HORIZ-PER`, `ALIAS-ELET` e os demais) como
+suas formas longas. Toda linha que não é um registro lido pela conversão, exceto
+linhas em branco e comentários `&`, é listada em um aviso `libs-unread-lines`.
 
 A folga de cada restrição flexível declara sua `penalty_basis`: a VminOP é
 `per_unit`, de modo que sua penalidade é cobrada por MWh de violação, e as restrições
 elétricas são `per_hour`. No fluxo do DECOMP, a RHE limita a energia armazenada útil
-da mesma forma que a VminOP, uma restrição por registro, e é `per_unit`; as restrições `RE`,
-`HQ`, `HV`, LIBS e `RI_ANDE` são `per_hour`.
+da mesma forma que a VminOP, uma restrição por registro, e é `per_unit`. A `HV` também
+é `per_unit`, um preço por hm³ de violação. As restrições `RE`, `HQ`, LIBS flexíveis e
+`RI_ANDE` são `per_hour`, e uma restrição LIBS `hard` não tem folga.
 
 ### Convertendo arquivos de contorno obsoletos
 
@@ -690,13 +770,14 @@ e o `arrival_end_date` de `simulation/in_transit/`, que ele grava como nulos.
 
 ## Dependências
 
-O novomodelo-bridge 0.22.1 instala suas dependências de execução junto com o pacote. Quatro
+O novomodelo-bridge 0.23.0 instala suas dependências de execução junto com o pacote. Quatro
 fixações de versão são relevantes:
 
-- `novomodelo-python==0.22.0`: a versão fixada é a `MIN_NOVOMODELO_VERSION` do bridge
-  (`0.22.0`), e um teste de empacotamento mantém a fixação e essa constante sincronizadas.
+- `novomodelo-python==0.23.0`: a versão fixada é a `MIN_NOVOMODELO_VERSION` do bridge
+  (`0.23.0`), e um teste de empacotamento mantém a fixação e essa constante sincronizadas.
 - `inewave>=1.17.2`: o leitor de arquivos do NEWAVE.
-- `idecomp>=1.18.3`: o leitor de arquivos do DECOMP.
+- `idecomp>=1.19.0`: o leitor de arquivos do DECOMP, que lê os campos do `dadger.rvN`
+  nas colunas do manual do DECOMP.
 - `cfinterface>=1.10.4`: a biblioteca de formatos de arquivo sobre a qual os dois leitores
   são construídos, que o bridge também importa diretamente.
 
