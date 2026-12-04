@@ -9,7 +9,7 @@ Conventions used by every entry:
 
 - Paths accept `str` or `pathlib.Path`.
 - The package runs in a single process. It never initialises MPI, and it releases the GIL (Python's global interpreter lock) while the solver computes.
-- Warning diagnostics are written to file descriptor 2. `contextlib.redirect_stderr` does not capture them.
+- Diagnostics go to the `novomodelo` logger (`logging.getLogger("novomodelo")`): the simulation-write, stochastic-export and policy-validation warnings, and the warning that a resumed checkpoint has no iteration left, at `WARNING`, and the boundary-cut summary lines at `INFO`. The package installs no handler, so without a logging configuration the warnings reach `sys.stderr` through Python's last-resort handler and the `INFO` lines are not shown. An exception raised inside a logging call goes to `sys.unraisablehook`. The warnings that the engine logs during setup or training, which `novomodelo run` prints as `WARN` lines on stderr, do not reach Python.
 - Each heading is the qualified name of a symbol and is the anchor of that entry (`#novomodelostudytrain` for `novomodelo.Study.train`).
 
 ## `novomodelo`
@@ -144,7 +144,7 @@ Trains an SDDP policy against the study's in-memory setup and returns a [`novomo
 
 - `on_iteration`: called once per iteration boundary with a dict holding `kind`, `iteration`, `lower_bound`, `upper_bound`, `gap` and `wall_time_ms`. `gap` is the raw relative gap, not multiplied by 100. A truthy return requests a cooperative stop at a later iteration boundary; the stop is asynchronous, so the iteration at which the run ends is not fixed. An exception raised by the callback is re-raised verbatim after the artifacts are written.
 
-A stop requested by the callback, or an exception raised by it, ends the run with `convergence.termination_reason` set to `"graceful_shutdown"` and `status` set to `"partial"` in `training/metadata.json` unless the stopping rules or the iteration budget also ended it at that iteration; see [`training/metadata.json`](/en/reference/output/metadata/#trainingmetadatajson).
+A stop requested by the callback, an exception raised by it, or a Ctrl-C during training ends the run with `convergence.termination_reason` set to `"graceful_shutdown"` and `status` set to `"partial"` in `training/metadata.json` unless the stopping rules or the iteration budget also ended it at that iteration; see [`training/metadata.json`](/en/reference/output/metadata/#trainingmetadatajson).
 
 **Returns**: a [`novomodelo.Policy`](#novomodelopolicy). With `training.enabled` set to `false`, `train` returns a zero-iteration policy that holds no cuts; `simulate` rejects it. Load a trained policy with `load_policy` instead.
 
@@ -157,7 +157,8 @@ A second `train` call on the same `Study` runs against a setup that already carr
 - `novomodelo.errors.PolicyIncompatibleError` when the warm-start or resume checkpoint at `policy.path` fails the [Policy Load Contract](/en/running/policy-management/#policy-load-contract), a `policy.boundary` checkpoint was written by another software or version, or a checkpoint's `manifest.bin` is missing or cannot be decoded.
 - `novomodelo.errors.CaseIoError` when writing the policy or a training artifact fails; a periodic-checkpoint write failure raises `FileNotFoundError`, `CaseIoError`, `novomodelo.errors.OutputError` or `ValidationError` by its cause.
 - `novomodelo.errors.InternalError` when the callback thread panics.
-- Any exception raised by the callback, and `KeyboardInterrupt`, re-raised after the artifacts are written.
+- Any exception raised by the callback, re-raised after the artifacts are written.
+- `KeyboardInterrupt` for a Ctrl-C during training, raised after the partial artifacts are written, with or without `on_iteration`. Training runs on a separate thread while the calling thread runs the Python signal handlers every 100 ms, so a Ctrl-C requests a stop that takes effect at an iteration boundary.
 
 #### `novomodelo.Study.load_policy`
 
@@ -199,7 +200,7 @@ Runs the simulation phase with `policy` and writes the `simulation/` artifacts. 
 - `policy`: a [`novomodelo.Policy`](#novomodelopolicy) from `train` or `load_policy`.
 - `output_dir`: where the `simulation/` directory is written. Defaults to the study's `output_dir`.
 
-**Returns**: `{"n_scenarios": int, "completed": int}`, for example `{'n_scenarios': 10, 'completed': 10}`.
+**Returns**: `{"n_scenarios": int, "completed": int, "failed": int}`, for example `{'n_scenarios': 10, 'completed': 10, 'failed': 0}`.
 
 **Raises**
 
@@ -378,7 +379,7 @@ Loads a case, trains, simulates when the configuration enables it, and writes th
 
 `gap_percent` is the relative gap times 100; see [Optimality gap](/en/math/stopping-rules/#optimality-gap). A simulation-only run loads the policy from `<output_dir>/<policy.path>/` (default `policy/`); see [Simulation-Only Mode](/en/running/policy-management/#simulation-only-mode). The `stochastic`, `hydro_models` and `provenance` keys hold the same summaries as the `Study` properties.
 
-A Ctrl-C during the run is delivered as `KeyboardInterrupt` after the call returns to the interpreter, not at an iteration boundary. To end a run early, return a truthy value from `on_iteration`.
+A Ctrl-C during training stops it at an iteration boundary, as for [`novomodelo.Study.train`](#novomodelostudytrain), with or without `on_iteration`: `run` writes the training outputs and the policy checkpoint, skips the configured simulation, which [`simulation/metadata.json`](/en/reference/output/metadata/#simulationmetadatajson) records with `status` `"partial"`, and then raises `KeyboardInterrupt`. A stop requested by `on_iteration` keeps the simulation.
 
 A stop requested by `on_iteration` records `convergence.termination_reason` as `"graceful_shutdown"` in `training/metadata.json` unless the stopping rules or the iteration budget also ended it at that iteration; see [`training/metadata.json`](/en/reference/output/metadata/#trainingmetadatajson).
 
@@ -1023,6 +1024,7 @@ The dict under `RunResult["simulation"]`, and the return value of `novomodelo.St
 | --- | --- | --- |
 | `n_scenarios` | `int` | The number of simulation scenarios. |
 | `completed` | `int` | The number of scenarios that completed. |
+| `failed` | `int` | The number of scenarios whose results failed to write, as `scenarios.failed` in [`simulation/metadata.json`](/en/reference/output/metadata/#simulationmetadatajson) counts them. |
 
 ### `novomodelo._types.StochasticSummary`
 

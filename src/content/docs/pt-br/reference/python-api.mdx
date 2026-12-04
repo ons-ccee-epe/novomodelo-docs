@@ -9,7 +9,7 @@ Convenções usadas em todas as entradas:
 
 - Os caminhos aceitam `str` ou `pathlib.Path`.
 - O pacote é executado em um único processo. Ele nunca inicializa o MPI e libera o GIL (o global interpreter lock do Python) enquanto o solver calcula.
-- Os diagnósticos de aviso são gravados no descritor de arquivo 2. `contextlib.redirect_stderr` não os captura.
+- Os diagnósticos vão para o logger `novomodelo` (`logging.getLogger("novomodelo")`): os avisos de gravação da simulação, de exportação estocástica e de validação da política, e o aviso de que um checkpoint retomado não tem iteração restante, no nível `WARNING`, e as linhas de resumo dos cortes de fronteira, no nível `INFO`. O pacote não instala nenhum handler, de modo que, sem uma configuração de logging, os avisos chegam a `sys.stderr` pelo handler de último recurso do Python e as linhas `INFO` não são exibidas. Uma exceção levantada dentro de uma chamada de logging vai para `sys.unraisablehook`. Os avisos que o motor registra durante a preparação ou o treinamento, que `novomodelo run` imprime como linhas `WARN` no stderr, não chegam ao Python.
 - Cada cabeçalho é o nome qualificado de um símbolo e é a âncora dessa entrada (`#novomodelostudytrain` para `novomodelo.Study.train`).
 
 ## `novomodelo`
@@ -144,7 +144,7 @@ Treina uma política PDDE (SDDP) sobre a preparação em memória do estudo e re
 
 - `on_iteration`: chamado uma vez em cada fronteira entre iterações com um dict contendo `kind`, `iteration`, `lower_bound`, `upper_bound`, `gap` e `wall_time_ms`. `gap` é o gap relativo bruto, não multiplicado por 100. Um retorno verdadeiro solicita uma parada cooperativa em uma fronteira de iteração posterior; a parada é assíncrona, de modo que a iteração em que a execução termina não é fixa. Uma exceção levantada pelo callback é relançada sem alteração depois que os artefatos são gravados.
 
-Uma parada solicitada pelo callback, ou uma exceção levantada por ele, encerra a execução com `convergence.termination_reason` igual a `"graceful_shutdown"` e `status` igual a `"partial"` em `training/metadata.json`, a menos que os critérios de parada ou o limite de iterações também a tenham encerrado nessa iteração; veja [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson).
+Uma parada solicitada pelo callback, uma exceção levantada por ele ou um Ctrl-C durante o treinamento encerra a execução com `convergence.termination_reason` igual a `"graceful_shutdown"` e `status` igual a `"partial"` em `training/metadata.json`, a menos que os critérios de parada ou o limite de iterações também a tenham encerrado nessa iteração; veja [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson).
 
 **Retorna**: um [`novomodelo.Policy`](#novomodelopolicy). Com `training.enabled` igual a `false`, `train` retorna uma política com zero iterações e sem cortes; `simulate` a rejeita. Nesse caso, carregue uma política treinada com `load_policy`.
 
@@ -157,7 +157,8 @@ Uma segunda chamada a `train` no mesmo `Study` é executada sobre uma preparaç�
 - `novomodelo.errors.PolicyIncompatibleError` quando o checkpoint de partida a quente ou de retomada em `policy.path` não atende ao [Contrato de carga da política](/running/policy-management/#contrato-de-carga-da-politica), quando um checkpoint de `policy.boundary` foi gravado por outro software ou outra versão, ou quando o `manifest.bin` de um checkpoint está ausente ou não pode ser decodificado.
 - `novomodelo.errors.CaseIoError` quando a gravação da política ou de um artefato do treinamento falha; uma falha na gravação de checkpoint periódico levanta `FileNotFoundError`, `CaseIoError`, `novomodelo.errors.OutputError` ou `ValidationError`, conforme a causa.
 - `novomodelo.errors.InternalError` quando a thread do callback entra em pânico (panic).
-- Qualquer exceção levantada pelo callback, e `KeyboardInterrupt`, relançadas depois que os artefatos são gravados.
+- Qualquer exceção levantada pelo callback, relançada depois que os artefatos são gravados.
+- `KeyboardInterrupt` para um Ctrl-C durante o treinamento, levantada depois que os artefatos parciais são gravados, com ou sem `on_iteration`. O treinamento roda em uma thread separada enquanto a thread chamadora executa os handlers de sinal do Python a cada 100 ms, de modo que um Ctrl-C solicita uma parada que tem efeito em uma fronteira entre iterações.
 
 #### `novomodelo.Study.load_policy`
 
@@ -199,7 +200,7 @@ Executa a fase de simulação com `policy` e grava os artefatos de `simulation/`
 - `policy`: um [`novomodelo.Policy`](#novomodelopolicy) obtido de `train` ou `load_policy`.
 - `output_dir`: onde o diretório `simulation/` é gravado. Padrão: o `output_dir` do estudo.
 
-**Retorna**: `{"n_scenarios": int, "completed": int}`, por exemplo `{'n_scenarios': 10, 'completed': 10}`.
+**Retorna**: `{"n_scenarios": int, "completed": int, "failed": int}`, por exemplo `{'n_scenarios': 10, 'completed': 10, 'failed': 0}`.
 
 **Levanta**
 
@@ -378,7 +379,7 @@ Carrega um caso, executa o treinamento, executa a simulação quando a configura
 
 `gap_percent` é o gap relativo vezes 100; veja [Gap de otimalidade](/math/stopping-rules/#gap-de-otimalidade). Uma execução somente de simulação carrega a política de `<output_dir>/<policy.path>/` (padrão `policy/`); veja [Modo somente simulação](/running/policy-management/#modo-somente-de-simulacao). As chaves `stochastic`, `hydro_models` e `provenance` contêm os mesmos resumos que as propriedades de `Study`.
 
-Um Ctrl-C durante a execução é entregue como `KeyboardInterrupt` depois que a chamada retorna ao interpretador, e não em uma fronteira entre iterações. Para encerrar uma execução antecipadamente, retorne um valor verdadeiro em `on_iteration`.
+Um Ctrl-C durante o treinamento o interrompe em uma fronteira entre iterações, como em [`novomodelo.Study.train`](#novomodelostudytrain), com ou sem `on_iteration`: `run` grava as saídas do treinamento e o checkpoint da política, pula a simulação configurada, que [`simulation/metadata.json`](/reference/output/metadata/#simulationmetadatajson) registra com `status` `"partial"`, e então levanta `KeyboardInterrupt`. Uma parada solicitada por `on_iteration` mantém a simulação.
 
 Uma parada solicitada por `on_iteration` registra `convergence.termination_reason` como `"graceful_shutdown"` em `training/metadata.json`, a menos que os critérios de parada ou o limite de iterações também a tenham encerrado nessa iteração; veja [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson).
 
@@ -1023,6 +1024,7 @@ O dict em `RunResult["simulation"]` e o valor de retorno de `novomodelo.Study.si
 | --- | --- | --- |
 | `n_scenarios` | `int` | O número de cenários da simulação. |
 | `completed` | `int` | O número de cenários concluídos. |
+| `failed` | `int` | O número de cenários cujos resultados não puderam ser gravados, como `scenarios.failed` em [`simulation/metadata.json`](/reference/output/metadata/#simulationmetadatajson) os conta. |
 
 ### `novomodelo._types.StochasticSummary`
 
