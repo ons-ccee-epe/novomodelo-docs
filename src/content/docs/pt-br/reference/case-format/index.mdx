@@ -17,8 +17,7 @@ my_case/
 ├── config.json                              # Configuração do solver (obrigatório)
 ├── penalties.json                           # Penalidades padrão globais (obrigatório)
 ├── stages.json                              # Sequência de estágios e grafo da política (obrigatório)
-├── initial_conditions.json                  # Armazenamento dos reservatórios no início do estudo (obrigatório)
-├── post_study_stages.json                   # Calendário da fronteira pós-estudo + limites térmicos (opcional)
+├── boundary_conditions.json                 # Armazenamento inicial e dados de contorno por usina (obrigatório)
 ├── system/
 │   ├── buses.json                           # Barramentos elétricos (obrigatório)
 │   ├── lines.json                           # Linhas de transmissão (opcional)
@@ -58,6 +57,7 @@ my_case/
     ├── generic_constraint_bounds.parquet    # Limites das restrições genéricas (opcional)
     ├── generic_parameters.json              # Parâmetros nomeados para expressões de restrições (opcional)
     ├── penalty_overrides_bus.parquet        # Sobrescritas de penalidades de barramentos por estágio (opcional)
+    ├── penalty_overrides_bus_deficit.parquet # Profundidades de déficit de barramentos por estágio ou patamar (opcional)
     ├── penalty_overrides_line.parquet       # Sobrescritas de penalidades de linhas por estágio (opcional)
     ├── penalty_overrides_hydro.parquet      # Sobrescritas de penalidades hidrelétricas por estágio (opcional)
     └── penalty_overrides_ncs.parquet        # Sobrescritas de penalidades das NCS por estágio (opcional)
@@ -72,8 +72,7 @@ my_case/
 | `config.json`                                   | JSON    | Sim      | [Formato do caso](#configjson)                                                                     | Configuração do solver                                                                  |
 | `penalties.json`                                | JSON    | Sim      | [Arquivos de penalidades](/reference/case-format/penalties/#penaltiesjson)                         | Penalidades padrão globais                                                              |
 | `stages.json`                                   | JSON    | Sim      | [Arquivos de estágios](/reference/case-format/stages/#stagesjson)                                  | Sequência de estágios e grafo da política (policy graph)                                |
-| `initial_conditions.json`                       | JSON    | Sim      | [Arquivos de condições iniciais](/reference/case-format/initial-conditions/#initial_conditionsjson) | Armazenamento inicial dos reservatórios                                                 |
-| `post_study_stages.json`                        | JSON    | Não      | [Arquivos de estágios](/reference/case-format/stages/#post_study_stagesjson)                       | Calendário da fronteira pós-estudo e limites de entrega por usina termelétrica          |
+| `boundary_conditions.json`                      | JSON    | Sim      | [Arquivos de condições de contorno](/reference/case-format/boundary-conditions/#boundary_conditionsjson) | Armazenamento inicial dos reservatórios e dados de contorno por usina |
 | `system/buses.json`                             | JSON    | Sim      | [Arquivos das entidades do sistema](/reference/case-format/system/#systembusesjson)                 | Cadastro de barramentos elétricos                                                       |
 | `system/lines.json`                             | JSON    | Não      | [Arquivos das entidades do sistema](/reference/case-format/system/#systemlinesjson)                 | Cadastro de linhas de transmissão                                                       |
 | `system/hydros.json`                            | JSON    | Sim      | [Arquivos de usinas hidrelétricas](/reference/case-format/hydros/#systemhydrosjson)                | Cadastro de usinas hidrelétricas                                                        |
@@ -110,6 +109,7 @@ my_case/
 | `constraints/generic_constraint_bounds.parquet` | Parquet | Não      | [Arquivos de restrições](/reference/case-format/constraints/#constraintsgeneric_constraint_boundsparquet) | Limites do lado direito (RHS) das restrições genéricas                           |
 | `constraints/generic_parameters.json`           | JSON    | Não      | [Arquivos de restrições](/reference/case-format/constraints/#constraintsgeneric_parametersjson)    | Parâmetros nomeados para expressões de restrições                                       |
 | `constraints/penalty_overrides_bus.parquet`     | Parquet | Não      | [Arquivos de penalidades](/reference/case-format/penalties/#constraintspenalty_overrides_busparquet) | Custo de excesso dos barramentos variável por estágio                                 |
+| `constraints/penalty_overrides_bus_deficit.parquet` | Parquet | Não | [Arquivos de penalidades](/reference/case-format/penalties/#constraintspenalty_overrides_bus_deficitparquet) | Profundidades dos segmentos de déficit dos barramentos por estágio ou patamar |
 | `constraints/penalty_overrides_line.parquet`    | Parquet | Não      | [Arquivos de penalidades](/reference/case-format/penalties/#constraintspenalty_overrides_lineparquet) | Custo de intercâmbio das linhas variável por estágio                                 |
 | `constraints/penalty_overrides_hydro.parquet`   | Parquet | Não      | [Arquivos de penalidades](/reference/case-format/penalties/#constraintspenalty_overrides_hydroparquet) | Custos de penalidade hidrelétricos variáveis por estágio                             |
 | `constraints/penalty_overrides_ncs.parquet`     | Parquet | Não      | [Arquivos de penalidades](/reference/case-format/penalties/#constraintspenalty_overrides_ncsparquet) | Custo de corte de geração (curtailment) das NCS variável por estágio                 |
@@ -143,9 +143,10 @@ my_case/
   | `Float64` | `pa.float64()` | `pl.Float64` | `float64`                              |
   | `Date32`  | `pa.date32()`  | `pl.Date`    | objetos `datetime.date` (dtype object) |
 
-- **Compressão.** Os arquivos Parquet de entrada devem estar sem compressão ou com compressão zstd; Snappy, gzip e LZ4 são rejeitados na
-  carga (`Parquet error: Disabled feature at compile time: snap` para Snappy). O `pq.write_table` do pyarrow e o
-  `DataFrame.to_parquet` do pandas gravam em Snappy por padrão; portanto, passe `compression="zstd"`; o `write_parquet` do polars já usa zstd por padrão.
+- **Compressão.** Os arquivos Parquet de entrada podem estar sem compressão ou com compressão zstd, Snappy, gzip ou LZ4 (`LZ4` e
+  `LZ4_RAW`); assim, os arquivos em Snappy que o `pq.write_table` do pyarrow e o `DataFrame.to_parquet` do pandas gravam por
+  padrão são lidos como estão. Brotli e LZO são rejeitados na carga (`Parquet error: Disabled feature at compile time: brotli`
+  para Brotli). O Novo Modelo grava as próprias saídas em zstd.
 - **`$schema`.** Todo arquivo JSON aceita uma chave opcional `$schema` do tipo string para validação no editor; seu valor não é
   verificado. Os
   exemplos apontam para os esquemas da versão mais recente documentada do novomodelo (`https://docs.modelossetoreletrico.org.br/schemas/<name>.schema.json`,

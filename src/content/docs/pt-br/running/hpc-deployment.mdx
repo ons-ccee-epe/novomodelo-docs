@@ -19,15 +19,15 @@ e vá direto para [Próximos passos](#veja-tambem).
 O Novo Modelo paraleliza em dois níveis, que se combinam:
 
 - **MPI entre processos (ranks)** — distribui o lote de cenários da simulação forward e os
-  estados visitados da simulação backward entre processos, tipicamente um rank por nó. Esta
-  é a única forma de escalar além de uma única máquina.
+  estados visitados da simulação backward entre processos, um rank por nó ou um por
+  domínio NUMA de um nó. Esta é a única forma de escalar além de uma única máquina.
 - **Threads rayon dentro de um rank** — resolve subproblemas de PL concorrentemente dentro de
   cada rank. Controlado por `--threads`.
 
 O modelo paralelo — como o trabalho é particionado entre ranks e threads, quais
 operações coletivas interligam os ranks, as regras de threads e a memória e o acesso ao
 caso — está resumido em
-[Aceleradores de desempenho — Modelo de execução paralela](/running/performance/#modelo-de-execucao-paralela);
+[Desempenho e ajuste — Modelo de execução paralela](/running/performance/#modelo-de-execucao-paralela);
 os detalhes internos do escalonador e da comunicação estão no
 [README do `novomodelo-sddp`](https://github.com/ons-ccee-epe/novomodelo/blob/main/crates/novomodelo-sddp/README.md).
 Esta página é a contraparte operacional: como compilar e lançar a execução.
@@ -117,21 +117,14 @@ também não altera os resultados. Uma compilação com `-C target-feature` ou
 selecionar cortes diferentes, igualmente válidos, de modo que seus resultados podem diferir dos
 das compilações oficiais.
 
-:::note[Topologia NUMA]
-`novomodelo-cli` não tem um recurso `numa` próprio; a extensão NUMA do ferrompi é um
-recurso do crate `novomodelo-comm` (`numa = ["mpi", "ferrompi/numa"]`). Ative-o
-por meio da dependência:
-
-```bash
-cargo build --release --features mpi,novomodelo-comm/numa -p novomodelo-cli
-```
-
-Com ele ativado, a topologia também inclui os metadados do job SLURM (ID do job, lista
-de nós, CPUs por tarefa): o bloco `Execution` do cabeçalho da execução exibe uma linha `SLURM:` e
-`distribution.slurm_job_id` em `training/metadata.json` /
-`simulation/metadata.json` é preenchido. Ele é opcional e desativado por padrão. O
-arquivo pré-compilado `novomodelo-mpi` é compilado sem esse recurso, de modo que suas execuções não exibem
-a linha `SLURM:` nem gravam `distribution.slurm_job_id`.
+:::note[Metadados do job SLURM]
+Uma execução MPI dentro de um job SLURM lê os metadados do job (ID do job, lista de
+nós, CPUs por tarefa) para a sua topologia de execução, em toda compilação com o recurso
+`mpi`, incluindo o arquivo pré-compilado `novomodelo-mpi`: o bloco `Execution` do
+cabeçalho da execução exibe uma linha `SLURM:`, e `distribution.slurm_job_id` em
+`training/metadata.json` / `simulation/metadata.json` é preenchido. O recurso `numa`
+do crate `novomodelo-comm` é um alias de `mpi` (`numa = ["mpi"]`), de modo que
+nomeá-lo, como em `--features mpi,novomodelo-comm/numa`, produz o mesmo binário.
 :::
 
 ---
@@ -257,8 +250,8 @@ em vários nós (um travamento na barreira KVS com vários proxies). Permaneça 
 
 ## Execução sob SLURM
 
-Em um cluster SLURM, o `srun` é o lançador: ele posiciona os ranks, associa-os a
-núcleos e (via PMIx) inicializa o MPI. Como `--comm-backend` tem como padrão
+Em um cluster SLURM, o `srun` é o lançador: ele posiciona os ranks nos nós e,
+via PMIx, inicializa o MPI. Como `--comm-backend` tem como padrão
 `auto`, o Novo Modelo detecta o lançamento por `srun` e seleciona o backend MPI
 automaticamente.
 
@@ -279,22 +272,60 @@ srun --mpi=pmix --nodes=4 --ntasks-per-node=1 --cpus-per-task=96 --exclusive \
 ```
 
 Neste comando, `--threads 96` corresponde a `--cpus-per-task=96`, de modo que o pool rayon de cada rank
-tem uma thread por núcleo alocado. `--exclusive` dá a cada rank um
-nó inteiro, sem outros usuários concorrendo por núcleos ou por largura de banda de memória. Os `4`
+tem uma thread por núcleo alocado. `--exclusive` dá ao job nós
+inteiros, sem outro job concorrendo por núcleos ou por largura de banda de memória. Os `4`
 nós e os `96` núcleos são ilustrativos: ajuste-os à alocação de que seu job
 precisa.
 
+### Um rank por domínio NUMA
+
+Um nó com vários domínios NUMA, como um nó de dois soquetes, executa mais rápido com
+um rank por domínio, com as threads de cada rank associadas aos núcleos do domínio, do que com
+um único rank ocupando o nó inteiro:
+[Ranks por nó e posicionamento NUMA](/running/performance/#ranks-por-no-e-posicionamento-numa)
+traz a diferença medida e o motivo. O `lscpu` lista os domínios de um nó e
+seus núcleos em `NUMA node(s)`.
+
+O SLURM numera os ranks de cada nó a partir de `0` em `SLURM_LOCALID`, e o Linux
+numera os domínios NUMA a partir de `0` em `/sys/devices/system/node`. Com tantos
+ranks por nó quanto domínios NUMA, um script intermediário (wrapper) pode associar cada rank ao domínio
+de mesmo número local. Salve-o como `numa-bind.sh` em `<shared-path>` e torne-o
+executável (`chmod +x`):
+
+```bash
+#!/bin/bash
+# Executa o comando nos núcleos do domínio NUMA $SLURM_LOCALID deste nó.
+exec taskset -c "$(< "/sys/devices/system/node/node$SLURM_LOCALID/cpulist")" "$@"
+```
+
+Em nós com dois domínios NUMA de 96 núcleos cada, o lançamento executa dois ranks por
+nó por meio do wrapper:
+
+```bash
+srun --mpi=pmix --nodes=4 --ntasks-per-node=2 --cpus-per-task=96 --exclusive \
+    --cpu-bind=none <shared-path>/numa-bind.sh \
+    <shared-path>/novomodelo-mpi run <case-dir> --threads 96
+```
+
+`--cpu-bind=none` deixa a associação a cargo do wrapper, e o `taskset` associa o
+rank e todas as threads que ele cria. O Linux aloca uma página no domínio do núcleo
+que a grava primeiro, de modo que os dados de um rank associado ficam na memória do seu domínio.
+A etapa 4 de [Verificação da configuração](#verificacao-da-configuracao) verifica a associação.
+
 ### Script de lote
 
-Um job de produção encapsula esse lançamento em um script `sbatch`. Substitua os
-marcadores e defina o número de nós, os núcleos por tarefa e o limite de tempo para sua
-carga de trabalho:
+Um job de produção encapsula o lançamento em um script `sbatch`. O script abaixo executa
+dois ranks por nó por meio do wrapper `numa-bind.sh` de
+[Um rank por domínio NUMA](#um-rank-por-dominio-numa); para um rank por nó,
+defina `--ntasks-per-node=1` e os núcleos do nó em `--cpus-per-task`, e retire
+`--cpu-bind=none` e o wrapper da linha do `srun`. Substitua os marcadores
+e defina o número de nós, os núcleos por tarefa e o limite de tempo para sua carga de trabalho:
 
 ```bash
 #!/bin/bash
 #SBATCH --job-name=novomodelo-mpi
 #SBATCH --nodes=4
-#SBATCH --ntasks-per-node=1
+#SBATCH --ntasks-per-node=2
 #SBATCH --cpus-per-task=96
 #SBATCH --exclusive
 #SBATCH --output=novomodelo_%j.out
@@ -304,19 +335,25 @@ carga de trabalho:
 
 MPICH_PREFIX=/opt/mpich
 NOVOMODELO_MPI="<shared-path>/novomodelo-mpi"
+NUMA_BIND="<shared-path>/numa-bind.sh"
 
 export PATH="$MPICH_PREFIX/bin:$PATH"
 export LD_LIBRARY_PATH="$MPICH_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
-srun --mpi=pmix "$NOVOMODELO_MPI" run "$1" --threads "$SLURM_CPUS_PER_TASK"
+srun --mpi=pmix --ntasks-per-node="$SLURM_NTASKS_PER_NODE" \
+    --cpus-per-task="$SLURM_CPUS_PER_TASK" --cpu-bind=none "$NUMA_BIND" \
+    "$NOVOMODELO_MPI" run "$1" --threads "$SLURM_CPUS_PER_TASK"
 ```
+
+O script repassa o layout ao `srun` explicitamente: o Slurm 22.05 a 23.02 não
+repassa ao `srun` o `--cpus-per-task` das linhas `#SBATCH`.
 
 `novomodelo_%j.out` recebe o relatório da execução (o cabeçalho, os blocos de preparação, uma
 linha de progresso por iteração e por atualização da simulação, e os resumos), e
 `novomodelo_%j.err`, os avisos e erros. Apenas o rank 0 imprime avisos, e
 cada rank imprime os seus próprios erros.
 
-Referencie o binário por um **caminho absoluto**. O `sbatch` executa o script no
+Referencie o binário e o wrapper por um **caminho absoluto**. O `sbatch` executa o script no
 diretório a partir do qual o job foi submetido, de modo que `./novomodelo-mpi` só funciona se você por acaso executar
 o `sbatch` a partir do diretório que contém o binário.
 
@@ -334,11 +371,10 @@ sbatch <shared-path>/run-novomodelo.sh <case-dir>
 | `--mpi=pmix`                 | Inicialização de processos via PMIx (recomendado; veja a dica abaixo) |
 | `--mpi=pmi2`                 | Inicialização via PMI-2. Exige um MPICH compilado com suporte a PMI-2; a compilação `--with-pmi=pmix` acima não o tem |
 | `--nodes=N`                  | Número de nós                                                 |
-| `--ntasks-per-node=N`        | Ranks MPI por nó (`1` para o mapeamento de um rank por nó)    |
+| `--ntasks-per-node=N`        | Ranks MPI por nó: `1`, ou um por domínio NUMA                 |
 | `--cpus-per-task=T`          | Núcleos por rank — passe o mesmo valor para `--threads`       |
-| `--exclusive`                | Dá a cada rank um nó inteiro                                  |
-| `--cpu-bind=cores`           | Fixa as threads de cada rank em núcleos específicos           |
-| `--mem-bind=local`           | Aloca memória do nó NUMA mais próximo dos núcleos associados  |
+| `--exclusive`                | Dá ao job nós inteiros                                        |
+| `--cpu-bind=none`            | Deixa a associação a cargo do `numa-bind.sh`, que associa cada rank aos núcleos do seu domínio NUMA |
 
 :::tip[Prefira `--mpi=pmix`]
 Compatibilize o lançador com a forma como o MPICH foi compilado. A compilação recomendada
@@ -351,27 +387,34 @@ Verifique o que o seu cluster oferece com `srun --mpi=list`.
 
 ## Dimensionamento e escalabilidade
 
-Não há dados de escalabilidade medidos publicados, de modo que estas regras relacionam ranks, threads,
-simulações forward e memória entre si, em vez de indicar números de nós ou de núcleos;
-[Aceleradores de desempenho — Modelo de execução paralela](/running/performance/#modelo-de-execucao-paralela)
-reúne os fatos que as fundamentam.
+Estas regras relacionam ranks, threads, simulações forward e memória entre si, em vez
+de indicar números de nós ou de núcleos;
+[Desempenho e ajuste](/running/performance/#layout-de-execucao) reúne as
+medições e os fatos que as fundamentam.
 
-1. Execute um rank por nó, com `--threads` igual aos núcleos alocados ao rank
-   (`--cpus-per-task`). Cada resolução de PL é executada em uma thread, de modo que um rank resolve no
-   máximo `--threads` PLs simultaneamente.
+1. Execute um rank por domínio NUMA de um nó, associado aos núcleos do domínio como em
+   [Um rank por domínio NUMA](#um-rank-por-dominio-numa), e um rank por nó
+   em um nó com um único domínio. Defina `--threads` com os núcleos alocados ao
+   rank (`--cpus-per-task`). Cada resolução de PL é executada em uma thread, de modo que um rank resolve
+   no máximo `--threads` PLs simultaneamente.
 2. Execute todos os ranks com o mesmo `--threads`. Com uma simulação forward amostrada, a
    execução é interrompida com erro quando os ranks diferem em `--threads`.
-3. Com o método `sampled`, defina `training.selection.forward_passes` e
-   `simulation.selection.num_scenarios` com pelo menos o número de ranks vezes
-   `--threads`, e como múltiplo desse valor para obter parcelas iguais. Uma contagem que não seja múltipla é executada e grava as mesmas saídas que em um único processo; os ranks e workers com menos trajetórias aguardam os demais. As trajetórias e
-   os cenários são divididos entre os ranks e, depois, entre os workers de cada rank, e um
-   worker sem trabalho fica ocioso.
+3. Com o método `sampled`, dimensione os workers (o número de ranks vezes
+   `--threads`) de acordo com o `training.selection.forward_passes` e o
+   `simulation.selection.num_scenarios` do caso; com uma
+   [`simulation.selection`](/running/configuration/#simulationselection) `replay`,
+   dimensione-os pelo tamanho da biblioteca, o número de janelas históricas ou de
+   cenários externos, no lugar de `num_scenarios`. As trajetórias e os cenários são divididos
+   entre os ranks e, depois, entre os workers de cada rank, de modo que um worker além da
+   contagem fica ocioso e, quando a contagem não é múltipla do número de workers, os
+   workers com menos trajetórias aguardam os demais. Em ambos os casos, a execução
+   grava as mesmas saídas que em um único processo.
 4. Dimensione a memória de cada nó para a cópia completa, por um rank, do caso, da árvore
-   de aberturas, do conjunto de cortes e dos modelos-base dos estágios. Cada rank mantém sua própria cópia, de modo que
-   cada rank adicional em um nó acrescenta outra, e o conjunto de cortes cresce com o
-   orçamento de iterações e com o número de simulações forward.
-5. Antes de acrescentar ranks ou threads, leia o `Time split` impresso e a tabela de parâmetros de ajuste em
-   [Aceleradores de desempenho — Diagnóstico de desempenho](/running/performance/#diagnostico-de-desempenho).
+   de aberturas, do conjunto de cortes e dos modelos-base dos estágios, vezes os ranks do nó. Cada
+   rank mantém sua própria cópia, de modo que dois ranks por nó precisam do dobro da memória de um,
+   e o conjunto de cortes cresce com o orçamento de iterações e com o número de simulações forward.
+5. Antes de acrescentar ranks ou threads, leia o `Time split` impresso e a tabela de
+   [Desempenho e ajuste — Diagnóstico de desempenho](/running/performance/#diagnostico-de-desempenho).
    A avaliação do limite inferior é executada serialmente no rank 0 e, com uma simulação forward
    amostrada, todos os ranks aguardam a troca de cortes por estágio, de modo que nenhuma das duas
    diminui com mais ranks ou threads.
@@ -425,7 +468,7 @@ head: "Nó principal · leve, sempre ligado\nsubmissão + controlador SLURM" {
   shape: rectangle
 }
 
-fleet: "Fila de computação (partição SLURM)\nN × nós de computação · escalados sob demanda\n1 rank × T threads por nó" {
+fleet: "Fila de computação (partição SLURM)\nN × nós de computação · escalados sob demanda\nR ranks × T threads por nó" {
   shape: rectangle
   style.multiple: true
 }
@@ -454,9 +497,12 @@ Os componentes:
   e `--with-device=ch4:ofi`, o netmod OFI seleciona automaticamente o provedor EFA em
   instâncias com EFA habilitado. Para diagnósticos no nível da rede ou substituição de
   provedor, consulte a documentação do AWS EFA e da libfabric.
-- **Instâncias.** A fila de computação do exemplo usa nós `c7a.48xlarge` com
-  o mapeamento de um rank por nó × `--threads=$SLURM_CPUS_PER_TASK`; instâncias menores
-  otimizadas para computação funcionam da mesma forma.
+- **Instâncias.** A fila de computação do exemplo usa nós `c8a.48xlarge` de dois
+  soquetes e 192 núcleos, com um rank por soquete
+  (`--ntasks-per-node=2`, `--cpus-per-task=96` e
+  `--threads=$SLURM_CPUS_PER_TASK`) associado como em
+  [Um rank por domínio NUMA](#um-rank-por-dominio-numa); instâncias menores
+  otimizadas para computação funcionam da mesma forma, com um rank por domínio NUMA.
 - **Armazenamento (FSx).** O diretório do caso, os checkpoints e os resultados exportados ficam
   no sistema de arquivos compartilhado FSx. O caminho crítico de cada resolução do Novo Modelo mantém seu conjunto de trabalho
   em memória (sua disciplina de alocação está documentada no
@@ -467,7 +513,7 @@ Os componentes:
 
 A submissão é o mesmo `sbatch <shared-path>/run-novomodelo.sh <case-dir>` mostrado acima:
 o nó principal enfileira o job, o ParallelCluster liga os nós de computação da
-partição de destino, `srun --mpi=pmix` lança um rank por nó, e os nós
+partição de destino, `srun --mpi=pmix` lança os ranks, e os nós
 são desligados quando a fila se esvazia.
 
 ---
@@ -532,7 +578,7 @@ vale para um conjunto de critérios de parada sem `time_limit`: uma parada por t
 cujos resultados não têm garantia de igualdade. O enunciado completo está em
 [Determinismo e rastreabilidade](/math/determinism-guarantees/).
 
-Verifique sua configuração em três etapas. Cada etapa detecta uma falha diferente.
+Verifique sua configuração com as etapas abaixo. Cada etapa detecta uma falha diferente.
 
 1. **O binário tem suporte a MPI.** Isso verifica apenas a compilação, não a
    interligação em tempo de execução:
@@ -567,11 +613,25 @@ Verifique sua configuração em três etapas. Cada etapa detecta uma falha difer
    os ranks recaíram em singletons. Veja
    [Solução de problemas](#solucao-de-problemas).
 
+4. **Cada rank é executado no seu próprio domínio NUMA.** Com o layout de
+   [Um rank por domínio NUMA](#um-rank-por-dominio-numa), imprima os núcleos em que cada
+   rank pode ser executado:
+
+   ```bash
+   srun --nodes=2 --ntasks-per-node=2 --cpus-per-task=96 --exclusive \
+       --cpu-bind=none --label <shared-path>/numa-bind.sh \
+       grep Cpus_allowed_list /proc/self/status
+   ```
+
+   Cada rank imprime uma linha, prefixada com o seu número. Os dois ranks de um
+   nó devem listar núcleos diferentes, cada um os núcleos de um domínio NUMA conforme o
+   `lscpu` os lista. Um rank que lista todos os núcleos do nó é executado sem associação.
+
 ---
 
 ## Veja também
 
-- [Aceleradores de desempenho](/running/performance/#modelo-de-execucao-paralela) — o modelo de execução paralela que o MPI aciona
+- [Desempenho e ajuste](/running/performance/#layout-de-execucao) — o efeito medido de cada layout de execução, e o modelo de execução paralela que o MPI aciona
 - [Executando estudos](/running/running-studies/#backend-de-comunicacao) — a flag `--comm-backend` e o uso de threads em um único nó
 - [Referência da CLI](/reference/cli-reference/) — referência completa de flags e subcomandos
 - [Determinismo e rastreabilidade](/math/determinism-guarantees/) — a garantia de reprodutibilidade por binário

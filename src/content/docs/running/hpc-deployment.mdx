@@ -19,15 +19,15 @@ and skip to [Next Steps](#see-also).
 Novomodelo parallelises on two levels, and they compose:
 
 - **MPI across ranks** — distributes the forward-pass scenario batch and the
-  backward-pass trial points across processes, typically one rank per node. This
-  is the only way to scale past a single machine.
+  backward-pass trial points across processes, one rank per node or one per
+  NUMA domain of a node. This is the only way to scale past a single machine.
 - **rayon threads within a rank** — solves LP subproblems concurrently inside
   each rank. Controlled by `--threads`.
 
 The parallel model — how work is partitioned across ranks and threads, which
 collectives tie the ranks together, the thread rules, and memory and case
 access — is summarised in
-[Performance Accelerators — Parallel Execution Model](/en/running/performance/#parallel-execution-model);
+[Performance and Tuning — Parallel Execution Model](/en/running/performance/#parallel-execution-model);
 the scheduler and communication internals live in the
 [`novomodelo-sddp` README](https://github.com/ons-ccee-epe/novomodelo/blob/main/crates/novomodelo-sddp/README.md).
 This page is the operational counterpart: how to build and launch it.
@@ -117,21 +117,15 @@ does not change the results either. A build given `-C target-feature` or
 select different, equally valid cuts, so its results can differ from those of
 the release builds.
 
-:::note[NUMA topology]
-`novomodelo-cli` has no `numa` feature of its own; the ferrompi NUMA extension is a
-feature of the `novomodelo-comm` crate (`numa = ["mpi", "ferrompi/numa"]`). Enable it
-through the dependency:
-
-```bash
-cargo build --release --features mpi,novomodelo-comm/numa -p novomodelo-cli
-```
-
-With it on, the topology also carries the SLURM job metadata (job ID, node
-list, CPUs per task): the `Execution` block of the run banner prints a `SLURM:` line and
-`distribution.slurm_job_id` in `training/metadata.json` /
-`simulation/metadata.json` is populated. It is optional and off by default. The
-pre-built `novomodelo-mpi` archive is built without this feature, so its runs print
-no `SLURM:` line and write no `distribution.slurm_job_id`.
+:::note[SLURM job metadata]
+An MPI run inside a SLURM job reads the job metadata (job ID, node list, CPUs per
+task) into its execution topology, in every build with the `mpi` feature, the
+pre-built `novomodelo-mpi` archive included: the `Execution` block of the run
+banner prints a `SLURM:` line, and `distribution.slurm_job_id` in
+`training/metadata.json` / `simulation/metadata.json` is populated. The
+`novomodelo-comm` crate's `numa` feature is an alias of `mpi`
+(`numa = ["mpi"]`), so naming it, as in `--features mpi,novomodelo-comm/numa`,
+builds the same binary.
 :::
 
 ---
@@ -257,8 +251,8 @@ MPICH **4.3.0** introduced a PMI2 client regression that deadlocks multi-node
 
 ## Running under SLURM
 
-On a SLURM cluster, `srun` is the launcher: it places the ranks, binds them to
-cores, and (via PMIx) initialises MPI. Because `--comm-backend` defaults to
+On a SLURM cluster, `srun` is the launcher: it places the ranks on the nodes
+and, through PMIx, initialises MPI. Because `--comm-backend` defaults to
 `auto`, Novomodelo detects the `srun` launch and selects the MPI backend
 automatically.
 
@@ -279,22 +273,60 @@ srun --mpi=pmix --nodes=4 --ntasks-per-node=1 --cpus-per-task=96 --exclusive \
 ```
 
 In this command `--threads 96` matches `--cpus-per-task=96`, so each rank's
-rayon pool has one thread per allocated core. `--exclusive` gives each rank a
-whole node with no co-tenants competing for cores or memory bandwidth. The `4`
+rayon pool has one thread per allocated core. `--exclusive` gives the job
+whole nodes, with no other job competing for cores or memory bandwidth. The `4`
 nodes and the `96` cores are illustrative: set them to the allocation your job
 needs.
 
+### One rank per NUMA domain
+
+A node with several NUMA domains, such as a two-socket node, runs faster with
+one rank per domain, each rank's threads bound to the domain's cores, than with
+one rank spanning the node:
+[Ranks per Node and NUMA Placement](/en/running/performance/#ranks-per-node-and-numa-placement)
+gives the measured difference and the reason. `lscpu` lists the domains of a
+node and their cores under `NUMA node(s)`.
+
+SLURM numbers the ranks of each node from `0` in `SLURM_LOCALID`, and Linux
+numbers the NUMA domains from `0` under `/sys/devices/system/node`. With as
+many ranks per node as NUMA domains, a wrapper can bind each rank to the domain
+with its local number. Save it as `numa-bind.sh` in `<shared-path>` and make it
+executable (`chmod +x`):
+
+```bash
+#!/bin/bash
+# Run the command on the cores of NUMA domain $SLURM_LOCALID of this node.
+exec taskset -c "$(< "/sys/devices/system/node/node$SLURM_LOCALID/cpulist")" "$@"
+```
+
+On nodes with two NUMA domains of 96 cores each, the launch runs two ranks per
+node through the wrapper:
+
+```bash
+srun --mpi=pmix --nodes=4 --ntasks-per-node=2 --cpus-per-task=96 --exclusive \
+    --cpu-bind=none <shared-path>/numa-bind.sh \
+    <shared-path>/novomodelo-mpi run <case-dir> --threads 96
+```
+
+`--cpu-bind=none` leaves the binding to the wrapper, and `taskset` binds the
+rank and every thread it starts. Linux allocates a page in the domain of the core
+that first writes it, so a bound rank's data stays in its domain's memory.
+Step 4 of [Verifying your setup](#verifying-your-setup) checks the binding.
+
 ### Batch script
 
-A production job wraps that launch in an `sbatch` script. Replace the
-placeholders and set the node count, cores per task and time limit for your
-workload:
+A production job wraps the launch in an `sbatch` script. The script below runs
+two ranks per node through the `numa-bind.sh` wrapper of
+[One rank per NUMA domain](#one-rank-per-numa-domain); for one rank per node,
+set `--ntasks-per-node=1` and the node's cores in `--cpus-per-task`, and drop
+`--cpu-bind=none` and the wrapper from the `srun` line. Replace the placeholders
+and set the node count, cores per task and time limit for your workload:
 
 ```bash
 #!/bin/bash
 #SBATCH --job-name=novomodelo-mpi
 #SBATCH --nodes=4
-#SBATCH --ntasks-per-node=1
+#SBATCH --ntasks-per-node=2
 #SBATCH --cpus-per-task=96
 #SBATCH --exclusive
 #SBATCH --output=novomodelo_%j.out
@@ -304,21 +336,27 @@ workload:
 
 MPICH_PREFIX=/opt/mpich
 NOVOMODELO_MPI="<shared-path>/novomodelo-mpi"
+NUMA_BIND="<shared-path>/numa-bind.sh"
 
 export PATH="$MPICH_PREFIX/bin:$PATH"
 export LD_LIBRARY_PATH="$MPICH_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 
-srun --mpi=pmix "$NOVOMODELO_MPI" run "$1" --threads "$SLURM_CPUS_PER_TASK"
+srun --mpi=pmix --ntasks-per-node="$SLURM_NTASKS_PER_NODE" \
+    --cpus-per-task="$SLURM_CPUS_PER_TASK" --cpu-bind=none "$NUMA_BIND" \
+    "$NOVOMODELO_MPI" run "$1" --threads "$SLURM_CPUS_PER_TASK"
 ```
+
+The script passes the layout to `srun` explicitly: Slurm 22.05 to 23.02 do not
+pass the `--cpus-per-task` of the `#SBATCH` lines on to `srun`.
 
 `novomodelo_%j.out` receives the run report (the banner, the setup blocks, one
 progress line per iteration and per simulation update, and the summaries), and
 `novomodelo_%j.err` the warnings and errors. Only rank 0 prints warnings, and
 every rank prints its own errors.
 
-Refer to the binary by an **absolute path**. `sbatch` runs the script in the
-directory you submitted from, so `./novomodelo-mpi` works only if you happen to run
-`sbatch` from the directory that holds the binary.
+Refer to the binary and the wrapper by an **absolute path**. `sbatch` runs the
+script in the directory you submitted from, so `./novomodelo-mpi` works only if you
+happen to run `sbatch` from the directory that holds the binary.
 
 Save the script as `run-novomodelo.sh` in `<shared-path>`, next to `novomodelo-mpi`. Submit
 it with the case directory as its argument:
@@ -334,11 +372,10 @@ sbatch <shared-path>/run-novomodelo.sh <case-dir>
 | `--mpi=pmix`                 | PMIx process startup (recommended; see the tip below)         |
 | `--mpi=pmi2`                 | PMI-2 startup. It needs an MPICH built with PMI-2 support; the `--with-pmi=pmix` build above has none |
 | `--nodes=N`                  | Number of nodes                                               |
-| `--ntasks-per-node=N`        | MPI ranks per node (`1` for the one-rank-per-node mapping)    |
+| `--ntasks-per-node=N`        | MPI ranks per node: `1`, or one per NUMA domain               |
 | `--cpus-per-task=T`          | Cores per rank — pass the same value to `--threads`           |
-| `--exclusive`                | Give each rank a whole node                                   |
-| `--cpu-bind=cores`           | Pin each rank's threads to specific cores                     |
-| `--mem-bind=local`           | Allocate memory from the NUMA node closest to the bound cores |
+| `--exclusive`                | Give the job whole nodes                                      |
+| `--cpu-bind=none`            | Leave the binding to `numa-bind.sh`, which binds each rank to its NUMA domain's cores |
 
 :::tip[Prefer `--mpi=pmix`]
 Match the launcher to how MPICH was built. The recommended
@@ -351,27 +388,34 @@ Check what your cluster offers with `srun --mpi=list`.
 
 ## Sizing and scaling
 
-No measured scaling data is published, so these rules relate ranks, threads,
-forward passes and memory to one another instead of giving node or core counts;
-[Performance Accelerators — Parallel Execution Model](/en/running/performance/#parallel-execution-model)
-holds the facts behind them.
+These rules relate ranks, threads, forward passes and memory to one another
+instead of giving node or core counts;
+[Performance and Tuning](/en/running/performance/#execution-layout) holds the
+measurements and the facts behind them.
 
-1. Run one rank per node, with `--threads` equal to the cores allocated to the rank
-   (`--cpus-per-task`). Each LP solve runs on one thread, so a rank solves at
-   most `--threads` LPs at a time.
+1. Run one rank per NUMA domain of a node, bound to the domain's cores as in
+   [One rank per NUMA domain](#one-rank-per-numa-domain), and one rank per node
+   on a node with a single domain. Set `--threads` to the cores allocated to the
+   rank (`--cpus-per-task`). Each LP solve runs on one thread, so a rank solves
+   at most `--threads` LPs at a time.
 2. Run every rank with the same `--threads`. Under a sampled forward pass, the
    run stops with an error when ranks differ in `--threads`.
-3. Under the `sampled` method, set `training.selection.forward_passes` and
-   `simulation.selection.num_scenarios` to at least the rank count times
-   `--threads`, and to a multiple of it for equal shares. A count that is not a multiple runs and writes the same outputs as on one process; the ranks and workers with fewer trajectories wait for the others. Trajectories and
-   scenarios are split over the ranks and then over each rank's workers, and a
-   worker left without work idles.
+3. Under the `sampled` method, size the workers (the rank count times
+   `--threads`) to the case's `training.selection.forward_passes` and
+   `simulation.selection.num_scenarios`; under a `replay`
+   [`simulation.selection`](/en/running/configuration/#simulationselection),
+   size them to the library size, the number of historical windows or external
+   scenarios, in place of `num_scenarios`. Trajectories and scenarios are split
+   over the ranks and then over each rank's workers, so a worker beyond the
+   count idles, and when the count is not a multiple of the workers, the
+   workers with fewer trajectories wait for the others. Either way the run
+   writes the same outputs as on one process.
 4. Size each node's memory for one rank's full copy of the case, the opening
-   tree, the cut pool and the stage templates. Each rank holds its own copy, so
-   each extra rank on a node adds another, and the cut pool scales with the
-   iteration budget and the forward passes.
-5. Before adding ranks or threads, read the printed `Time split` and the knob table in
-   [Performance Accelerators — Diagnosing Performance](/en/running/performance/#diagnosing-performance).
+   tree, the cut pool and the stage templates, times the ranks on the node. Each
+   rank holds its own copy, so two ranks per node need twice the memory of one,
+   and the cut pool scales with the iteration budget and the forward passes.
+5. Before adding ranks or threads, read the printed `Time split` and the table in
+   [Performance and Tuning — Diagnosing Performance](/en/running/performance/#diagnosing-performance).
    The lower-bound evaluation runs serially on rank 0, and under a sampled
    forward pass every rank waits on the per-stage cut exchange, so neither
    shrinks with more ranks or threads.
@@ -425,7 +469,7 @@ head: "Head node · light, always-on\nsubmit + SLURM controller" {
   shape: rectangle
 }
 
-fleet: "Compute queue (SLURM partition)\nN × compute nodes · scaled on demand\n1 rank × T threads per node" {
+fleet: "Compute queue (SLURM partition)\nN × compute nodes · scaled on demand\nR ranks × T threads per node" {
   shape: rectangle
   style.multiple: true
 }
@@ -454,9 +498,12 @@ The moving parts:
   and `--with-device=ch4:ofi`, the OFI netmod selects the EFA provider on
   EFA-enabled instances automatically. For fabric-level diagnostics or provider
   overrides, consult the AWS EFA and libfabric documentation.
-- **Instances.** The compute queue in the example uses `c7a.48xlarge` nodes with
-  the one-rank-per-node × `--threads=$SLURM_CPUS_PER_TASK` mapping; smaller
-  compute-optimised instances work the same way.
+- **Instances.** The compute queue in the example uses two-socket
+  `c8a.48xlarge` nodes of 192 cores, with one rank per socket
+  (`--ntasks-per-node=2`, `--cpus-per-task=96` and
+  `--threads=$SLURM_CPUS_PER_TASK`) bound as in
+  [One rank per NUMA domain](#one-rank-per-numa-domain); smaller
+  compute-optimised instances work the same way, with one rank per NUMA domain.
 - **Storage (FSx).** The case directory, checkpoints, and exported results live
   on the shared FSx filesystem. Novomodelo's per-solve hot path holds its working set
   in memory (its allocation discipline is documented in the
@@ -467,8 +514,8 @@ The moving parts:
 
 Submission is the same `sbatch <shared-path>/run-novomodelo.sh <case-dir>` shown above:
 the head node queues the job, ParallelCluster powers up the compute nodes in the
-target partition, `srun --mpi=pmix` launches one rank per node, and the nodes
-scale back down when the queue drains.
+target partition, `srun --mpi=pmix` launches the ranks, and the nodes scale back
+down when the queue drains.
 
 ---
 
@@ -532,7 +579,7 @@ holds for a stopping-rule set without `time_limit`: a wall-clock or signal stop 
 whose results are not promised equal. The full statement is in
 [Determinism & Provenance](/en/math/determinism-guarantees/).
 
-Check your setup in three steps. Each step catches a different failure.
+Check your setup with the steps below. Each step catches a different failure.
 
 1. **The binary is MPI-enabled.** This only checks the build, not the runtime
    wiring:
@@ -567,11 +614,25 @@ Check your setup in three steps. Each step catches a different failure.
    the ranks fell back to singletons. See
    [Troubleshooting](#troubleshooting).
 
+4. **Each rank runs on its own NUMA domain.** With the layout of
+   [One rank per NUMA domain](#one-rank-per-numa-domain), print the cores each
+   rank may run on:
+
+   ```bash
+   srun --nodes=2 --ntasks-per-node=2 --cpus-per-task=96 --exclusive \
+       --cpu-bind=none --label <shared-path>/numa-bind.sh \
+       grep Cpus_allowed_list /proc/self/status
+   ```
+
+   Each rank prints one line, prefixed with its rank number. The two ranks of a
+   node must list different cores, each the cores of one NUMA domain as
+   `lscpu` lists them. A rank that lists every core of the node runs unbound.
+
 ---
 
 ## See Also
 
-- [Performance Accelerators](/en/running/performance/#parallel-execution-model) — the parallel-execution model MPI drives
+- [Performance and Tuning](/en/running/performance/#execution-layout) — the measured effect of each execution layout, and the parallel-execution model MPI drives
 - [Running Studies](/en/running/running-studies/#communication-backend) — the `--comm-backend` flag and single-node threading
 - [CLI Reference](/en/reference/cli-reference/) — complete flag and subcommand reference
 - [Determinism & Provenance](/en/math/determinism-guarantees/) — the per-binary reproducibility guarantee

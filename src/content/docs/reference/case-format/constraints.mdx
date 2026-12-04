@@ -55,7 +55,7 @@ Stage-varying operational bound overrides for hydro plants.
 | `max_turbined_m3s`     | Float64          | No       | —       | m³/s  | Maximum turbined flow (m³/s). Caps every bus's share, and, on a plant whose unit groups sit on several buses, the plant's total where it is below the sum of the buses' capacities |
 | `min_storage_hm3`      | Float64          | No       | —       | hm³   | Minimum reservoir storage (hm³)                                                                                                                                                                                                                                                                                                                                        |
 | `max_storage_hm3`      | Float64          | No       | —       | hm³   | Maximum reservoir storage (hm³)                                                                                                                                                                                                                                                                                                                                        |
-| `min_outflow_m3s`      | Float64          | No       | —       | m³/s  | Minimum total outflow (m³/s)                                                                                                                                                                                                                                                                                                                                           |
+| `min_outflow_m3s`      | Float64          | No       | —       | m³/s  | Minimum total outflow (m³/s). At a stage where the hydro is PreFilling it has no effect, and a positive value is reported as a [`ModelQuality`](/en/reference/error-codes/#modelquality) warning                                                                                                                                                                                                                                                                                                                                           |
 | `max_outflow_m3s`      | Float64          | No       | —       | m³/s  | Maximum total outflow (m³/s)                                                                                                                                                                                                                                                                                                                                           |
 | `min_generation_mw`    | Float64          | No       | —       | MW    | Plant-level minimum generation (MW). Where it exceeds the sum of the unit groups' resolved minima, it binds on the plant's total generation, a shortfall charged once at the plant's penalty; a lower value leaves the groups' minima binding, and setup warns about it. It is dropped, not charged, where the plant cannot produce, for example at a block where it has no [turbine capacity](/en/math/hydro-production-models#plants-and-cells-without-turbine-capacity) ([Plant Minimum and Maximum](/en/math/lp-formulation#plant-minimum-and-maximum)) |
 | `max_generation_mw`    | Float64          | No       | —       | MW    | Maximum generation (MW). Caps every bus's share, and, on a plant whose unit groups sit on several buses, the plant's total where it is below the sum of the buses' capacities |
@@ -241,6 +241,13 @@ constraints are added.
       "name": "cap_ant_t1",
       "expression": "anticipated_decision(2)",
       "slack": { "enabled": false }
+    },
+    {
+      "id": 2,
+      "name": "peak_import",
+      "expression": "line_flow(source_bus=3, target_bus=0) <= 0.2 * bus_load_value(0)",
+      "active_when": "bus_load_value(0) > 40",
+      "slack": { "enabled": true, "penalty": 1000.0, "penalty_basis": "per_hour" }
     }
   ],
   "expressions": [
@@ -258,7 +265,8 @@ constraints are added.
 | ----------------------------- | -------------- | ----------- | ------- | ----- | ---------------------------------------------------------------------------------------------------------------------- |
 | `constraints[].id`            | integer        | Yes         | —       | —     | Constraint identifier. Must be unique within the file.                                                                 |
 | `constraints[].name`          | string         | Yes         | —       | —     | Short name used in reports and log output.                                                                             |
-| `constraints[].expression`    | string         | Yes         | —       | —     | Arithmetic expression over variable references, numbers and `@name` references, linear in the variables (see below).  |
+| `constraints[].expression`    | string         | Yes         | —       | —     | Arithmetic expression over variable references, numbers, `@name` references, scenario data and `if()`, linear in the variables (see below). Without a relational operator, its constant and data part shifts the endpoints of `generic_constraint_bounds.parquet`. |
+| `constraints[].active_when`   | string \| null | No          | —       | —     | Condition over data that decides at each solve whether the constraint holds; where it is false, the row is open. Absent means the constraint holds wherever the activation grid has a row. See [`active_when` conditions](/en/reference/generic-constraints/#active_when-conditions). |
 | `constraints[].description`   | string \| null | No          | —       | —     | Optional human-readable description.                                                                                   |
 | `constraints[].slack`         | object         | Yes         | —       | —     | Slack variable configuration: `enabled`, `penalty` and `penalty_basis`.                                                |
 | `constraints[].slack.enabled` | boolean        | Yes         | —       | —     | Whether a slack variable is allowed.                                                                                   |
@@ -271,7 +279,7 @@ constraints are added.
 | --------------------------- | -------------- | -------- | ------- | ----- | ------------------------------------------------------------------------------------------------------- |
 | `expressions`               | array          | No       | —       | —     | Named linear expressions shared by every constraint and referenced by `@name`. Absent means none.       |
 | `expressions[].name`        | string         | Yes      | —       | —     | Name bound to the expression. Must be unique in the file and distinct from every scalar-parameter name. |
-| `expressions[].expression`  | string         | Yes      | —       | —     | Linear expression that `name` stands for, written in the same grammar as `constraints[].expression` with no relational operator; it must read at least one LP variable. |
+| `expressions[].expression`  | string         | Yes      | —       | —     | Linear expression that `name` stands for, written in the same grammar as `constraints[].expression` with no relational operator. A body that reads no LP variable is data. |
 | `expressions[].description` | string \| null | No       | —       | —     | Optional human-readable description.                                                                    |
 
 The `expression` grammar, the variables it can name, named expressions (`@name`) and how a
@@ -279,6 +287,8 @@ constraint's shape follows from its bounds are specified in
 [Generic Constraints](/en/reference/generic-constraints/):
 [Expression grammar](/en/reference/generic-constraints/#expression-grammar),
 [Variable catalog](/en/reference/generic-constraints/#variable-catalog),
+[Scenario data and `if()`](/en/reference/generic-constraints/#scenario-data-and-if),
+[`active_when` conditions](/en/reference/generic-constraints/#active_when-conditions),
 [The `@name` grammar](/en/reference/generic-constraints/#the-name-grammar),
 [Interval and shape derivation](/en/reference/generic-constraints/#interval-and-shape-derivation).
 
@@ -293,7 +303,8 @@ constraints declared in `constraints/generic_constraints.json`. This table
 **is** the activation grid: a constraint is active at a given `(stage[,
 block])` if and only if a row exists for it here, regardless of whether that
 row supplies any bound value itself (an inline affine remainder can supply the
-value instead — see below).
+value instead — see below). An `active_when` condition then decides at each
+solve whether a row of the grid holds.
 
 | Name            | Type               | Required | Default | Units | Description                                                                               |
 | --------------- | ------------------ | -------- | ------- | ----- | ----------------------------------------------------------------------------------------- |
@@ -349,7 +360,7 @@ by `@name`.
 | `scalar_parameters[].computed_spec.tag`      | string         | Yes         | —       | —     | One of `"equivalent_productivity"`, `"accumulated_productivity"`, `"reference_volume"`, `"reference_turbine"`, `"min_storage"`, `"max_storage"`, `"specific_productivity"`, `"integrated_equivalent_productivity"`, `"integrated_accumulated_productivity"`, `"max_stored_energy"`, `"integrated_equivalent_productivity_mwh_per_hm3"`, `"integrated_accumulated_productivity_mwh_per_hm3"`, `"max_stored_energy_mwh"`. See the `computed_spec` tag values table below. |
 | `scalar_parameters[].computed_spec.hydro_id` | integer        | Yes         | —       | —     | Hydro plant ID.                                                                                                                                                                                                                                                                                                                     |
 | `scalar_parameters[].block_values`           | array \| null  | Conditional | —       | —     | Array of `[stage_id, block_id, value]` triples. Required for `per_stage_block`; each `(stage_id, block_id)` pair within an entry must be unique.                                                                                                                                                                                    |
-| `scalar_parameters[].expression`             | string \| null | Conditional | —       | —     | Arithmetic formula over numbers and other scalar parameters (`@name`), with no LP variable, named expression or relational operator. Required for `expression`.                                                                                                                                                                      |
+| `scalar_parameters[].expression`             | string \| null | Conditional | —       | —     | Arithmetic formula over numbers and other scalar parameters (`@name`), with no LP variable, named expression, scenario data, plant capacity, `if()` or relational operator. Required for `expression`.                                                                                                                                                                      |
 
 **`computed_spec` tag values:**
 

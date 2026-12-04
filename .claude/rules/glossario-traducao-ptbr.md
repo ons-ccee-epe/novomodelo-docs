@@ -154,6 +154,7 @@ Objetivo: texto técnico natural em português do Brasil, com a terminologia do 
 | run / study | execução / estudo |
 | configuration (software) | configuração |
 | HPC / cluster / rank / thread | HPC / cluster / processo (rank MPI) / thread |
+| performance tuning | ajuste de desempenho; fora desse sentido, "ajuste" traduz fit |
 | seed (RNG) | semente |
 | determinism | determinismo |
 | worked example | exemplo resolvido |

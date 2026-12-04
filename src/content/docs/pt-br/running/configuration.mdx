@@ -43,7 +43,7 @@ Todas as chaves de `config.json` até o segundo nível, com seu tipo e valor pad
 | `training.scenario_source`                   | object \| null  | Não      | `null`       | —     | Fonte de ruído da simulação forward por classe; `null` usa `in_sample` para todas as classes. Veja [`training.scenario_source`](#trainingscenario_source). |
 | `simulation`                                 | object          | Não      | `{}`         | —     | Controla a fase de simulação pós-treinamento. Veja [`simulation`](#simulation).                                                                    |
 | `simulation.enabled`                         | boolean         | Não      | `false`      | —     | Executa a fase de simulação após o treinamento. Veja [`simulation`](#simulation).                                                                  |
-| `simulation.selection`                       | object \| null  | Não      | `null`       | —     | Método de seleção de cenários da fase de simulação; `null` resolve para 2000 cenários amostrados. Veja [`simulation.selection`](#simulationselection). |
+| `simulation.selection`                       | object \| null  | Não      | `null`       | —     | Método de seleção de cenários da fase de simulação, `sampled`, `enumerated` ou `replay`; `null` resolve para 2000 cenários amostrados. Veja [`simulation.selection`](#simulationselection). |
 | `simulation.io_channel_capacity`             | integer         | Não      | `64`         | —     | Capacidade da fila entre os trabalhadores da simulação e o gravador de saída. Veja [`simulation`](#simulation).                                     |
 | `simulation.solver`                          | object \| null  | Não      | `null`       | —     | Perfil do solver da fase de simulação; `null` mantém o perfil embutido. Veja [Campos do perfil do solver](#campos-do-perfil-do-solver).                 |
 | `simulation.scenario_source`                 | object \| null  | Não      | `null`       | —     | Fonte de cenários da fase de simulação; `null` reutiliza `training.scenario_source`. Veja [`simulation.scenario_source`](#simulationscenario_source). |
@@ -320,6 +320,8 @@ Para quando a melhoria relativa do limite inferior fica abaixo de um limiar (est
 
 O critério não pode ser acionado antes que `iterations` limites tenham sido registrados; uma execução retomada continua a série de limites inferiores de seu checkpoint, e uma partida a quente (warm-start) começa com a série vazia. Com `tolerance` positivo, uma janela de `1` compara o limite com ele mesmo e é acionada na primeira iteração.
 
+`iterations` deve ser pelo menos `1`, e `tolerance` um número finito de pelo menos `0`. Qualquer outro valor é rejeitado na validação da configuração: `novomodelo validate` o informa como [`ConfigValidationError`](/reference/error-codes/#configvalidationerror), e `novomodelo run` imprime a mesma mensagem e termina com `1`.
+
 #### `gap`
 
 Para quando o limite superior exato se aproxima do limite inferior dentro da
@@ -342,7 +344,16 @@ sem nenhum dos dois campos é rejeitado na validação da configuração:
 `novomodelo run` imprime a mesma mensagem e termina com `1`. Quando ambos estão presentes, os
 dois ramos se combinam por **disjunção** — o treinamento para assim que
 qualquer um dos ramos é satisfeito, não necessariamente ambos. O próprio gap é
-`max(0, upper_bound − lower_bound)`.
+`max(0, upper_bound − lower_bound)` enquanto o limite inferior excede o limite
+superior em no máximo `1e-7 · max(1, |lower_bound|)`, o ruído de ponto flutuante de
+um gap fechado. Um cruzamento maior não satisfaz nenhuma das tolerâncias, de modo que o
+critério não encerra o treinamento por ele, e `novomodelo run` registra uma linha `WARN`
+no stderr na primeira iteração com esse cruzamento
+([Critérios de parada §5](/math/stopping-rules#5-parada-por-gap-recomendada)):
+
+```text
+WARN iteration {iteration}: the lower bound ({lower_bound}) is above the upper bound ({upper_bound}) by more than numerical noise, so the `gap` stopping rule does not stop training at this crossing; later crossings are not reported
+```
 
 **Admissibilidade** — o critério `gap` só é aceito quando ambas as condições valem:
 
@@ -389,7 +400,7 @@ se combinam:
 
 ### `training.parallelism`
 
-Agrupa os parâmetros de escalonamento dos trabalhadores, que preservam o resultado e determinam como o trabalho da simulação backward é distribuído entre os trabalhadores, ao lado dos campos de semântica do algoritmo na raiz de `training`.
+Agrupa os parâmetros que determinam como o trabalho da simulação backward é distribuído entre os trabalhadores. O conjunto de cortes e o limite inferior do treinamento não dependem do número de trabalhadores nem da ordem em que os trabalhadores assumem as unidades de trabalho. O escalonador e o tamanho do bloco definem como as aberturas de cada estado visitado encadeiam o aproveitamento de base, de modo que, como os demais [parâmetros do estudo que alteram o tempo](/running/performance/#parametros-do-estudo-que-alteram-o-tempo), alterar qualquer um deles pode alterar os resultados, além do tempo.
 
 `backward_scheduler` define como as unidades de trabalho da simulação backward são assumidas pelos trabalhadores. É discriminado por `method`; fornecer um campo que não pertence ao método selecionado é um erro de carga (`deny_unknown_fields`), e não uma chave ignorada silenciosamente.
 
@@ -413,7 +424,7 @@ Agrupa os parâmetros de escalonamento dos trabalhadores, que preservam o result
 Dentro de um estágio, os blocos de aberturas são assumidos **do mais difícil para o mais fácil**: os blocos são classificados pelo custo médio, em pivôs do simplex, da iteração anterior por `(stage, block)`, em ordem decrescente (empates resolvidos pelo índice de bloco crescente; a primeira iteração, e qualquer bloco sem dados anteriores, ficam por último). Essa ordem de atribuição altera apenas qual trabalhador processa qual bloco, e quando — ela é **neutra quanto ao resultado**: o conjunto de cortes produzido e o limite inferior do treinamento são idênticos aos da atribuição em ordem canônica.
 
 :::caution[Interação com o método dinâmico]
-Se o [método de seleção `dynamic`](#trainingcut_selection) estiver definido (`cut_selection.selection.method = "dynamic"`), o escalonador `by_node` recai no escalonamento `by_scenario` a partir do `start_iteration` desse método (padrão `2`), de modo que `by_node` deixa de ter efeito a partir desse ponto. Nenhum aviso é emitido. O método **não** é o padrão — esta ressalva só se aplica quando ele está definido. Veja [Aceleradores de desempenho](/running/performance/) para o ajuste detalhado de `by_node`.
+Se o [método de seleção `dynamic`](#trainingcut_selection) estiver definido (`cut_selection.selection.method = "dynamic"`), o escalonador `by_node` recai no escalonamento `by_scenario` a partir do `start_iteration` desse método (padrão `2`), de modo que `by_node` deixa de ter efeito a partir desse ponto. Nenhum aviso é emitido. O método **não** é o padrão — esta ressalva só se aplica quando ele está definido. [Escalonamento por nó](/running/performance/#escalonamento-por-no) descreve como o `by_node` divide e encadeia o trabalho da simulação backward.
 :::
 
 Exemplo — padrão (`by_scenario`; nenhum bloco `parallelism` necessário):
@@ -451,7 +462,7 @@ Controla o processo de gestão de linhas do conjunto de linhas de cada estágio.
 processo tem até duas etapas: um método de seleção e um limite, por estágio, de linhas
 ativas. Desativar uma linha a remove dos PLs do estágio e a mantém no conjunto.
 Para uma explicação detalhada de cada etapa, veja
-[Aceleradores de desempenho](/running/performance/#processo-de-gerenciamento-de-cortes) e, para os próprios métodos de seleção, [Gerenciamento de cortes](/math/cut-management/).
+[Desempenho e ajuste — Processo de gerenciamento de cortes](/running/performance/#processo-de-gerenciamento-de-cortes) e, para os próprios métodos de seleção, [Gerenciamento de cortes](/math/cut-management/).
 
 O bloco tem dois parâmetros sempre ativos no nível superior, mais um subobjeto `selection`
 que escolhe o método e contém apenas os parâmetros desse método.
@@ -682,7 +693,7 @@ Controla a fase opcional de simulação pós-treinamento.
 | Campo       | Tipo    | Padrão  | Descrição                                                                                                                                                                   |
 | ----------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`   | boolean | `false` | Habilita a fase de simulação após o treinamento.                                                                                                                            |
-| `selection` | object \| null | `null`  | Método de seleção de cenários da fase de simulação — `sampled{num_scenarios}` ou `enumerated{}` (veja [`simulation.selection`](#simulationselection) abaixo). Se ausente, resolve para uma contagem amostrada de `2000`. |
+| `selection` | object \| null | `null`  | Método de seleção de cenários da fase de simulação — `sampled{num_scenarios}`, `enumerated{}` ou `replay{}` (veja [`simulation.selection`](#simulationselection) abaixo). Se ausente, resolve para uma contagem amostrada de `2000`. |
 | `io_channel_capacity` | integer | `64` | Capacidade da fila entre os trabalhadores da simulação e o gravador de saída; `0` se comporta como `1`. |
 | `solver` | object \| null   | `null` | Perfil do solver da fase de simulação, com os mesmos campos de um perfil de fase de `training.solver` (veja [`training.solver`](#trainingsolver)). Se ausente, mantém o perfil embutido da fase. |
 | `scenario_source` | object \| null   | `null` | Fonte de cenários da fase de simulação; se ausente, reutiliza `training.scenario_source` (veja [`simulation.scenario_source`](#simulationscenario_source)). |
@@ -712,15 +723,16 @@ linhas de `policy.boundary`; defina `"active"` ou use o método `level1`.
 ### `simulation.selection`
 
 Define quantas trajetórias a simulação pós-treinamento executa, ou se
-ela percorre todos os caminhos do grafo da política em vez de amostrar. É discriminado
+ela percorre todos os caminhos do grafo da política ou cada membro das
+bibliotecas de cenários em vez de amostrar. É discriminado
 internamente por `method`, espelhando [`training.selection`](#trainingselection)
 acima. Ao contrário de `training.selection`, este campo é **opcional**: a ausência de
 `simulation.selection` resolve para uma contagem amostrada de `2000`.
 
 | Campo           | Tipo    | Obrigatório        | Descrição                                                                                                         |
 | --------------- | ------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `method`        | string  | Sim (se presente)  | Um de `"sampled"`, `"enumerated"`.                                                                                |
-| `num_scenarios` | integer | apenas `sampled`   | Número de cenários independentes de simulação Monte Carlo a avaliar. Rejeitado com `"enumerated"`.              |
+| `method`        | string  | Sim (se presente)  | Um de `"sampled"`, `"enumerated"`, `"replay"`.                                                                              |
+| `num_scenarios` | integer | apenas `sampled`   | Número de cenários independentes de simulação Monte Carlo a avaliar. Rejeitado com `"enumerated"` e `"replay"`.              |
 
 Quando `simulation.enabled` é `false`, ou a contagem amostrada `num_scenarios`
 resolve para `0`, a fase de simulação é inteiramente pulada.
@@ -729,6 +741,23 @@ Com `enumerated`, as classes leem a abertura do nó como em
 [`training.selection`](#trainingselection): uma classe que não a lê sorteia
 sua própria realização. A exigência de abertura única de
 [`training.selection`](#trainingselection) também se aplica aqui. Quando exatamente um entre treinamento e simulação é `enumerated`, `novomodelo run` registra um aviso na preparação indicando a estatística que falta à outra fase: com treinamento enumerado e simulação amostrada, o limite inferior exato está disponível, mas as estatísticas ponderadas da simulação censitária (census simulation) não. O aviso é apenas informativo e a execução prossegue; defina ambas as seleções como `enumerated` para uma simulação censitária.
+
+Com `replay`, a simulação executa um cenário por membro das suas bibliotecas
+de cenários: o conjunto de janelas de uma classe de afluência `historical`, em
+ordem crescente de ano, e os cenários de uma classe `external`, em ordem de
+`scenario_id`. O cenário `s` lê o membro `s` de cada biblioteca em todos os seus
+estágios, no lugar do sorteio por hash com reposição de `sampled`, de modo que
+cada membro é simulado uma vez. Cada classe lê a biblioteca do seu esquema de
+simulação: a biblioteca do treinamento quando a simulação usa o esquema do
+treinamento para a classe e, caso contrário, uma construída para a simulação. O
+número de cenários é o tamanho da biblioteca, de modo que toda classe com
+biblioteca precisa ter o mesmo número de membros. Uma classe com esquema
+`in_sample` ou `out_of_sample` sorteia como em `sampled`, e um nó do grafo da
+política que aponta para a coluna de realizações externas do seu estágio usa
+essa coluna. Com a simulação habilitada, a montagem do estudo recusa `replay`
+quando nenhuma classe da simulação tem esquema `historical` ou `external` ou
+quando as bibliotecas diferem em tamanho
+([`StudySetupError`](/reference/error-codes/#studysetuperror)).
 
 Exemplo:
 
@@ -835,9 +864,11 @@ no balanço hídrico da usina:
 - `"truncation_with_penalty"` -- qualquer quantidade de 0 a `max(-inflow, 0)`, precificada
   como em `"penalty"`.
 
-Com `"truncation"` e `"truncation_with_penalty"`, o limite inferior pode exceder
-o limite superior, e um critério de parada [`gap`](#gap) (admitido apenas com seleção forward
-enumerada) pode então indicar uma convergência que não ocorreu.
+Com `"truncation"` e `"truncation_with_penalty"`, não há garantia de que o limite
+inferior permaneça abaixo do valor ótimo, e ele pode exceder o limite superior. Um
+critério de parada [`gap`](#gap) (admitido apenas com seleção forward enumerada) não
+para nesse cruzamento, mas um gap que se fecha sobre um limite inferior acima do valor
+ótimo não certifica a otimalidade.
 
 A saída da simulação informa a vazão incremental como `incremental_inflow_m3s`
 e a folga como `inflow_nonnegativity_slack_m3s`
@@ -1061,25 +1092,52 @@ só é reconciliada quando a execução treina, de modo que um caso com o treina
     "reconciled": true,
     "storage": { "copy": 44, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 0 },
     "inflow_lag": { "copy": 44, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 0 },
-    "transit_bucket": { "copy": 6, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 0 },
-    "anticipated": { "copy": 3, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 1 },
+    "transit_bucket": { "copy": 0, "fan_out": 1, "straddling": 0, "filled_from_storage": 1, "default_zero": 0, "dropped_source": 0 },
+    "anticipated": { "copy": 0, "fan_out": 3, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 1 },
     "anticipated_coverage": { "source_interval_count": 4 },
     "other_identity": { "copy": 0, "fan_out": 0, "straddling": 0, "filled_from_storage": 0, "default_zero": 0, "dropped_source": 0 },
     "dropped_source_slots": [
       { "family": "anticipated", "entity_id": 17, "subindex": 0, "interval": ["2028-01-01", "2028-02-01"], "reference_date": null }
     ],
     "straddling_slots": [],
-    "filled_from_storage_slots": [],
+    "filled_from_storage_slots": [
+      { "family": "transit-bucket", "entity_id": 9, "subindex": 1, "interval": ["2027-12-01", "2028-01-01"], "reference_date": null }
+    ],
     "par_order_differences": [],
-    "destination_inflow_scheme": "in_sample"
+    "destination_inflow_scheme": "in_sample",
+    "transit_bucket_mapping": [
+      {
+        "target": { "family": "transit-bucket", "entity_id": 4, "subindex": 1, "interval": ["2027-12-01", "2028-01-01"], "reference_date": null },
+        "resolution": "fan_out",
+        "sources": [
+          { "slot": { "family": "transit-bucket", "entity_id": 4, "subindex": 1, "interval": ["2027-12-01", "2028-01-01"], "reference_date": null }, "weight": 1.0 }
+        ]
+      },
+      {
+        "target": { "family": "transit-bucket", "entity_id": 9, "subindex": 1, "interval": ["2027-12-01", "2028-01-01"], "reference_date": null },
+        "resolution": "filled_from_storage",
+        "sources": [
+          { "slot": { "family": "storage", "entity_id": 9, "subindex": 0, "interval": null, "reference_date": null }, "weight": 1.0 }
+        ]
+      }
+    ]
   }
 }
 ```
 
+Uma execução que treina com `policy.boundary` grava o mesmo `boundary_date` e o mesmo
+`report` em
+[`training/boundary_reconciliation.json`](/reference/output/metadata/#trainingboundary_reconciliationjson).
+
 Aqui, uma posição de compromisso antecipado que a origem precificou (usina `17`, com entrega
 em janeiro de 2028) não é modelada por este estudo; por isso, é descartada e contabilizada
 em `anticipated.dropped_source`; com `strict: true`, esse mesmo descarte faria a
-carga ser rejeitada. A origem e o estudo ajustam as mesmas ordens PAR, por isso
+carga ser rejeitada.
+A política de origem não precifica água em trânsito para a usina `9`; por isso a parcela
+de água em trânsito da usina `9` assume o coeficiente de armazenamento da usina `9` na
+origem (`filled_from_storage`); a
+[referência de campos](/reference/output/metadata/#trainingboundary_reconciliationjson)
+lista todas as resoluções. A origem e o estudo ajustam as mesmas ordens PAR, por isso
 `par_order_differences` está vazio, e `destination_inflow_scheme` indica o esquema de
 amostragem de afluências do treinamento do estudo.
 
@@ -1198,7 +1256,7 @@ Cada receita é um trecho de `config.json` que se mescla a um caso: uma chave do
 
 Treine com simulação forward enumerada e pare quando o gap exato se fechar. `relative_tolerance` é um percentual: `0.01` para com gap de 0,01%. A entrada `iteration_limit` encerra a execução se o gap não se fechar antes; uma simulação amostrada após o treinamento registra um aviso informativo na preparação ([`simulation.selection`](#simulationselection)). O critério [`gap`](#gap) só é admitido com seleção `enumerated` e a mesma medida de risco em todos os estágios (o padrão `expectation` atende), e todo estágio declara uma única abertura (`num_openings: 1` em `stages.json`), porque a seleção enumerada o exige ([`training.selection`](#trainingselection)).
 
-{/* capture: novomodelo validate case (exit 0); novomodelo run case --output <dir> (exit 0) | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: 1dtoy + config.json training.selection and training.stopping_rules as below, stages[].num_openings: 1 on every stage */}
+{/* capture: novomodelo validate case (exit 0); novomodelo run case --output <dir> (exit 0) | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: 1dtoy + config.json training.selection and training.stopping_rules as below, stages[].num_openings: 1 on every stage */}
 
 ```json
 {
@@ -1216,7 +1274,7 @@ Treine com simulação forward enumerada e pare quando o gap exato se fechar. `r
 
 Limite uma execução pelo tempo de relógio. Com o [`stopping_mode`](#trainingstopping_mode) padrão (`"any"`), o treinamento para no primeiro critério satisfeito; portanto, combine [`time_limit`](#time_limit) com um `iteration_limit` acima do que o tempo permite: o treinamento nunca ultrapassa o maior `iteration_limit` do conjunto.
 
-{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: 1dtoy + config.json training.stopping_rules as below (one iteration_limit entry, replacing the case's 128) */}
+{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: 1dtoy + config.json training.stopping_rules as below (one iteration_limit entry, replacing the case's 128) */}
 
 ```json
 {
@@ -1233,7 +1291,7 @@ Limite uma execução pelo tempo de relógio. Com o [`stopping_mode`](#trainings
 
 Treine com ruído dentro da amostra e simule com afluência fora da amostra. A `simulation.scenario_source.seed` (77) conduz os sorteios fora da amostra da simulação ([Resolução das sementes](#resolucao-das-sementes)). Os campos de `simulation.scenario_source` estão listados em [`simulation.scenario_source`](#simulationscenario_source).
 
-{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: 1dtoy + config.json training.selection, training.stopping_rules, training.scenario_source and simulation as below */}
+{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: 1dtoy + config.json training.selection, training.stopping_rules, training.scenario_source and simulation as below */}
 
 ```json
 {

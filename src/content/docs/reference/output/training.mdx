@@ -147,7 +147,7 @@ selection, add no rows; their retries appear only in `lp_retries` and
 | `iteration`   | UInt32 | No       | —     | Training iteration number (1-based).                                                                                                                                                                                                           |
 | `phase`       | Utf8   | No       | —     | Algorithm phase: `"backward"` or `"lower_bound"`.                                                                                                                                                                                              |
 | `stage_id`    | Int32  | Yes      | —     | Declared stage id (from `stages.json`) on `backward` rows; `null` on `lower_bound` rows.                                                                                                                                                       |
-| `retry_level` | UInt32 | No       | —     | Retry escalation level: `0` to `11` under HiGHS; the CLP backend records no per-level counts, so a CLP run writes no rows. See the [Solver Safeguards](/en/running/performance/#solver-safeguards) section of the Performance Accelerators guide. |
+| `retry_level` | UInt32 | No       | —     | Retry escalation level, in each backend's own numbering: `0` to `11` under HiGHS and `0` to `4` under CLP. See the [Solver Safeguards](/en/running/performance/#solver-safeguards) section of the Performance and Tuning guide.                 |
 | `count`       | UInt64 | No       | —     | Number of LP solves recovered at this level. Counts are not summed across ranks or workers.                                                                                                                                                    |
 
 ---
@@ -367,7 +367,7 @@ readers that do not hard-code column names.
 | `file`        | string | No       | —     | Label of the output schema this column belongs to (e.g. `"hydros"`, `"costs"`); not a file path. The label table lists the files for each label.              |
 | `column`      | string | No       | —     | Exact column name as it appears in the Parquet file.                                                                                                          |
 | `type`        | string | No       | —     | Lowercase column type token: `i8`, `i32`, `i64`, `u32`, `u64`, `f64`, `bool`, `string`, `date32`, or `unknown`.                                               |
-| `unit`        | string | No       | —     | Physical unit, spelled in ASCII: `""` for dimensionless, code, boolean and id columns, or one of `$`, `$/MWh`, `$/hm3`, `%`, `MW`, `MW/(m3/s)`, `MWh`, `hm3`, `m3/s`, `ms`; `varies` when the unit depends on the row (`generic_violations.slack_value`). |
+| `unit`        | string | No       | —     | Physical unit, spelled in ASCII: `""` for dimensionless, code, boolean and id columns, or one of `$`, `$/MWh`, `$/hm3`, `%`, `MW`, `MW/(m3/s)`, `MWh`, `hm3`, `m3/s`, `ms`; `varies` when the unit depends on the row (`generic_violations.slack_value`, `generic_activation.bound_lower`, `generic_activation.bound_upper`). |
 | `description` | string | No       | —     | Short description of the column's meaning.                                                                                                                    |
 | `nullable`    | string | No       | —     | `"true"` or `"false"`.                                                                                                                                        |
 
@@ -387,7 +387,10 @@ The table below maps each `file` label to its output file or directory.
 | `inflow_lags`               | `simulation/inflow_lags/`                                                                      |
 | `in_transit`                | `simulation/in_transit/`                                                                       |
 | `transit_seed`              | `simulation/transit_seed/`                                                                     |
+| `anticipated_lanes`         | `simulation/anticipated_lanes/`                                                                |
+| `fixed_delivery`            | `anticipated/fixed_deliveries.parquet`                                                         |
 | `generic_violations`        | `simulation/violations/generic/`                                                               |
+| `generic_activation`        | `simulation/generic_activation/`                                                               |
 | `paths`                     | `simulation/paths.parquet`                                                                     |
 | `scenario_summary`          | `simulation/scenario_summary.parquet`                                                          |
 | `convergence`               | `training/convergence.parquet`                                                                 |
@@ -396,8 +399,8 @@ The table below maps each `file` label to its output file or directory.
 | `solver_iterations`         | `training/solver/iterations.parquet` and `simulation/solver/iterations.parquet`                |
 | `retry_histogram`           | `training/solver/retry_histogram.parquet` and `simulation/solver/retry_histogram.parquet`      |
 
-`variables.csv` has no rows for `simulation/anticipated_lanes/`,
-`anticipated/fixed_deliveries.parquet`, `generic_constraints/resolved_echo.parquet`,
+`variables.csv` has no rows for `generic_constraints/rows.parquet`,
+`generic_constraints/terms.parquet`, `generic_constraints/data_reads.parquet`,
 `training/dictionaries/bounds.parquet`, or the Parquet files under `hydro_models/`
 and `stochastic/`.
 

@@ -43,9 +43,9 @@ The history serves four roles:
   of [`estimation.history_years`](/en/running/configuration/#estimation) when it is set.
   The range restricts no other role.
 - **Derived inflow-lag seed.** The default-seeding record from which Novomodelo derives the
-  PAR lag chain and the mid-period accumulator, layered under the `recent_observations`
-  conditioning of `initial_conditions.json` wherever the two cover the same date
-  (see [`initial_conditions.json`](/en/reference/case-format/initial-conditions/#initial_conditionsjson)).
+  PAR lag chain and the mid-period accumulator, layered under the `hydros[].recent_inflows`
+  conditioning of `boundary_conditions.json` wherever the two cover the same date
+  (see [`boundary_conditions.json`](/en/reference/case-format/boundary-conditions/#boundary_conditionsjson)).
 - **Replay windows.** The windows of the `historical` scheme (see
   [Historical Window Pool](/en/math/scenario-generation/#historical-window-pool)).
 - **Historical-residual openings.** The windows of the `historical_residuals` method (see
@@ -439,6 +439,18 @@ per-path use of the file.
 - **Groups.** A group lists at least one entity. Within a profile an `id` value appears in at most one group, and once
   in it, whatever its `type`: an `inflow` group and a `load` group that both list id `0` are rejected (the message ends
   `groups must be disjoint`). Kind: `StochasticPreparationError`.
+
+A group whose entities only partly carry noise (a bus that carries no load noise, for example) correlates only the
+members that do, through the principal submatrix of its matrix over them
+([Scenario Generation §2.1](/en/math/scenario-generation/#21-correlated-noise-generation)). `novomodelo validate` and
+`novomodelo run` log one warning on stderr that names every such group:
+
+```text
+WARN correlation group(s) {groups} resolve only part of their entities; only their resolved entities are correlated
+```
+
+Each entry of `{groups}` reads `'{group}' of profile '{profile}' ({class} id(s) [{ids}] carry no noise)`, where `{ids}`
+are the ids of the members that carry no noise.
 
 ---
 

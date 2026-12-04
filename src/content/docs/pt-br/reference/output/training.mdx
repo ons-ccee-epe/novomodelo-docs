@@ -147,7 +147,7 @@ não geram linhas; suas novas tentativas aparecem apenas em `lp_retries` e
 | `iteration`   | UInt32 | Não      | —        | Número da iteração do treinamento (a partir de 1). |
 | `phase`       | Utf8   | Não      | —        | Fase do algoritmo: `"backward"` ou `"lower_bound"`. |
 | `stage_id`    | Int32  | Sim      | —        | Id declarado do estágio (de `stages.json`) nas linhas `backward`; `null` nas linhas `lower_bound`. |
-| `retry_level` | UInt32 | Não      | —        | Nível de escalada das novas tentativas: `0` a `11` no HiGHS; o backend CLP não registra contagens por nível, de modo que uma execução com CLP não grava linhas. Veja a seção [Salvaguardas do solver](/running/performance/#salvaguardas-do-solver) do guia Aceleradores de desempenho. |
+| `retry_level` | UInt32 | Não      | —        | Nível de escalada das novas tentativas, na numeração de cada backend: `0` a `11` no HiGHS e `0` a `4` no CLP. Veja a seção [Salvaguardas do solver](/running/performance/#salvaguardas-do-solver) do guia Desempenho e ajuste.                                                   |
 | `count`       | UInt64 | Não      | —        | Número de PLs recuperados neste nível. As contagens não são somadas entre processos nem entre workers. |
 
 ---
@@ -367,7 +367,7 @@ genéricos de resultados que não fixam nomes de colunas no código.
 | `file`        | string | Não      | —        | Rótulo do esquema de saída ao qual a coluna pertence (ex.: `"hydros"`, `"costs"`); não é um caminho de arquivo. A tabela de rótulos lista os arquivos de cada rótulo. |
 | `column`      | string | Não      | —        | Nome exato da coluna, tal como aparece no arquivo Parquet. |
 | `type`        | string | Não      | —        | Identificador do tipo da coluna em minúsculas: `i8`, `i32`, `i64`, `u32`, `u64`, `f64`, `bool`, `string`, `date32` ou `unknown`. |
-| `unit`        | string | Não      | —        | Unidade física, escrita em ASCII: `""` para colunas adimensionais, de código, booleanas e de id, ou uma de `$`, `$/MWh`, `$/hm3`, `%`, `MW`, `MW/(m3/s)`, `MWh`, `hm3`, `m3/s`, `ms`; `varies` quando a unidade depende da linha (`generic_violations.slack_value`). |
+| `unit`        | string | Não      | —        | Unidade física, escrita em ASCII: `""` para colunas adimensionais, de código, booleanas e de id, ou uma de `$`, `$/MWh`, `$/hm3`, `%`, `MW`, `MW/(m3/s)`, `MWh`, `hm3`, `m3/s`, `ms`; `varies` quando a unidade depende da linha (`generic_violations.slack_value`, `generic_activation.bound_lower`, `generic_activation.bound_upper`). |
 | `description` | string | Não      | —        | Descrição curta do significado da coluna. |
 | `nullable`    | string | Não      | —        | `"true"` ou `"false"`. |
 
@@ -387,7 +387,10 @@ A tabela abaixo associa cada rótulo `file` ao seu arquivo ou diretório de saí
 | `inflow_lags`               | `simulation/inflow_lags/`                                                                      |
 | `in_transit`                | `simulation/in_transit/`                                                                       |
 | `transit_seed`              | `simulation/transit_seed/`                                                                     |
+| `anticipated_lanes`         | `simulation/anticipated_lanes/`                                                                |
+| `fixed_delivery`            | `anticipated/fixed_deliveries.parquet`                                                         |
 | `generic_violations`        | `simulation/violations/generic/`                                                               |
+| `generic_activation`        | `simulation/generic_activation/`                                                               |
 | `paths`                     | `simulation/paths.parquet`                                                                     |
 | `scenario_summary`          | `simulation/scenario_summary.parquet`                                                          |
 | `convergence`               | `training/convergence.parquet`                                                                 |
@@ -396,8 +399,8 @@ A tabela abaixo associa cada rótulo `file` ao seu arquivo ou diretório de saí
 | `solver_iterations`         | `training/solver/iterations.parquet` e `simulation/solver/iterations.parquet`                  |
 | `retry_histogram`           | `training/solver/retry_histogram.parquet` e `simulation/solver/retry_histogram.parquet`        |
 
-`variables.csv` não tem linhas para `simulation/anticipated_lanes/`,
-`anticipated/fixed_deliveries.parquet`, `generic_constraints/resolved_echo.parquet`,
+`variables.csv` não tem linhas para `generic_constraints/rows.parquet`,
+`generic_constraints/terms.parquet`, `generic_constraints/data_reads.parquet`,
 `training/dictionaries/bounds.parquet` nem para os arquivos Parquet em `hydro_models/`
 e `stochastic/`.
 

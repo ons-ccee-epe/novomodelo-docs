@@ -1,6 +1,6 @@
 ---
 title: Metadata Files
-description: The run metadata novomodelo run writes for training and simulation, and the stochastic-model provenance record, field by field.
+description: The run metadata novomodelo run writes for training and simulation, the stochastic-model provenance record, and the boundary reconciliation record, field by field.
 ---
 
 Both `training/metadata.json` and `simulation/metadata.json` use an atomic
@@ -46,18 +46,18 @@ single file. The `convergence` block records how the run stopped.
 
 **Example (a `novomodelo run` of the 1dtoy template; hostname and timestamps replaced):**
 
-{/* capture: novomodelo run toy --quiet, then toy/output/training/metadata.json | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy, unchanged) */}
+{/* capture: novomodelo run toy --quiet, then toy/output/training/metadata.json | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy, unchanged) */}
 
 ```json
 {
   "software": "novomodelo",
-  "software_version": "0.22.0",
+  "software_version": "0.23.0",
   "hostname": "<hostname>",
   "solver": "highs",
   "solver_version": "1.13.1",
   "started_at": "<timestamp>",
   "completed_at": "<timestamp>",
-  "duration_seconds": 0.488,
+  "duration_seconds": 0.159,
   "status": "complete",
   "configuration": {
     "seed": null,
@@ -103,16 +103,16 @@ single file. The `convergence` block records how the run stopped.
     "first_try": 5632,
     "retried": 0,
     "failed": 0,
-    "forward_solve_seconds": 0.04736008099999967,
-    "backward_solve_seconds": 0.23869877799999967,
+    "forward_solve_seconds": 0.017105858999999897,
+    "backward_solve_seconds": 0.07847497199999985,
     "parallelism": 1
   },
   "setup": {
-    "load_seconds": 0.045773104,
-    "stochastic_fit_seconds": 0.000272441,
-    "production_fit_seconds": 0.00005543,
-    "evaporation_fit_seconds": 8.467e-6,
-    "broadcast_seconds": 0.000413095
+    "load_seconds": 0.030573568,
+    "stochastic_fit_seconds": 0.000090064,
+    "production_fit_seconds": 0.000047597,
+    "evaporation_fit_seconds": 9.41e-7,
+    "broadcast_seconds": 0.000371476
   },
   "distribution": {
     "backend": "local",
@@ -135,7 +135,7 @@ single file. The `convergence` block records how the run stopped.
 | Name                       | Type   | Nullable | Units | Description                                                                                                                                                        |
 | -------------------------- | ------ | -------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `software`                 | string | No       | —     | Name of the software that produced this output: `"novomodelo"`.                                                                                                         |
-| `software_version`         | string | No       | —     | Version of that software, for example `"0.22.0"`.                                                                                                                  |
+| `software_version`         | string | No       | —     | Version of that software, for example `"0.23.0"`.                                                                                                                  |
 | `hostname`                 | string | No       | —     | Hostname of the machine that ran training.                                                                                                                         |
 | `solver`                   | string | No       | —     | LP solver backend: `"highs"` or `"clp"`.                                                                                                                           |
 | `solver_version`           | string | Yes      | —     | Version string of the linked LP solver library. Omitted when not available.                                                                                        |
@@ -287,18 +287,18 @@ LP solver statistics, and distribution information.
 
 **Example (the same `novomodelo run` of the 1dtoy template; hostname and timestamps replaced):**
 
-{/* capture: novomodelo run toy --quiet, then toy/output/simulation/metadata.json | novomodelo   v0.22.0 | binary: novomodelo-cli sha256 235ff225 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy, unchanged) */}
+{/* capture: novomodelo run toy --quiet, then toy/output/simulation/metadata.json | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy, unchanged) */}
 
 ```json
 {
   "software": "novomodelo",
-  "software_version": "0.22.0",
+  "software_version": "0.23.0",
   "hostname": "<hostname>",
   "solver": "highs",
   "solver_version": "1.13.1",
   "started_at": "<timestamp>",
   "completed_at": "<timestamp>",
-  "duration_seconds": 0.544,
+  "duration_seconds": 0.347,
   "status": "complete",
   "scenarios": {
     "total": 100,
@@ -314,7 +314,7 @@ LP solver statistics, and distribution information.
     "first_try": 400,
     "retried": 0,
     "failed": 0,
-    "solve_seconds": 0.31736552,
+    "solve_seconds": 0.11002503900000005,
     "parallelism": 1
   },
   "distribution": {
@@ -338,7 +338,7 @@ LP solver statistics, and distribution information.
 | Name               | Type   | Nullable | Units | Description                                                                 |
 | ------------------ | ------ | -------- | ----- | --------------------------------------------------------------------------- |
 | `software`         | string | No       | —     | Name of the software that produced this output: `"novomodelo"`.                  |
-| `software_version` | string | No       | —     | Version of that software, for example `"0.22.0"`.                           |
+| `software_version` | string | No       | —     | Version of that software, for example `"0.23.0"`.                           |
 | `hostname`         | string | No       | —     | Hostname of the machine that ran simulation.                                |
 | `solver`           | string | No       | —     | LP solver backend: `"highs"` or `"clp"`.                                    |
 | `solver_version`   | string | Yes      | —     | LP solver library version string. Omitted when not available.               |
@@ -384,7 +384,8 @@ See the **`distribution` fields** table above.
 
 Records which data sources fed the inflow and hydro-production models. Written
 on every `novomodelo run`, before training starts; diagnostic. Top-level object with
-two sub-objects, `inflow` and `hydro_production`.
+the sub-objects `inflow` and `hydro_production`, and `post_study` when `stages.json`
+declares a post-study calendar.
 
 **Methodology:** [Determinism & Provenance](/en/math/determinism-guarantees) · [PAR(p) Inflow Model](/en/math/par-inflow-model)
 
@@ -411,3 +412,85 @@ two sub-objects, `inflow` and `hydro_production`.
 | `hydro_production.n_fpha_precomputed_hyperplanes`     | integer | No       | —     | Hydro plants whose FPHA hyperplanes were supplied precomputed; a precomputed-FPHA plant with [no turbine capacity](/en/math/hydro-production-models#no-turbine-capacity) and no hyperplane rows is not counted. |
 | `hydro_production.n_evaporation_ref_user_supplied`    | integer | No       | —     | Hydro plants whose evaporation reference level was user-supplied.                                                                         |
 | `hydro_production.n_evaporation_ref_default_midpoint` | integer | No       | —     | Hydro plants whose evaporation reference level defaulted to the curve midpoint.                                                           |
+
+**`post_study` fields:**
+
+`<calendar>` stands for `thermal` or `water`.
+
+| Name                                                       | Type    | Nullable | Units | Description                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------- | ------- | -------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `post_study`                                               | object  | Yes      | —     | Present when `stages.json` declares a post-study calendar (`post_study_thermal_stages` or `post_study_water_stages`). Omitted otherwise. |
+| `post_study.thermal`                                       | object  | Yes      | —     | The thermal post-study calendar; its `origin` is always `"declared"`. Omitted when the case declares no thermal post-study calendar.                                                                                                                                                                               |
+| `post_study.water`                                         | object  | No       | —     | The calendar that dates in-transit bucket arrivals.                                                                                                                                                                                                                                                                |
+| `post_study.<calendar>.origin`                             | string  | No       | —     | Always `"declared"`: the calendar is the list `stages.json` declares. `water` has an empty `stages` array when the case declares no water calendar. |
+| `post_study.<calendar>.stages`                             | array   | No       | —     | The calendar's stages in order.                                                                                                                                                                                                                                                  |
+| `post_study.<calendar>.stages[].start_date`                | string  | No       | —     | First day of the stage, ISO `YYYY-MM-DD`.                                                                                                                                                                                                                                                                          |
+| `post_study.<calendar>.stages[].end_date`                  | string  | No       | —     | First day after the stage (exclusive), ISO `YYYY-MM-DD`.                                                                                                                                                                                                                                                           |
+| `post_study.<calendar>.stages[].hours`                     | number  | No       | h     | Duration of the stage.                                                                                                                                                                                                                                                                                             |
+
+---
+
+## `training/boundary_reconciliation.json`
+
+Records how the boundary policy's state slots were reconciled onto this study's terminal state. `novomodelo run` and the Python bindings ([`novomodelo.run.run`](/en/reference/python-api/#novomodelorunrun) and [`novomodelo.Study.train`](/en/reference/python-api/#novomodelostudytrain)) write it when `policy.boundary` is configured and the run trains, right after the reconciliation and before training starts; a run that trains removes a copy left by an earlier run before training starts. The file holds the `{boundary_date, report}` pair that `novomodelo validate --json` prints; the [`policy.boundary` configuration](/en/running/configuration/#policyboundary) shows an example of the report. Every date is an ISO `YYYY-MM-DD` string.
+
+**Methodology:** [Post-Study Boundary & Chained Studies](/en/math/post-study-boundary#4-calendar-reconciliation-fan-out)
+
+**Top-level fields:**
+
+| Name            | Type   | Nullable | Units | Description                                                                                                      |
+| --------------- | ------ | -------- | ----- | ---------------------------------------------------------------------------------------------------------------- |
+| `boundary_date` | string | No       | —     | ISO date the boundary pool was selected against: the source policy's cut pool whose priced state date equals it. |
+| `report`        | object | No       | —     | The reconciliation report; the fields below.                                                                     |
+
+**`report` fields:**
+
+| Name                                                | Type    | Nullable | Units | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------- | ------- | -------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `report.reconciled`                                 | boolean | No       | —     | `true` when the load reconciled the source policy's state slots onto this study slot by slot. `false` when the source checkpoint carries no entity manifest, so the load checks only the state dimension; every count is then `0` and every array is empty.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `report.<family>.<count>`                           | integer | No       | —     | Per-family tally of the reconciliation. `<family>` is `storage`, `inflow_lag`, `transit_bucket`, `anticipated` or `other_identity`; `<count>` is `copy` (target slots taken from one source slot; always `0` for `transit_bucket` and `anticipated`, whose slots resolve by interval overlap, so a single covering source counts as `fan_out`), `fan_out` (target slots blended from source slots), `straddling` (the target slots of `fan_out` renormalized over a partly covered target), `filled_from_storage` (target slots taken from the receiving hydro's storage slot), `default_zero` (target slots with no source) or `dropped_source` (source slots no target references). A `straddling` slot counts in both `fan_out` and `straddling`. |
+| `report.anticipated_coverage.source_interval_count` | integer | No       | —     | Dated anticipated source slots that contribute a decoded delivery interval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `report.dropped_source_slots`                       | array   | No       | —     | Slot objects, one per dropped source slot, in ascending source position. Empty when none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `report.straddling_slots`                           | array   | No       | —     | Slot objects, one per straddling target slot, in ascending target position. Empty when none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `report.filled_from_storage_slots`                  | array   | No       | —     | Slot objects, one per target slot filled from storage, in ascending target position. Empty when none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `report.transit_bucket_mapping`                     | array   | No       | —     | Mapping entries, one per in-transit bucket target slot with an arrival date, in ascending target position. A structural pad slot has no arrival date and no entry. Empty when none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `report.par_order_differences`                      | array   | No       | —     | PAR-order differences, one per hydro and season where the source's PAR order differs from the study's at a season the study's stages reach, in ascending `(hydro_id, season)` order. Such a difference does not refuse the load. Empty when none.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `report.destination_inflow_scheme`                  | string  | Yes      | —     | The study's training inflow sampling scheme: `in_sample`, `out_of_sample`, `external` or `historical`. `novomodelo run` and the Python bindings always set it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+**Slot object fields** (each element of `report.dropped_source_slots`, `report.straddling_slots` and `report.filled_from_storage_slots`, and each `target` and `sources[].slot` of a mapping entry):
+
+| Name             | Type    | Nullable | Units | Description                                                                                                                                                                                                                                 |
+| ---------------- | ------- | -------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `family`         | string  | No       | —     | State family: `"storage"`, `"inflow-lag"`, `"transit-bucket"`, `"anticipated"` or `"other-identity"`.                                                                                                                                       |
+| `entity_id`      | integer | No       | —     | Id of the owning entity. For a `"transit-bucket"` slot, the receiving (downstream) hydro.                                                                                                                                                   |
+| `subindex`       | integer | No       | —     | Secondary slot index. For a `"transit-bucket"` slot, the maturity lag (1-based, as `lag` in `simulation/in_transit/`).                                                                                                                      |
+| `interval`       | array   | Yes      | —     | Two-element array `[start, end]` of ISO dates with `end` exclusive: the arrival stage of a `"transit-bucket"` slot or the delivery interval of an `"anticipated"` slot. `null` for every other family and when the stamp cannot be decoded. |
+| `reference_date` | string  | Yes      | —     | ISO start date of the seasonal period an `"inflow-lag"` slot holds: the month, ISO week or custom season of lag `subindex`. `null` for every other family, for an undated lag and when the stamp cannot be decoded.                         |
+
+**Mapping entry fields** (each element of `report.transit_bucket_mapping`):
+
+| Name               | Type   | Nullable | Units | Description                                                                      |
+| ------------------ | ------ | -------- | ----- | -------------------------------------------------------------------------------- |
+| `target`           | object | No       | —     | Slot object of the in-transit bucket target.                                     |
+| `resolution`       | string | No       | —     | How the target's coefficient was resolved: one of the values of the table below. |
+| `sources`          | array  | No       | —     | The source slots and weights applied, in term order. Empty for `default_zero`.   |
+| `sources[].slot`   | object | No       | —     | Slot object of the source slot.                                                  |
+| `sources[].weight` | number | No       | —     | Weight applied to the source slot's coefficient.                                 |
+
+**`resolution` values:**
+
+| Value                 | Applies when                                                                                                                                                                                                                     | Sources and weights                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `fan_out`             | Source buckets cover the target bucket in full; a single covering source reports at weight `1.0`.                                                                                                                                | Weight = overlap hours / target hours.                                                                            |
+| `straddling`          | Source buckets cover the target bucket only in part. Counts in both `fan_out` and `straddling` of `report.transit_bucket`.                                                                                                       | Weight = overlap hours / covered hours.                                                                           |
+| `filled_from_storage` | The target bucket's arrival stage ends after the boundary date, the source has no bucket for the receiving hydro and the source policy holds the receiving hydro's storage slot; without that slot the target is `default_zero`. | One source, the slot with `family` `"storage"`, `entity_id` the receiving hydro and `subindex` `0`, weight `1.0`. |
+| `default_zero`        | The target bucket's arrival stage ends at or before the boundary date, no source bucket overlaps it, or the source policy has no bucket for the receiving hydro and no storage slot for it.                                      | `sources` is empty; the coefficient is `0.0`.                                                                     |
+
+**PAR-order difference fields** (each element of `report.par_order_differences`):
+
+| Name                | Type    | Nullable | Units | Description                                             |
+| ------------------- | ------- | -------- | ----- | ------------------------------------------------------- |
+| `hydro_id`          | integer | No       | —     | Hydro whose PAR order differs.                          |
+| `season`            | integer | No       | —     | The season's 0-based position in the cycle, not its id. |
+| `source_order`      | integer | No       | —     | PAR order the boundary source was fitted at.            |
+| `destination_order` | integer | No       | —     | PAR order the study declares.                           |

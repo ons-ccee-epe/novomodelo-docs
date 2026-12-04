@@ -66,8 +66,15 @@ without capacity at every block of a stage is Dormant (no generation column,
 plane rows or slack; it spills); a (cell, block) without capacity in a live
 plant has free plane rows and slack fixed at 0, with λ unchanged; turbined and
 generation minima are dropped where the plant cannot produce (the minimum
-outflow is not); affected hydros are listed under `frozen_turbining` in
-`training/hydro_models.json`. Verify against
+outflow is not, except at a PreFilling stage, where both outflow rows are free
+and both outflow slacks pinned `[0, 0]`: `outflow_bounds_apply`,
+`lp/builder/hydro_state.rs`; `semantic.5a.73` warns on a positive
+`hydro_bounds` `min_outflow_m3s` there); affected hydros are listed under `frozen_turbining` in
+`training/hydro_models.json`. `ForebayTable::new` (`fpha_fitting/geometry.rs`)
+refuses a height fall larger than `envelope_tolerance` (novomodelo-io, the
+function `semantic.5a.9` uses) and holds the running maximum across a smaller
+dip; `resolve_downstream_level` refuses a downstream table that fails to build,
+naming both plants, which the load checks pre-empt. Verify against
 `crates/novomodelo-sddp/src/production/fpha_fitting/` and
 `crates/novomodelo-sddp/src/production/hydro_models/production.rs`.
 
@@ -115,8 +122,10 @@ inflow's water-row coefficients, on a PreFilling plant's short-circuit target to
 §2.5): under a PAR model with lag terms (an AR order above zero or an annual
 component) `a^-` is piecewise-linear in the lags, so the cost-to-go need not be
 convex in them and the lower bound can exceed the upper bound; the gap rule
-compares `max(UB − LB, 0)` (`convergence/stopping_rule.rs`), so it can stop with
-no optimality certificate. The paper has no noise-adjustment variable;
+triggers neither arm on a crossing `LB − UB` above `gap_crossing_allowance`
+(`1e-7 · max(1, |LB|)`, `convergence/stopping_rule.rs`) and the monitor warns once
+(`convergence/convergence.rs`), but a gap that closes over an LB above the optimum
+certifies nothing. The paper has no noise-adjustment variable;
 `inflow-nonnegativity.md` §6.2 maps each method to its strategy.
 
 When **updating the generic-constraint `hydro_inflow` term**

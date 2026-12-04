@@ -33,14 +33,14 @@ import GenericConstraint from '../../../../components/entity/illustrations/Gener
 
 ## O que você informa
 
-- As restrições, em `generic_constraints.json`: cada uma tem um identificador, um nome, a expressão linear e a configuração da folga, que é obrigatória em toda restrição.
+- As restrições, em `generic_constraints.json`: cada uma tem um identificador, um nome, a expressão linear e a configuração da folga, que é obrigatória em toda restrição, e, opcionalmente, uma condição `active_when`.
 - Onde cada restrição está ativa e seus limites, em `generic_constraint_bounds.parquet`: uma linha por restrição, estágio e, opcionalmente, patamar.
 - Opcionalmente, parâmetros escalares nomeados, em `generic_parameters.json`, que as expressões e os limites referenciam por `@name`.
 - Para cada folga habilitada, a penalidade (maior que zero) e a base de penalização.
 
 ## Onde a restrição está ativa
 
-O arquivo de limites é a grade de ativação: não existe outra marca de ativação. Uma restrição está ativa em um estágio e patamar se, e somente se, houver uma linha para ela ali. Um patamar nulo na linha vale para todos os patamares do estágio. Os limites podem vir da própria linha, da expressão (por exemplo, uma constante do lado direito) ou das duas fontes juntas, que se somam no mesmo extremo. Uma restrição cujos limites vêm só da expressão, sem nenhuma linha na grade, é rejeitada na validação.
+O arquivo de limites é a grade de ativação. Uma restrição está ativa em um estágio e patamar somente onde houver uma linha para ela ali e, quando ela declara `active_when`, onde essa condição se verifica sobre a carga realizada no estágio em resolução. A condição lê apenas dados, como a carga de um barramento ou um parâmetro, nunca uma decisão do modelo. Um patamar nulo na linha vale para todos os patamares do estágio. Os limites podem vir da própria linha, da expressão (por exemplo, uma constante do lado direito) ou das duas fontes juntas, que se somam no mesmo extremo. Uma restrição cujos limites vêm só da expressão, sem nenhuma linha na grade, é rejeitada na validação.
 
 ## Folga e base de penalização
 
@@ -55,7 +55,7 @@ A base é declarada, nunca deduzida da expressão: escolha-a pela unidade da lin
 
 ## Nos resultados
 
-O modelo grava o eco resolvido: a forma totalmente resolvida de cada restrição construída, uma linha por restrição, estágio, patamar e termo. A simulação grava, em `simulation/violations/generic/`, o custo da folga de cada linha ao mesmo custo por unidade usado no problema. O custo das violações de restrições genéricas também aparece como uma coluna do detalhamento de custos por estágio.
+O treinamento grava a forma resolvida de cada restrição construída, em três arquivos de `generic_constraints/`: uma linha por restrição, estágio e patamar, com seus limites e sua folga (`rows.parquet`), uma linha por termo de cada uma dessas linhas (`terms.parquet`) e uma linha por capacidade de usina que uma linha lê como dado (`data_reads.parquet`). A simulação grava, em `simulation/violations/generic/`, o custo da folga de cada linha ao mesmo custo por unidade usado no problema. Para uma restrição com `active_when` ou com um limite que lê dados do cenário, ela registra em `simulation/generic_activation/` se a restrição vale em cada estágio, patamar e cenário, e os limites que assumiu. O custo das violações de restrições genéricas também aparece como uma coluna do detalhamento de custos por estágio.
 
 ## Aprofundar
 
@@ -75,6 +75,9 @@ O modelo grava o eco resolvido: a forma totalmente resolvida de cada restrição
   { dir: 'in', path: 'constraints/generic_constraints.json', href: '/reference/case-format/constraints/#constraintsgeneric_constraintsjson' },
   { dir: 'in', path: 'constraints/generic_constraint_bounds.parquet', href: '/reference/case-format/constraints/#constraintsgeneric_constraint_boundsparquet' },
   { dir: 'in', path: 'constraints/generic_parameters.json', href: '/reference/case-format/constraints/#constraintsgeneric_parametersjson' },
-  { dir: 'out', path: 'generic_constraints/resolved_echo.parquet', href: '/reference/output/simulation/#generic_constraintsresolved_echoparquet' },
+  { dir: 'out', path: 'generic_constraints/rows.parquet', href: '/reference/output/simulation/#generic_constraintsrowsparquet' },
+  { dir: 'out', path: 'generic_constraints/terms.parquet', href: '/reference/output/simulation/#generic_constraintstermsparquet' },
+  { dir: 'out', path: 'generic_constraints/data_reads.parquet', href: '/reference/output/simulation/#generic_constraintsdata_readsparquet' },
   { dir: 'out', path: 'simulation/violations/generic/', href: '/reference/output/simulation/#simulationviolationsgeneric' },
+  { dir: 'out', path: 'simulation/generic_activation/', href: '/reference/output/simulation/#simulationgeneric_activation' },
 ]} />

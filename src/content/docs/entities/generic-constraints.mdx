@@ -33,14 +33,14 @@ import GenericConstraint from '../../../components/entity/illustrations/GenericC
 
 ## What you provide
 
-- The constraints, in `generic_constraints.json`: each has an identifier, a name, the linear expression and the slack configuration, which is required on every constraint.
+- The constraints, in `generic_constraints.json`: each has an identifier, a name, the linear expression and the slack configuration, which is required on every constraint, and optionally an `active_when` condition.
 - Where each constraint is active and its limits, in `generic_constraint_bounds.parquet`: one row per constraint, stage and, optionally, block.
 - Optionally, named scalar parameters, in `generic_parameters.json`, which expressions and limits reference as `@name`.
 - For each enabled slack, the penalty (greater than zero) and the penalty basis.
 
 ## Where the constraint is active
 
-The bounds file is the activation grid: there is no other activation flag. A constraint is active at a stage and block if, and only if, a row exists for it there. A null block in the row applies to all blocks of the stage. The limits can come from the row itself, from the expression (for example a constant on the right-hand side), or from both, which add up at the same endpoint. A constraint whose limits come only from the expression, with no row in the grid, is rejected at validation.
+The bounds file is the activation grid. A constraint is active at a stage and block only where a row exists for it there and, when it declares `active_when`, where that condition holds on the load realized at the stage being solved. The condition reads only data, such as the load of a bus or a parameter, never a decision of the model. A null block in the row applies to all blocks of the stage. The limits can come from the row itself, from the expression (for example a constant on the right-hand side), or from both, which add up at the same endpoint. A constraint whose limits come only from the expression, with no row in the grid, is rejected at validation.
 
 ## Slack and penalty basis
 
@@ -55,7 +55,7 @@ The basis is declared, never inferred from the expression: choose it by the unit
 
 ## In the results
 
-The model writes the resolved echo: the fully resolved form of every constraint built, one row per constraint, stage, block and term. The simulation writes, in `simulation/violations/generic/`, the slack cost of each row at the same cost per unit used in the problem. The cost of generic-constraint violations also appears as a column of the per-stage cost breakdown.
+Training writes the resolved form of every constraint built, in three files under `generic_constraints/`: one row per constraint, stage and block with its bounds and slack (`rows.parquet`), one row per term of each of those rows (`terms.parquet`), and one row per plant capacity a row reads as data (`data_reads.parquet`). The simulation writes, in `simulation/violations/generic/`, the slack cost of each row at the same cost per unit used in the problem. For a constraint with `active_when` or a bound that reads scenario data, it records in `simulation/generic_activation/` whether the constraint holds at each stage, block and scenario, and the bounds it took. The cost of generic-constraint violations also appears as a column of the per-stage cost breakdown.
 
 ## Go deeper
 
@@ -75,6 +75,9 @@ The model writes the resolved echo: the fully resolved form of every constraint 
   { dir: 'in', path: 'constraints/generic_constraints.json', href: '/en/reference/case-format/constraints/#constraintsgeneric_constraintsjson' },
   { dir: 'in', path: 'constraints/generic_constraint_bounds.parquet', href: '/en/reference/case-format/constraints/#constraintsgeneric_constraint_boundsparquet' },
   { dir: 'in', path: 'constraints/generic_parameters.json', href: '/en/reference/case-format/constraints/#constraintsgeneric_parametersjson' },
-  { dir: 'out', path: 'generic_constraints/resolved_echo.parquet', href: '/en/reference/output/simulation/#generic_constraintsresolved_echoparquet' },
+  { dir: 'out', path: 'generic_constraints/rows.parquet', href: '/en/reference/output/simulation/#generic_constraintsrowsparquet' },
+  { dir: 'out', path: 'generic_constraints/terms.parquet', href: '/en/reference/output/simulation/#generic_constraintstermsparquet' },
+  { dir: 'out', path: 'generic_constraints/data_reads.parquet', href: '/en/reference/output/simulation/#generic_constraintsdata_readsparquet' },
   { dir: 'out', path: 'simulation/violations/generic/', href: '/en/reference/output/simulation/#simulationviolationsgeneric' },
+  { dir: 'out', path: 'simulation/generic_activation/', href: '/en/reference/output/simulation/#simulationgeneric_activation' },
 ]} />

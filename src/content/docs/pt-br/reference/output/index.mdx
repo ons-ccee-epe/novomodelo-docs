@@ -37,6 +37,7 @@ diretórios abaixo, com a página que o documenta.
 | [`training/scaling_report.json`](/reference/output/training/#trainingscaling_reportjson)                                 | [Saídas do treinamento](/reference/output/training/)           |
 | [`training/hydro_models.json`](/reference/output/hydro-models/#traininghydro_modelsjson)                                 | [Artefatos dos modelos hidrelétricos](/reference/output/hydro-models/) |
 | [`training/model_provenance.json`](/reference/output/metadata/#trainingmodel_provenancejson)                             | [Arquivos de metadados](/reference/output/metadata/)            |
+| [`training/boundary_reconciliation.json`](/reference/output/metadata/#trainingboundary_reconciliationjson)               | [Arquivos de metadados](/reference/output/metadata/)            |
 | [`training/cut_selection/iterations.parquet`](/reference/output/training/#trainingcut_selectioniterationsparquet)        | [Saídas do treinamento](/reference/output/training/)           |
 | [`training/_SUCCESS`](#marcadores-de-sucesso)                                                                                  | [Formato de Saída](#marcadores-de-sucesso)                        |
 | [`policy/manifest.bin`](/reference/output/policy/#policymanifestbin)                                                     | [Checkpoint da política](/reference/output/policy/)           |
@@ -60,11 +61,14 @@ diretórios abaixo, com a página que o documenta.
 | [`simulation/transit_seed/`](/reference/output/simulation/#simulationtransit_seed)                                       | [Saídas da simulação](/reference/output/simulation/)       |
 | [`simulation/anticipated_lanes/`](/reference/output/simulation/#simulationanticipated_lanes)                             | [Saídas da simulação](/reference/output/simulation/)       |
 | [`simulation/violations/generic/`](/reference/output/simulation/#simulationviolationsgeneric)                            | [Saídas da simulação](/reference/output/simulation/)       |
+| [`simulation/generic_activation/`](/reference/output/simulation/#simulationgeneric_activation)                           | [Saídas da simulação](/reference/output/simulation/)       |
 | [`simulation/solver/iterations.parquet`](/reference/output/simulation/#simulationsolveriterationsparquet)                | [Saídas da simulação](/reference/output/simulation/)       |
 | [`simulation/solver/retry_histogram.parquet`](/reference/output/simulation/#simulationsolverretry_histogramparquet)      | [Saídas da simulação](/reference/output/simulation/)       |
 | [`simulation/_SUCCESS`](#marcadores-de-sucesso)                                                                                | [Formato de Saída](#marcadores-de-sucesso)                        |
 | [`anticipated/fixed_deliveries.parquet`](/reference/output/simulation/#anticipatedfixed_deliveriesparquet)               | [Saídas da simulação](/reference/output/simulation/)       |
-| [`generic_constraints/resolved_echo.parquet`](/reference/output/simulation/#generic_constraintsresolved_echoparquet)     | [Saídas da simulação](/reference/output/simulation/)       |
+| [`generic_constraints/rows.parquet`](/reference/output/simulation/#generic_constraintsrowsparquet)                       | [Saídas da simulação](/reference/output/simulation/)       |
+| [`generic_constraints/terms.parquet`](/reference/output/simulation/#generic_constraintstermsparquet)                     | [Saídas da simulação](/reference/output/simulation/)       |
+| [`generic_constraints/data_reads.parquet`](/reference/output/simulation/#generic_constraintsdata_readsparquet)           | [Saídas da simulação](/reference/output/simulation/)       |
 | [`hydro_models/fpha_hyperplanes.parquet`](/reference/output/hydro-models/#hydro_modelsfpha_hyperplanesparquet)           | [Artefatos dos modelos hidrelétricos](/reference/output/hydro-models/) |
 | [`hydro_models/evaporation_models.parquet`](/reference/output/hydro-models/#hydro_modelsevaporation_modelsparquet)       | [Artefatos dos modelos hidrelétricos](/reference/output/hydro-models/) |
 | [`hydro_models/fpha_deviation_points.parquet`](/reference/output/hydro-models/#hydro_modelsfpha_deviation_pointsparquet) | [Artefatos dos modelos hidrelétricos](/reference/output/hydro-models/) |
@@ -103,6 +107,7 @@ não produz `simulation/pumping_stations/`.
     scaling_report.json
     hydro_models.json                (sempre)
     model_provenance.json            (sempre)
+    boundary_reconciliation.json     (quando policy.boundary se aplica)
     cut_selection/
       iterations.parquet           (quando há método de seleção ou max_active_per_stage definido)
     _SUCCESS                         # após training/metadata.json
@@ -166,13 +171,16 @@ não produz `simulation/pumping_stations/`.
     transit_seed/                   # quando há trecho com tempo de viagem declarado
       scenario_id=0000/data.parquet
       ...
-    anticipated_lanes/               # quando o estudo declara post_study_stages
+    anticipated_lanes/               # quando stages.json declara post_study_thermal_stages
       scenario_id=0000/data.parquet
       ...
     violations/
       generic/
         scenario_id=0000/data.parquet
         ...
+    generic_activation/              # quando uma restrição genérica tem active_when ou um limite avaliado a cada resolução
+      scenario_id=0000/data.parquet
+      ...
     solver/
       iterations.parquet
       retry_histogram.parquet
@@ -180,7 +188,9 @@ não produz `simulation/pumping_stations/`.
   anticipated/                       # quando existe compromisso pós-horizonte decidido antes do estudo
     fixed_deliveries.parquet
   generic_constraints/               # quando o estudo tem restrições genéricas
-    resolved_echo.parquet
+    rows.parquet
+    terms.parquet
+    data_reads.parquet
   hydro_models/
     fpha_hyperplanes.parquet         (quando um ajuste calculado produz planos)
     evaporation_models.parquet       (quando alguma usina tem evaporação)
@@ -209,14 +219,17 @@ quando houve simulação:
 1. Antes do início do treinamento: quando o treinamento vai ser executado, o
    `training/_SUCCESS` obsoleto e os arquivos condicionais do treinamento
    (`training/cut_selection/`, arquivos de `training/solver/`,
-   `anticipated/fixed_deliveries.parquet`, `hydro_models/*.parquet`,
-   `generic_constraints/resolved_echo.parquet`) são removidos; quando a simulação
+   `anticipated/fixed_deliveries.parquet`, `hydro_models/*.parquet`, os três
+   arquivos de `generic_constraints/`,
+   `training/boundary_reconciliation.json`) são removidos; quando a simulação
    vai ser executada, `simulation/_SUCCESS` e toda saída de simulação anterior (cada
    árvore `simulation/<family>/`, arquivos de `simulation/solver/`, `paths.parquet`,
    `scenario_summary.parquet` e `metadata.json`) são removidos; em seguida, são gravados
    `training/hydro_models.json`, `training/model_provenance.json`, as
    exportações de `stochastic/` (quando `exports.stochastic = true`) e
-   `training/scaling_report.json`.
+   `training/scaling_report.json`, e depois
+   `training/boundary_reconciliation.json` quando
+   `policy.boundary` se aplica.
 2. Durante o treinamento: checkpoints periódicos em `policy.path` quando
    `policy.checkpointing.enabled` é `true`.
 3. Após o treinamento: o checkpoint da política em `policy.path` (`policy/` por
@@ -225,7 +238,7 @@ quando houve simulação:
    `training/metadata.json`, depois `hydro_models/fpha_hyperplanes.parquet`,
    `hydro_models/evaporation_models.parquet`,
    `hydro_models/fpha_deviation_points.parquet`,
-   `generic_constraints/resolved_echo.parquet`,
+   `generic_constraints/rows.parquet`, `terms.parquet` e `data_reads.parquet`,
    `anticipated/fixed_deliveries.parquet`,
    `training/solver/iterations.parquet`,
    `training/solver/retry_histogram.parquet` e
