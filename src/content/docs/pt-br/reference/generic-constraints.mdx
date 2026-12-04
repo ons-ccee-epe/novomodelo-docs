@@ -205,7 +205,10 @@ um menos unário aplicado a `3`, e um sinal pode acompanhar qualquer termo
 (`hydro_generation(0) + -thermal_generation(0)`). Uma string `active_when` é uma
 `condition`. Em uma `condition`, `and` tem precedência sobre `or`, e ambos se
 agrupam à esquerda; assim, `@a <= 1 and @b <= 2 or @c <= 3` é lido como
-`(@a <= 1 and @b <= 2) or @c <= 3`. `and` e `or` são escritos em minúsculas.
+`(@a <= 1 and @b <= 2) or @c <= 3`. `and` e `or` são palavras inteiras em
+minúsculas; assim, `android` e `AND` são nomes. Uma comparação não leva
+parênteses próprios: `(@a <= 1) or @b <= 2` é rejeitado. Em uma comparação,
+`==` só vale quando os dois lados são exatamente iguais.
 
 As produções não mostram estas regras:
 
@@ -419,10 +422,14 @@ Apenas `hydro_turbined` e `hydro_generation` aceitam `bus=`; qualquer outra
 variável o rejeita com "does not accept a bus selector." Uma célula `(hydro, bus)`
 é a parte de uma usina em um barramento: uma usina tem uma célula por barramento distinto entre
 seus [grupos de unidades geradoras](/reference/case-format/hydros/#systemhydrosjson), e `bus=`
-deve indicar um desses barramentos.
+deve indicar um desses barramentos. A geração de um grupo de unidades geradoras é
+`hydro_generation(h, bus=b)`, sendo `b` o barramento do grupo: a geração do
+próprio grupo quando nenhum outro grupo da usina está no mesmo barramento, e a
+soma dos grupos desse barramento nos demais casos.
 
 Um termo `hydro_withdrawal` ou `non_controllable_curtailment` é aceito no
-carregamento do caso, mas não acrescenta coeficiente à linha do PL. Um termo `contract_import` ou `contract_export` acrescenta um
+carregamento do caso, mas não acrescenta coeficiente à linha do PL. Um termo
+`non_controllable_generation` lê a coluna de geração da fonte. Um termo `contract_import` ou `contract_export` acrescenta um
 coeficiente somente quando o contrato indicado existe e tem esse sentido; um termo
 `hydro_evaporation`, somente em um estágio em que a usina tem modelo de
 evaporação e não está em pré-enchimento (PreFilling); e um termo `hydro_generation` em uma usina com modelo
@@ -593,7 +600,9 @@ mesmo índice de topologia de linhas da forma de par de `line_exchange`:
   fluxo reverso da linha, a coluna `line_reverse`.
 
 Em ambos os casos, o termo é um único fluxo não negativo com coeficiente `+1`, apenas
-nesse sentido, ao passo que `line_exchange` é o fluxo líquido, com o sinal da orientação do par. Por
+nesse sentido, ao passo que `line_exchange` é o fluxo líquido, com o sinal da orientação do par. O
+[eco resolvido](#o-eco-resolvido) lista o termo como essa coluna, `line_direct`
+ou `line_reverse`. Por
 exemplo, em um caso com uma linha entre os barramentos `3` e `7`, um teto para o
 fluxo de `7` para `3`:
 
@@ -719,10 +728,16 @@ dados é um valor, não uma coluna do PL, e entra na linha como constante:
 | `hydro_availability(h[, k])`  | Sim             | A capacidade da UHE `h`, em MW: a soma da geração máxima de seus grupos de unidades geradoras, com as sobreposições por estágio e por patamar, no patamar da linha ou no patamar `k`; `0` em um estágio em que a usina não opera |
 
 Nenhum dos dois aceita `bus=`. Um `bus_load_value` lê um barramento que tem
-carga; seu valor é a carga realizada no estágio em resolução, de modo que um
-limite que o lê é avaliado a cada resolução. A capacidade de uma usina é fixada na preparação do estudo, e
+carga; seu valor é a carga realizada no estágio em resolução (para um barramento
+sem [ruído de carga](/reference/case-format/scenarios/#scenariosload_seasonal_statsparquet),
+a carga que o caso declara), de modo que um limite que o lê é avaliado a cada
+resolução. A capacidade de uma usina é fixada na preparação do estudo, e
 [`data_reads.parquet`](/reference/output/simulation/#generic_constraintsdata_readsparquet) lista cada uma
-que uma linha lê.
+que uma linha lê. Os grupos de unidades geradoras são somados em ordem crescente
+de id do grupo, de modo que a capacidade não depende da ordem em que a usina os
+declara, e um `hydro_availability` de uma usina sem grupo de unidades geradoras
+interrompe a preparação com
+[`GenericConstraintValidationError`](/reference/error-codes/#genericconstraintvalidationerror).
 
 Um termo de dados pertence à parte constante de uma restrição: um limite, qualquer lado
 de um operador relacional ou o [deslocamento dos extremos](#lado-direito-relacional-em-linha).
@@ -832,6 +847,8 @@ O campo opcional `active_when` de uma restrição contém uma `condition`
 Ela é avaliada em cada estágio e patamar em que a grade de ativação dá uma linha à
 restrição, sobre a carga realizada no estágio em resolução: onde ela vale, a linha assume
 seus limites, e onde não vale, a linha fica livre, sem limite em nenhum dos lados.
+Uma linha livre não restringe nada: sua variável dual é zero, assim como sua
+folga, quando a restrição tem uma.
 
 A grade de ativação e a condição decidem coisas diferentes. A
 [grade](#a-grade-de-ativacao) decide quais linhas do PL existem: um estágio ou patamar
@@ -1199,6 +1216,11 @@ prática, raramente as duas folgas são simultaneamente não nulas em um vértic
 saldo é o número mais legível para quem lê os resultados, enquanto a soma continua sendo a
 cobrança correta.
 
+**Uma folga desabilitada deixa a linha rígida.** Quando um PL do estágio é
+inviável, a execução registra, em uma linha `ERROR`, todas as restrições do
+estágio cuja folga está desabilitada
+([Códigos de erro — Falhas do solver](/reference/error-codes/#falhas-do-solver)).
+
 ---
 
 ## Base de penalização
@@ -1416,7 +1438,7 @@ colchetes, como em `error: [SchemaViolation] …`.
 | Uma entrada de parâmetro com um campo de conteúdo de outro tipo (`values` em um `constant`), ou sem o seu próprio | [`SchemaViolation`](/reference/error-codes/#entrada-de-parametro-escalar-rejeitada) |
 | Um parâmetro `expression` cuja fórmula lê uma variável do PL, uma expressão nomeada, `bus_load_value`, `hydro_availability` ou um nome desconhecido, contém `if()` ou um operador relacional ou divide por zero; ou um ciclo de referências entre parâmetros `expression` | [`SchemaViolation`](/reference/error-codes/#entrada-de-parametro-escalar-rejeitada) |
 | Um coeficiente, limite ou parâmetro `expression` que resolve para um valor não finito em algum estágio e patamar | [`GenericConstraintValidationError`](/reference/error-codes/#genericconstraintvalidationerror) |
-| Um `bus_load_value` que escala uma variável do PL, um `bus_load_value` de um barramento sem carga, ou um patamar de `bus_load_value` ou de `hydro_availability` que um estágio do estudo não tem | [`GenericConstraintValidationError`](/reference/error-codes/#genericconstraintvalidationerror) |
+| Um `bus_load_value` que escala uma variável do PL, um `bus_load_value` de um barramento sem carga, um `hydro_availability` de uma usina sem grupo de unidades geradoras, ou um patamar de `bus_load_value` ou de `hydro_availability` que um estágio do estudo não tem | [`GenericConstraintValidationError`](/reference/error-codes/#genericconstraintvalidationerror) |
 | Um operando de limite ou de `active_when` que lê dados de cenário e resulta em um valor não finito em uma resolução | Nenhum: `novomodelo run` termina com saída `1` ([Valores não finitos de restrições genéricas](/reference/error-codes/#valores-nao-finitos-de-restricoes-genericas)) |
 | Um termo que indica um id de entidade não declarado no caso (`hydro_generation(7)` sem UHE `7`), inclusive um termo de dados (`bus_load_value(5)` sem barramento `5`) | [`InvalidReference`](/reference/error-codes/#invalidreference) |
 | `bus=` indicando um barramento no qual a usina não tem grupo de unidades geradoras | [`InvalidReference`](/reference/error-codes/#invalidreference) |

@@ -205,7 +205,10 @@ a unary minus applied to `3`, and a sign may stand on any term
 (`hydro_generation(0) + -thermal_generation(0)`). An `active_when` string is
 a `condition`. In a `condition`, `and` binds tighter than `or` and both fold to
 the left, so `@a <= 1 and @b <= 2 or @c <= 3` reads as
-`(@a <= 1 and @b <= 2) or @c <= 3`. `and` and `or` are written in lowercase.
+`(@a <= 1 and @b <= 2) or @c <= 3`. `and` and `or` are whole lowercase words,
+so `android` and `AND` are names. A comparison takes no parentheses of its own:
+`(@a <= 1) or @b <= 2` is rejected. In a comparison, `==` holds only when its
+two sides are exactly equal.
 
 The productions do not show these rules:
 
@@ -420,10 +423,14 @@ Only `hydro_turbined` and `hydro_generation` accept `bus=`; any other
 variable rejects it as "does not accept a bus selector." A `(hydro, bus)` cell
 is the part of a plant on one bus: a plant has one cell per distinct bus among
 its [unit groups](/en/reference/case-format/hydros/#systemhydrosjson), and `bus=`
-must name one of those buses.
+must name one of those buses. The generation of one unit group is
+`hydro_generation(h, bus=b)`, with `b` the bus of the group: the group's own
+generation when no other group of the plant shares its bus, and the sum of the
+groups on that bus otherwise.
 
 A `hydro_withdrawal` or `non_controllable_curtailment` term is accepted when
-the case loads but adds no coefficient to the LP row. A `contract_import` or `contract_export` term adds a
+the case loads but adds no coefficient to the LP row. A
+`non_controllable_generation` term reads the source's generation column. A `contract_import` or `contract_export` term adds a
 coefficient only when the named contract exists and has that direction, a
 `hydro_evaporation` term only on a stage where the plant has an evaporation
 model and is not PreFilling, and a `hydro_generation` term on a plant with an
@@ -594,7 +601,9 @@ the same line-topology index as the `line_exchange` pair form:
   term is the line's reverse flow, the `line_reverse` column.
 
 Either way the term is one non-negative flow with coefficient `+1`, in that
-direction only, where `line_exchange` is the net flow, signed by the pair's orientation. For example,
+direction only, where `line_exchange` is the net flow, signed by the pair's orientation. The
+[resolved echo](#the-resolved-echo) lists the term as that column, `line_direct`
+or `line_reverse`. For example,
 on a case with a line between buses `3` and `7`, a cap on the flow from `7`
 to `3`:
 
@@ -718,10 +727,15 @@ a value, not an LP column, and enters the row as a constant:
 | `hydro_availability(h[, k])`  | Yes       | The capacity of hydro `h`, in MW: the sum of the maximum generation of its unit groups, with their stage and block overrides, at the row's block or at block `k`; `0` at a stage where the plant does not operate |
 
 Neither takes `bus=`. A `bus_load_value` reads a bus that has a load; its
-value is the load realized at the stage being solved, so a bound that reads it
-is evaluated at each solve. A plant capacity is fixed when the study is set up,
+value is the load realized at the stage being solved (for a bus that carries no
+[load noise](/en/reference/case-format/scenarios/#scenariosload_seasonal_statsparquet),
+the load the case declares), so a bound that reads it is evaluated at each
+solve. A plant capacity is fixed when the study is set up,
 and [`data_reads.parquet`](/en/reference/output/simulation/#generic_constraintsdata_readsparquet) lists
-each one a row reads.
+each one a row reads. The unit groups are summed in ascending group-id order, so
+the capacity does not depend on the order the plant declares them in, and a
+`hydro_availability` of a plant with no unit group stops setup with
+[`GenericConstraintValidationError`](/en/reference/error-codes/#genericconstraintvalidationerror).
 
 A data term belongs to the constant part of a constraint: a bound, either side
 of a relational operator, or the [endpoint shift](#inline-relational-rhs). It
@@ -831,7 +845,8 @@ A constraint's optional `active_when` field holds a `condition`
 constraint holds. It is evaluated at each stage and block where the activation grid gives the
 constraint a row, on the load realized at the stage being solved: where it
 holds, the row takes its bounds, and where it does not, the row is open,
-bounded on neither side.
+bounded on neither side. An open row constrains nothing: its dual is zero, and
+so is its slack where the constraint has one.
 
 The activation grid and the condition decide different things. The
 [grid](#the-activation-grid) decides which LP rows exist: a stage or block
@@ -1201,6 +1216,10 @@ practice both slacks are rarely simultaneously nonzero at an LP vertex, so the
 net is the more legible number for a results reader while the sum remains the
 correct charge.
 
+**A disabled slack leaves the row hard.** When a stage LP is infeasible, the run
+logs, in one `ERROR` line, every constraint of the stage whose slack is disabled
+([Error Codes — Solver failures](/en/reference/error-codes/#solver-failures)).
+
 ---
 
 ## Penalty basis
@@ -1419,7 +1438,7 @@ brackets, as in `error: [SchemaViolation] …`.
 | A parameter entry with a payload field of another kind (`values` on a `constant`), or without its own | [`SchemaViolation`](/en/reference/error-codes/#scalar-parameter-entry-rejected) |
 | An `expression` parameter whose formula reads an LP variable, a named expression, `bus_load_value`, `hydro_availability` or an unknown name, holds `if()` or a relational operator, or divides by zero; or a reference cycle among `expression` parameters | [`SchemaViolation`](/en/reference/error-codes/#scalar-parameter-entry-rejected) |
 | A coefficient, bound or `expression` parameter that resolves to a value that is not finite at some stage and block | [`GenericConstraintValidationError`](/en/reference/error-codes/#genericconstraintvalidationerror) |
-| A `bus_load_value` that scales an LP variable, a `bus_load_value` of a bus that has no load, or a `bus_load_value` or `hydro_availability` block that a study stage does not have | [`GenericConstraintValidationError`](/en/reference/error-codes/#genericconstraintvalidationerror) |
+| A `bus_load_value` that scales an LP variable, a `bus_load_value` of a bus that has no load, a `hydro_availability` of a plant with no unit group, or a `bus_load_value` or `hydro_availability` block that a study stage does not have | [`GenericConstraintValidationError`](/en/reference/error-codes/#genericconstraintvalidationerror) |
 | A bound or `active_when` operand that reads scenario data and evaluates to a value that is not finite at a solve | None: `novomodelo run` stops with exit `1` ([Non-finite generic-constraint values](/en/reference/error-codes/#non-finite-generic-constraint-values)) |
 | A term naming an entity id the case does not declare (`hydro_generation(7)` with no hydro `7`), a data term included (`bus_load_value(5)` with no bus `5`) | [`InvalidReference`](/en/reference/error-codes/#invalidreference) |
 | `bus=` naming a bus on which the plant has no unit group | [`InvalidReference`](/en/reference/error-codes/#invalidreference) |
