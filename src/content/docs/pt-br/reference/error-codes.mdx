@@ -2202,7 +2202,7 @@ desabilitado em todos os estágios do estudo apesar de terem sido fornecidos coe
 valor negativo em `scenarios/inflow_history.parquet`, um período sazonal sem
 nenhuma das amostras desse arquivo a partir das quais a estimação faz o ajuste, um par hidrelétrica-período sazonal com pelo menos uma, mas menos de
 `estimation.min_observations_per_season`, ocorrências do período sazonal totalmente cobertas nesse
-arquivo, um alerta sobre o `travel_time_hours` declarado de uma hidrelétrica, um piso rígido de armazenamento que sobe acima do piso deixado pelo estágio anterior, um plano da FPHA pré-calculado que fica abaixo de 0 MW com vazão turbinada e vertimento nulos, um armazenamento
+arquivo, um alerta sobre o `travel_time_hours` declarado de uma hidrelétrica, um piso rígido de armazenamento que sobe acima do piso deixado pelo estágio anterior, uma vazão defluente mínima positiva em um estágio em que a hidrelétrica está em pré-enchimento, um plano da FPHA pré-calculado que fica abaixo de 0 MW com vazão turbinada e vertimento nulos, um armazenamento
 inicial fora dos limites de armazenamento ao final do primeiro estágio de operação
 da hidrelétrica, uma declaração `tailrace_flow` em uma hidrelétrica que usa a FPHA em nenhum estágio do estudo ou, com um resíduo de afluência `lognormal_3p`, uma afluência média
 sazonal menor ou igual a zero ou o método de afluência `none`. Cada um é reportado como aviso.
@@ -2272,6 +2272,16 @@ Minimum storage rises above the previous stage's floor at {} (hydro, stage) pair
 ```
 
 Cada par é escrito como `Hydro {hydro_id} at stage {stage_id} ({floor} > {incoming})`. Os pares são ordenados pelo id da hidrelétrica e, depois, pelo id do estágio, e unidos por `, `. A verificação é executada sob os métodos de afluência `truncation`, `truncation_with_penalty` e `none` e é silenciosa sob `penalty`. O piso rígido é 0 para uma hidrelétrica em fase de enchimento e em um estágio em pré-enchimento e, nos demais casos, o `min_storage_hm3` resolvido do estágio. O estágio que recebe o armazenamento inicial fica a cargo da mensagem de armazenamento inicial.
+
+A mensagem da vazão defluente mínima, reportada em `constraints/hydro_bounds.parquet` sob a regra `semantic.5a.73`:
+
+{/* quoted from source: check_prefilling_min_outflow_override in crates/novomodelo-io/src/validation/semantic/hydro.rs at novomodelo commit SHA-PENDING */}
+
+```text
+A minimum outflow has no effect before a hydro enters operation or starts filling, or after it leaves operation, at {} (hydro, stage) pair(s): {pairs}
+```
+
+Cada par é escrito como `Hydro {hydro_id} at stage {stage_id} ({min_outflow})`, em que `{min_outflow}` é o maior `min_outflow_m3s` positivo que as linhas da hidrelétrica definem nesse estágio, consideradas em conjunto as linhas no nível do estágio e as de patamar. Os pares são ordenados pelo id da hidrelétrica e, depois, pelo id do estágio, e unidos por `, `. Um par é um estágio em que a hidrelétrica está em pré-enchimento: antes do início do enchimento de uma hidrelétrica com configuração de `filling` e fora da janela de entrada em operação de qualquer outra hidrelétrica. Nele, a vazão turbinada e o vertimento ficam fixados em 0, as duas linhas de vazão defluente ficam livres e suas folgas ficam fixadas em 0, de modo que o mínimo não acrescenta custo ([Formulação do PL §7](/math/lp-formulation#7-restricoes-de-vazao-defluente)). O `outflow.min_outflow_m3s` de `system/hydros.json` não é verificado.
 
 A mensagem do plano pré-calculado, reportada em `system/fpha_hyperplanes.parquet` para a hidrelétrica:
 
@@ -2788,7 +2798,7 @@ descreve a chave `openings`.
 
 **Quando ocorre:** A montagem do estudo falha em um caso sem `policy.boundary`: uma biblioteca de cenários (inclusive a
 do esquema forward `historical`), uma verificação de biblioteca externa, uma verificação de perfil do solver, o filtro
-de admissão da regra `gap` e do método de seleção `dynamic` e de `max_active_per_stage` ou o filtro do `lognormal_3p` de `modeling.inflow_residual.distribution`. Rótulo de arquivo: `scenarios/` para um erro do modelo estocástico,
+de admissão da regra `gap` e do método de seleção `dynamic` e de `max_active_per_stage`, a contagem de cenários de uma seleção `replay` da simulação ou o filtro do `lognormal_3p` de `modeling.inflow_residual.distribution`. Rótulo de arquivo: `scenarios/` para um erro do modelo estocástico,
 `config.json` nos demais casos. Em um caso com `policy.boundary`, as mesmas falhas reportam
 [`BoundaryReconciliationError`](#boundaryreconciliationerror). `novomodelo validate` encerra com código `1`.
 
@@ -2821,6 +2831,27 @@ Cada conflito é um de:
 - `policy_graph.nodes[].scenario_id (node {node}, stage {stage})`.
 
 Defina `distribution` como `"normal"` ou altere as entradas em conflito.
+
+Uma [`simulation.selection`](/running/configuration/#simulationselection)
+`replay` obtém seu número de cenários das bibliotecas de cenários das classes
+da simulação e é recusada com uma de:
+
+{/* quoted from source: resolve_replay_simulation_count in crates/novomodelo-sddp/src/setup/mod.rs at novomodelo commit SHA-PENDING */}
+
+```text
+config.json: configuration validation error: simulation.selection.method = "replay" needs a simulation class with a `historical` or `external` scenario scheme, and none has one
+config.json: configuration validation error: simulation.selection.method = "replay" needs every class with a library to hold the same number of scenarios, found {sizes}
+config.json: configuration validation error: simulation.selection.method = "replay" resolved {count} scenarios, exceeding the u32 scenario count the engine addresses
+```
+
+A primeira é impressa quando nenhuma classe da simulação lê uma biblioteca
+`historical` ou `external`; a segunda, quando duas bibliotecas diferem em
+tamanho, com `{sizes}` listando cada biblioteca como `{class} = {size}`, unidas
+por `, `, em que `{class}` é `inflow historical`, `inflow external`,
+`load external` ou `ncs external`; a terceira, quando a biblioteca contém mais
+cenários do que uma contagem inteira sem sinal de 32 bits comporta. Defina como
+`historical` ou `external` o esquema de simulação de uma classe, dê às
+bibliotecas o mesmo número de membros ou selecione `sampled`.
 
 ---
 

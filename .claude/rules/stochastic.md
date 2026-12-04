@@ -29,7 +29,13 @@ found`), which pre-empts every later check; `check_historical_structure`,
 (`crates/novomodelo-stochastic/src/sampling/historical.rs`) then run in that order:
 `check_historical_structure` runs V2.1 and V2.9 (errors) and returns the
 `HistoricalStructureProof` that standardization requires, standardization
-standardizes each window, and the library check runs V2.3 (an error) and V2.6
+(`standardize_historical_windows`, which returns `Result`) refuses, in release
+builds and before writing any η, a window that reads an observation
+`inflow_history` lacks, checked for every hydro over every observation the
+windows read (`build_observation_sequence`), and a history with no row in a
+study season (`StochasticError::InsufficientData`; every pool discovery builds
+passes both, so no case reaches them), then standardizes each window, and the
+library check runs V2.3 (an error) and V2.6
 (a warning); its V2.5 is unreachable behind the empty-pool refusal. V2.2, V2.4 and V2.7
 are construction invariants with no release-build check (only V2.7 is
 re-asserted, by a `debug_assert!`). Lag seasons come from the calendar walk in
@@ -51,6 +57,26 @@ without replacement, from one Fisher-Yates permutation of the pool seeded by
 opening-tree library and constructs `StudySetup` for every deck (`validate_study`,
 `crates/novomodelo-sddp/src/validate_phases.rs`), so it also builds the forward
 scheme's library and reports the refusals `run` reports for it.
+
+When **updating the simulation selection** (`running/configuration.mdx`
+`simulation.selection`, `scenario-generation.mdx` §4.6, `_impl/_scenario.notes.mdx`,
+the `StudySetupError` section of `reference/error-codes.mdx`):
+
+→ `{"method":"replay"}` (`SimulationSelection::Replay {}`, braced so a stray
+`num_scenarios` is a parse error; `crates/novomodelo-io/src/config/simulation.rs`)
+resolves at study setup, and only with `simulation.enabled`, to the size of the
+libraries the simulation reads (`ScenarioLibraries::simulation_view`,
+`setup/scenario_library_set.rs`: the simulation's own library, else the
+training one when the class's simulation scheme is the library's scheme).
+`resolve_replay_simulation_count` (`crates/novomodelo-sddp/src/setup/mod.rs`)
+refuses no library, libraries of different sizes and a count above `u32`
+(`SddpError::Validation`, `StudySetupError`, label `config.json`, exit 1).
+Scenario `s` reads window or external scenario `s % n`
+(`LibraryDraw::ScenarioIndex`, `crates/novomodelo-stochastic/src/sampling/class_sampler.rs`);
+training and the other methods keep `LibraryDraw::Hashed`, a node's pinned
+external scenario still wins, and in-sample and out-of-sample classes draw as
+under `sampled`. The window pool is in ascending year order
+(`discover_historical_windows`) and external member `s` is `scenario_id` `s`.
 
 When **updating spatial correlation estimation or opening-tree moment matching**
 (`par-inflow-model.mdx` §6.1, `scenario-generation.mdx` §2.3,

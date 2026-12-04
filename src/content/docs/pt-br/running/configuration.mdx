@@ -43,7 +43,7 @@ Todas as chaves de `config.json` até o segundo nível, com seu tipo e valor pad
 | `training.scenario_source`                   | object \| null  | Não      | `null`       | —     | Fonte de ruído da simulação forward por classe; `null` usa `in_sample` para todas as classes. Veja [`training.scenario_source`](#trainingscenario_source). |
 | `simulation`                                 | object          | Não      | `{}`         | —     | Controla a fase de simulação pós-treinamento. Veja [`simulation`](#simulation).                                                                    |
 | `simulation.enabled`                         | boolean         | Não      | `false`      | —     | Executa a fase de simulação após o treinamento. Veja [`simulation`](#simulation).                                                                  |
-| `simulation.selection`                       | object \| null  | Não      | `null`       | —     | Método de seleção de cenários da fase de simulação; `null` resolve para 2000 cenários amostrados. Veja [`simulation.selection`](#simulationselection). |
+| `simulation.selection`                       | object \| null  | Não      | `null`       | —     | Método de seleção de cenários da fase de simulação, `sampled`, `enumerated` ou `replay`; `null` resolve para 2000 cenários amostrados. Veja [`simulation.selection`](#simulationselection). |
 | `simulation.io_channel_capacity`             | integer         | Não      | `64`         | —     | Capacidade da fila entre os trabalhadores da simulação e o gravador de saída. Veja [`simulation`](#simulation).                                     |
 | `simulation.solver`                          | object \| null  | Não      | `null`       | —     | Perfil do solver da fase de simulação; `null` mantém o perfil embutido. Veja [Campos do perfil do solver](#campos-do-perfil-do-solver).                 |
 | `simulation.scenario_source`                 | object \| null  | Não      | `null`       | —     | Fonte de cenários da fase de simulação; `null` reutiliza `training.scenario_source`. Veja [`simulation.scenario_source`](#simulationscenario_source). |
@@ -693,7 +693,7 @@ Controla a fase opcional de simulação pós-treinamento.
 | Campo       | Tipo    | Padrão  | Descrição                                                                                                                                                                   |
 | ----------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `enabled`   | boolean | `false` | Habilita a fase de simulação após o treinamento.                                                                                                                            |
-| `selection` | object \| null | `null`  | Método de seleção de cenários da fase de simulação — `sampled{num_scenarios}` ou `enumerated{}` (veja [`simulation.selection`](#simulationselection) abaixo). Se ausente, resolve para uma contagem amostrada de `2000`. |
+| `selection` | object \| null | `null`  | Método de seleção de cenários da fase de simulação — `sampled{num_scenarios}`, `enumerated{}` ou `replay{}` (veja [`simulation.selection`](#simulationselection) abaixo). Se ausente, resolve para uma contagem amostrada de `2000`. |
 | `io_channel_capacity` | integer | `64` | Capacidade da fila entre os trabalhadores da simulação e o gravador de saída; `0` se comporta como `1`. |
 | `solver` | object \| null   | `null` | Perfil do solver da fase de simulação, com os mesmos campos de um perfil de fase de `training.solver` (veja [`training.solver`](#trainingsolver)). Se ausente, mantém o perfil embutido da fase. |
 | `scenario_source` | object \| null   | `null` | Fonte de cenários da fase de simulação; se ausente, reutiliza `training.scenario_source` (veja [`simulation.scenario_source`](#simulationscenario_source)). |
@@ -723,15 +723,16 @@ linhas de `policy.boundary`; defina `"active"` ou use o método `level1`.
 ### `simulation.selection`
 
 Define quantas trajetórias a simulação pós-treinamento executa, ou se
-ela percorre todos os caminhos do grafo da política em vez de amostrar. É discriminado
+ela percorre todos os caminhos do grafo da política ou cada membro das
+bibliotecas de cenários em vez de amostrar. É discriminado
 internamente por `method`, espelhando [`training.selection`](#trainingselection)
 acima. Ao contrário de `training.selection`, este campo é **opcional**: a ausência de
 `simulation.selection` resolve para uma contagem amostrada de `2000`.
 
 | Campo           | Tipo    | Obrigatório        | Descrição                                                                                                         |
 | --------------- | ------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `method`        | string  | Sim (se presente)  | Um de `"sampled"`, `"enumerated"`.                                                                                |
-| `num_scenarios` | integer | apenas `sampled`   | Número de cenários independentes de simulação Monte Carlo a avaliar. Rejeitado com `"enumerated"`.              |
+| `method`        | string  | Sim (se presente)  | Um de `"sampled"`, `"enumerated"`, `"replay"`.                                                                              |
+| `num_scenarios` | integer | apenas `sampled`   | Número de cenários independentes de simulação Monte Carlo a avaliar. Rejeitado com `"enumerated"` e `"replay"`.              |
 
 Quando `simulation.enabled` é `false`, ou a contagem amostrada `num_scenarios`
 resolve para `0`, a fase de simulação é inteiramente pulada.
@@ -740,6 +741,23 @@ Com `enumerated`, as classes leem a abertura do nó como em
 [`training.selection`](#trainingselection): uma classe que não a lê sorteia
 sua própria realização. A exigência de abertura única de
 [`training.selection`](#trainingselection) também se aplica aqui. Quando exatamente um entre treinamento e simulação é `enumerated`, `novomodelo run` registra um aviso na preparação indicando a estatística que falta à outra fase: com treinamento enumerado e simulação amostrada, o limite inferior exato está disponível, mas as estatísticas ponderadas da simulação censitária (census simulation) não. O aviso é apenas informativo e a execução prossegue; defina ambas as seleções como `enumerated` para uma simulação censitária.
+
+Com `replay`, a simulação executa um cenário por membro das suas bibliotecas
+de cenários: o conjunto de janelas de uma classe de afluência `historical`, em
+ordem crescente de ano, e os cenários de uma classe `external`, em ordem de
+`scenario_id`. O cenário `s` lê o membro `s` de cada biblioteca em todos os seus
+estágios, no lugar do sorteio por hash com reposição de `sampled`, de modo que
+cada membro é simulado uma vez. Cada classe lê a biblioteca do seu esquema de
+simulação: a biblioteca do treinamento quando a simulação usa o esquema do
+treinamento para a classe e, caso contrário, uma construída para a simulação. O
+número de cenários é o tamanho da biblioteca, de modo que toda classe com
+biblioteca precisa ter o mesmo número de membros. Uma classe com esquema
+`in_sample` ou `out_of_sample` sorteia como em `sampled`, e um nó do grafo da
+política que aponta para a coluna de realizações externas do seu estágio usa
+essa coluna. Com a simulação habilitada, a montagem do estudo recusa `replay`
+quando nenhuma classe da simulação tem esquema `historical` ou `external` ou
+quando as bibliotecas diferem em tamanho
+([`StudySetupError`](/reference/error-codes/#studysetuperror)).
 
 Exemplo:
 

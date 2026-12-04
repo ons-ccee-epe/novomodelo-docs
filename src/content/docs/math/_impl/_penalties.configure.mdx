@@ -174,13 +174,16 @@ defaults only; no slack is priced at a symmetric cost.
 | `storage`                  | `min_storage_hm3`; `0` for a filling hydro in every phase and for a hydro outside its commissioning window | `max_storage_hm3`; while the hydro is PreFilling, never below its own `reservoir.max_storage_hm3` | Hard (soft for a filling hydro once operating) | Spillage     |
 | `turbined_flow`            | `0`; the `min_turbined_m3s` minimum, summed over a (hydro, bus) cell's unit groups, is a soft row, plus a soft plant-total row where the plant's own `min_turbined_m3s` exceeds that sum; both are dropped where the plant cannot produce ([Plant Minimum and Maximum](/en/math/lp-formulation#plant-minimum-and-maximum)) | `max_turbined_m3s`, also on the plant's total where it is below the cells' summed capacities | With penalty, when that minimum is `> 0`       | Hard         |
 | `spillage`                 | `min_spillage_m3s` (default `0`)                                                                           | `max_spillage_m3s` (default unbounded) | Hard                                           | Hard         |
-| `outflow`                  | `min_outflow_m3s`                                                                                          | `max_outflow_m3s` (optional) | With penalty, when that minimum is `> 0`       | With penalty, when that maximum is set |
+| `outflow`                  | `min_outflow_m3s`; none while the hydro is PreFilling | `max_outflow_m3s` (optional); none while the hydro is PreFilling | With penalty, when that minimum is `> 0`       | With penalty, when that maximum is set |
 | `generation`               | `0`; the `min_generation_mw` minimum, summed over a (hydro, bus) cell's unit groups, is a soft row, plus a soft plant-total row where the plant's own `min_generation_mw` exceeds that sum; both are dropped where the plant cannot produce ([Plant Minimum and Maximum](/en/math/lp-formulation#plant-minimum-and-maximum)) | `max_generation_mw`, also on the plant's total where it is below the cells' summed capacities | With penalty, when that minimum is `> 0`       | Hard         |
 | `evaporation`              | minus the per-stage bound of [Signed Net Evaporation](#signed-net-evaporation)                             | plus that bound        | With penalty                                   | With penalty |
 | `withdrawal` (stage-level) | `water_withdrawal_m3s`                                                                                     | `water_withdrawal_m3s` | With penalty                                   | With penalty |
 
 The spillage bounds come from `constraints/hydro_bounds.parquet`; a PreFilling
-hydro's spillage is fixed at `0`.
+hydro's spillage is fixed at `0`, and its outflow rows are free with both
+outflow slacks fixed at `0`. A positive `min_outflow_m3s` row of
+`constraints/hydro_bounds.parquet` at such a stage is reported as a
+[`ModelQuality`](/en/reference/error-codes/#modelquality) warning.
 
 :::note[Generation bounds]
 The user explicitly sets `min_generation_mw` and `max_generation_mw`. These are
