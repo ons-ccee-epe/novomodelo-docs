@@ -247,9 +247,11 @@ Cost coefficients use $c$ with a superscript naming the cost type.
 | $q_{lat}$ | m³/s | Lateral flow of a hydro: its own spillage scaled by $f_h$ plus the flows of its declared outflow and incremental-inflow influences. See [Hydro Production Function Models](/en/math/hydro-production-models). |
 | $f_h$ | - | Own outflow factor of hydro $h$ in the tailrace flow $f_h \, q + q_{lat}$, 1 by default; $f_{hj}$ and $f^{z}_{hj}$ are the factors of the outflow and incremental-inflow influences of plant $j$. See [Hydro Production Function Models](/en/math/hydro-production-models). |
 | $V_i$, $Q_j$ | hm³, m³/s | Storage point $i$ and turbined-flow point $j$ of the FPHA fitting grid, on the storage and turbined-flow coordinates $V$ and $Q$ |
+| $t^{\text{start}}_h$ | - | Filling start stage of a filling hydro |
 | $L$ | - | Last filling stage of a filling hydro, the stage before its entry stage |
 | $\text{rate}_t$ | m³/s | Minimum accumulation rate of a filling hydro at stage $t$ |
-| $V^{\text{target}}_t$ | hm³ | Minimum end-of-stage storage of a filling hydro at stage $t$ (the filling floor), reaching $\underline{V}_h$ at stage $L$ |
+| $V^{\text{seed}}_h$ | hm³ | Storage a filling hydro starts filling with |
+| $V^{\text{target}}_t$ | hm³ | Minimum end-of-stage storage of a filling hydro at stage $t$ (the filling floor): $V^{\text{seed}}_h$ plus the accumulation through stage $t$, never above the stage's dead volume |
 | $L_h$ | stages | Bucket depth of receiving plant $h$: the deepest maturity lag any travel-time arc into $h$ reaches on the stage calendar |
 | $\phi_{h,k}$ | - | Arrival density of plant $h$'s maturing in-transit volume over the blocks $k$ of a chronological stage, $\phi_{h,k} \geq 0$, $\sum_k \phi_{h,k} = 1$; on a parallel stage $\phi_{h,k} = w_k = \tau_k / H_t$ in a hydro-inflow term ([LP Formulation §10](/en/math/lp-formulation#hydro-inflow)) |
 | $\Delta^{tt}_{h'}$ | hours | Travel time of the main cascade arc of upstream hydro $h'$, $0$ when none is declared |
