@@ -714,7 +714,9 @@ failure stops the run:
    `internal:` is a Novomodelo defect; report it.
 6. **Season and PAR order.** When the study declares a season cycle, the
    source's `season_manifest` is present and agrees with the study's season
-   cycle, season count, and per-hydro PAR orders.
+   cycle, season count, and number of PAR orders per hydro. A PAR order value
+   that differs at a season the study reaches does not refuse the load: it is
+   listed in the reconciliation report and the cuts load unchanged.
 7. **Topology subset.** When both checkpoints carry an entity manifest, the
    source prices every hydro storage slot and every inflow-lag slot of the
    current study.
@@ -768,9 +770,17 @@ source is rejected when its `season_manifest`:
   `boundary policy at {path}: hydro {id} has a modeled inflow season/PAR-order entry in the current study but none in the boundary source (the boundary was fitted on a different set of inflow processes)`.
 - **disagrees on a hydro's PAR-order count** —
   `boundary policy at {path}: hydro {id} carries {n} PAR orders in the current study but {n} in the boundary source`.
-- **disagrees on a per-season PAR-order value** (naming the hydro and the first
-  differing season) —
-  `boundary policy at {path}: hydro {id} PAR order mismatch at season index {season} (the season's 0-based position in the cycle, not its id; study has order {n}, source has order {n})`.
+
+**PAR-order differences.** A hydro whose PAR order differs between the source
+and the study at a season the study reaches is not a reject: a differing
+order leaves every lag coefficient at its own hydro and lag depth. Each such
+hydro-season pair is listed in the reconciliation report's
+`par_order_differences`, as `hydro_id`, `season` (the season's 0-based position
+in the cycle, not its id), `source_order` and `destination_order`, in ascending
+`(hydro_id, season)` order; `destination_inflow_scheme` names the study's
+training inflow sampling scheme (`in_sample`, `out_of_sample`, `external` or
+`historical`). A season that only the study's pre-study stages reach is not
+compared.
 
 The `season_manifest` field shape is documented in
 [Policy Checkpoint](/en/reference/output/policy/#policymanifestbin).
@@ -805,14 +815,19 @@ lacks a coefficient for any of those slots is rejected with the
 triggers that extension, because its terminal pool references every lag of its
 state even when it holds no cuts. To chain from an interior pool, set
 `inflow_lags: true` on the upstream stage that follows the source pool's stage.
-Each study dates its own lags: lag 1 by the start date of the pool's own stage,
-and each deeper lag by the start date of one stage further back in that
-study's full stage list, pre-study stages included. The source pool's stage and
-the current study's last stage must therefore start on the same date, and so
-must each pair of stages the same number of places before them, down to the
-deepest lag both sides date, or the lag-date reject applies. In particular, it
-applies wherever several stages of the current study together span one source
-stage within that depth.
+Each study dates its own lags by the seasonal periods they hold: lag 1 by the
+first day of the season period of the pool's own stage (of the period before
+it when that stage leaves its period open), and each deeper lag by the first
+day of one season period further back over the season calendar, pre-study
+periods included. Stages of one season period, such as the weeks of a month or
+a partial month, date their lags by that one period, so two studies that split
+the same season periods into different stages carry the same dates. The
+lag-date reject applies when the source pool's lags and the current study's
+terminal lags hold different season periods, down to the deepest lag both
+sides date. A lag is undated, and matched by hydro and lag depth alone, when
+the study has no season map, the pool's stage has no `season_id`, the season
+calendar cannot place the lag, or the study's stages change season resolution
+(for example, from months to quarters).
 
 **Superset behavior (`strict`).** When the source prices _more_ than the study
 models, the surplus source slots are dropped during reconciliation either way.
@@ -832,7 +847,8 @@ paths:
   `Cuts loaded: N (priced at {date})`, `Source: {path}`, and a `Reconciliation:`
   line `N copied, N fanned out, N filled from storage, N defaulted to 0.0, N dropped`.
 - **`novomodelo validate --json`** emits a boundary object with `configured`,
-  `boundary_date`, and `report` fields carrying the full per-family report
+  `boundary_date`, and `report` fields carrying the full per-family report,
+  `par_order_differences` and `destination_inflow_scheme` included
   (worked example under [Configuration — boundary](/en/running/configuration/#policyboundary)).
 - **`novomodelo validate`** (human mode) prints `boundary policy priced at {date}`
   followed by the one-line summary
@@ -840,6 +856,16 @@ paths:
 - **`training/boundary_reconciliation.json`** — written by a run that trains, with the
   same `boundary_date` and `report` as `novomodelo validate --json`
   ([field reference](/en/reference/output/metadata/#trainingboundary_reconciliationjson)).
+
+When the report lists PAR-order differences, `novomodelo run` and
+`novomodelo validate` follow the reconciliation line with their count and the
+first five pairs, and an `... and N more` line past five; the Python bindings
+print the same lines to stderr:
+
+```text
+PAR order differs from the source at {n} hydro-season pair(s); cuts loaded unchanged (destination inflow scheme: {scheme})
+  hydro {id} season {season}: source order {n}, destination order {n}
+```
 
 `novomodelo validate` reconciles `policy.boundary` only when the run trains, as
 `novomodelo run` applies it only then; with `training.enabled` set to `false`, the
@@ -973,8 +999,9 @@ absent.
 that let an externally authored boundary-cut checkpoint round-trip through
 `write_policy_checkpoint` without losing slot identity. Which date marker a slot
 carries follows from its family. A `HydroInflowLag` slot carries
-`reference_date`, the `start_date` of its reference past stage, encoded
-`YYYYMMDD`. The forward families (`HydroTransitBucket`,
+`reference_date`, the first day of the seasonal period that the lag of depth
+`subindex` holds, encoded `YYYYMMDD`; a loading study refuses a date that names
+another period, and the sentinel leaves the lag undated. The forward families (`HydroTransitBucket`,
 `AnticipatedThermalState`) carry the half-open `interval_start`/`interval_end`
 window, both encoded `YYYYMMDD`; an anticipated slot carries it only while it
 holds a live commitment at the pool's stage. A date field that does not apply
