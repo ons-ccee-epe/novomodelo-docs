@@ -276,14 +276,16 @@ Two rules reject the case as a `BusinessRuleViolation` error (see
   To fix it, set `turbined_cost` to 0 or more in `penalties.json` or in the
   plant's `penalties` block.
 - **Filling schedule that cannot reach the dead volume (the filling-sufficiency
-  check).** For each hydro with a `filling` block and an `entry_stage_id`, the
-  sum over the stages from `start_stage_id` up to, not including,
-  `entry_stage_id` of the stage's total hours times 3600 / 1,000,000 times the
-  stage's minimum accumulation rate must reach `min_storage_hm3` less the seed
-  storage. The rate is the `filling_min_rate_m3s` of the stage's `hydro_bounds`
-  row when it has one, else the plant's `filling_min_rate_m3s`; the seed is the
-  hydro's `storage_hm3` in `boundary_conditions.json`, or 0 when it has
-  none. The case is rejected on `system/hydros.json` when the sum falls short by
+  check).** For each hydro with a `filling` block and an `entry_stage_id` at or
+  before the last study stage, the sum over the stages from `start_stage_id` up
+  to, not including, `entry_stage_id` of the stage's total hours times
+  3600 / 1,000,000 times the stage's minimum accumulation rate must reach the
+  `min_storage_hm3` of the last of those stages less the seed storage. The rate
+  and that `min_storage_hm3` each come from the stage's `hydro_bounds` row when
+  it gives one, else from the plant; the seed is the hydro's `storage_hm3` in
+  `boundary_conditions.json`, or 0 when it has none. A hydro whose
+  `entry_stage_id` is after the last study stage is not checked.
+  The case is rejected on `system/hydros.json` when the sum falls short by
   more than a relative tolerance of `1e-9`, applied to the larger of |`min_storage_hm3` − seed| and 1 hm³. The message reads
   `Hydro {…}: filling schedule is insufficient to reach the dead volume before stage {…}; cumulative minimum-rate capacity over stages [{…}, {…}) is {…} hm3 but {…} hm3 (min_storage {…} - seed {…}) is required`.
   To fix it, raise the plant's `filling_min_rate_m3s` (or a stage's

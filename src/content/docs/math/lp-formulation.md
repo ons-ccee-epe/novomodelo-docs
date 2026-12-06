@@ -378,15 +378,15 @@ $$
 
 The dead volume $\underline{V}_h$ is a hard lower bound for every hydro except two cases: a hydro with a filling configuration has a floor of $0$ in every phase, the per-stage filling floor below taking its place while it fills, and from its entry stage on the dead volume returns as the soft floor $v_h + \sigma^{v-}_h \geq \underline{V}_h$, the only storage-below-minimum slack of the LP, priced above deficit; a hydro without a filling configuration has a floor of $0$ while PreFilling, where its frozen identity (§4) holds the storage at its incoming value. The upper bound is hard; excess water leaves through spillage. While a hydro is PreFilling its upper bound is the larger of the stage's $\bar{V}_h$ and the hydro's own maximum storage, so a stage maximum below the hydro's own maximum never cuts off a held storage within the hydro's own storage range. On a chronological stage the block-end storages $v_{h,k}$ carry the same column bounds, and the soft floor applies to the end-of-stage storage $v_h$ only.
 
-**Filling floors** (for filling hydros, at every filling stage $t$, from the filling start stage up to, not including, the entry stage):
+**Filling floors** (for filling hydros, at every filling stage $t$, from the filling start stage $t^{\text{start}}_h$ up to, not including, the entry stage):
 
 $$
 v_h + \sigma^{fill}_h \geq V^{\text{target}}_t,
 \qquad
-V^{\text{target}}_t = \min\!\Big( \underline{V}_{h,L} - \sum_{t'=t+1}^{L} \zeta_{t'} \, \text{rate}_{t'},\ \underline{V}_{h,t} \Big)
+V^{\text{target}}_t = \min\!\Big( V^{\text{seed}}_h + \sum_{t'=t^{\text{start}}_h}^{t} \zeta_{t'} \, \text{rate}_{t'},\ \underline{V}_{h,t} \Big)
 $$
 
-$\underline{V}_{h,t}$ is the dead volume in force at stage $t$ (a stage may override it), $L$ is the last filling stage, the stage before the entry stage, and $\text{rate}_{t'}$ the minimum accumulation rate of stage $t'$, which $\zeta_{t'}$ converts into hm³. The floor at stage $t$ is the dead volume of stage $L$ minus the accumulation the schedule still owes after $t$, never above the dead volume of stage $t$ itself; it reaches $\underline{V}_{h,L}$ at $L$. Every filling stage carries its floor. The slack $\sigma^{fill}_h$ is priced at $c^{fill}_h$, which Novomodelo expects **below deficit** ([Penalty System — Penalty Ordering Validation](/en/math/penalty-system#penalty-ordering-validation) checks it as given). See [Penalty System §6](/en/math/penalty-system#dead-volume-filling-specifics).
+$V^{\text{seed}}_h$ is the storage the hydro starts filling with, $\text{rate}_{t'}$ the minimum accumulation rate of stage $t'$, which $\zeta_{t'}$ converts into hm³, and $\underline{V}_{h,t}$ the dead volume in force at stage $t$ (a stage may override it). The floor at stage $t$ is that storage plus the accumulation the schedule sets through $t$, never above the dead volume of stage $t$ itself; only the floor is capped, never the running sum. When the entry stage is inside the study, the floor reaches $\underline{V}_{h,L}$ at the last filling stage $L$, the stage before the entry stage, since Novomodelo rejects a schedule that cannot; a hydro that enters service after the last stage keeps the floors of its filling stages in the study, which need not reach the dead volume. Every filling stage carries its floor. The slack $\sigma^{fill}_h$ is priced at $c^{fill}_h$, which Novomodelo expects **below deficit** ([Penalty System — Penalty Ordering Validation](/en/math/penalty-system#penalty-ordering-validation) checks it as given). See [Penalty System §6](/en/math/penalty-system#dead-volume-filling-specifics).
 
 ### Turbined Flow Bounds (per cell $(h, b)$, block $k$)
 

@@ -247,9 +247,11 @@ Os coeficientes de custo usam $c$ com um sobrescrito que identifica o tipo de cu
 | $q_{lat}$ | m³/s | Vazão lateral de uma usina: seu vertimento multiplicado por $f_h$ mais as vazões de suas influências de defluência e de vazão incremental declaradas. Veja [Modelos de função de produção hidrelétrica](/math/hydro-production-models). |
 | $f_h$ | - | Fator de defluência própria da usina $h$ na vazão defluente total $f_h \, q + q_{lat}$, 1 por padrão; $f_{hj}$ e $f^{z}_{hj}$ são os fatores das influências de defluência e de vazão incremental da usina $j$. Veja [Modelos de função de produção hidrelétrica](/math/hydro-production-models). |
 | $V_i$, $Q_j$ | hm³, m³/s | Ponto de armazenamento $i$ e ponto de vazão turbinada $j$ da grade de ajuste da FPHA, nas coordenadas de armazenamento e de vazão turbinada $V$ e $Q$ |
+| $t^{\text{start}}_h$ | - | Estágio de início do enchimento de uma hidrelétrica com fase de enchimento |
 | $L$ | - | Último estágio de enchimento de uma hidrelétrica com fase de enchimento, o estágio anterior ao seu estágio de entrada |
 | $\text{rate}_t$ | m³/s | Taxa mínima de acumulação de uma hidrelétrica com fase de enchimento no estágio $t$ |
-| $V^{\text{target}}_t$ | hm³ | Armazenamento mínimo ao final do estágio de uma hidrelétrica com fase de enchimento no estágio $t$ (o piso de enchimento), que atinge $\underline{V}_h$ no estágio $L$ |
+| $V^{\text{seed}}_h$ | hm³ | Armazenamento com que uma hidrelétrica com fase de enchimento inicia o enchimento |
+| $V^{\text{target}}_t$ | hm³ | Armazenamento mínimo ao final do estágio de uma hidrelétrica com fase de enchimento no estágio $t$ (o piso de enchimento): $V^{\text{seed}}_h$ mais a acumulação até o estágio $t$, nunca acima do volume morto do estágio |
 | $L_h$ | estágios | Profundidade das parcelas de água em trânsito da usina receptora $h$: a maior defasagem de maturação que qualquer arco com tempo de viagem chegando a $h$ alcança no calendário de estágios |
 | $\phi_{h,k}$ | - | Densidade de chegada do volume em trânsito que amadurece da usina $h$ pelos patamares $k$ de um estágio cronológico, $\phi_{h,k} \geq 0$, $\sum_k \phi_{h,k} = 1$; em um estágio paralelo, $\phi_{h,k} = w_k = \tau_k / H_t$ em um termo de afluência à hidrelétrica ([Formulação do PL §10](/math/lp-formulation#afluencia-das-usinas-hidreletricas)) |
 | $\Delta^{tt}_{h'}$ | horas | Tempo de viagem do arco principal da cascata da hidrelétrica de montante $h'$, $0$ quando nenhum é declarado |
