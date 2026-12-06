@@ -220,7 +220,7 @@ and a worst-case hydro.
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Deficit above generation violation | a hydro's `generation_violation_below_cost` is at least the largest deficit cost | every hydro that meets the condition; the worst case has the largest generation-violation cost |
 | Flow violations above resource costs | a hydro's smallest flow-violation cost is at most the largest resource cost over all hydros | every hydro that meets the condition; the worst case has the smallest flow-violation cost |
-| Resource costs positive                    | a hydro's smaller resource cost is at most 0                                                                          | every hydro that meets the condition; the worst case has the smallest of those costs     |
+| Spillage cost positive                     | a hydro's `spillage_cost` is at most 0                                                                                | every hydro that meets the condition; the worst case has the smallest of those costs     |
 | FPHA price above deficit plus generation violation | at an FPHA stage, a hydro's `fpha_violation_cost` is at most the largest deficit cost plus its `generation_violation_below_cost` | every (hydro, stage) pair that meets the condition; the named pair has the smallest margin |
 
 The flow-violation costs of a hydro are `turbined_violation_below_cost`,
@@ -230,7 +230,7 @@ directional evaporation and withdrawal costs. "Resource costs" means the hydro
 The checks read no thermal, contract, excess, exchange or curtailment
 cost, and neither `turbined_cost` nor `inflow_nonnegativity_cost`.
 
-{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:56-61, 100-106 and 130-136 at novomodelo v0.23.0 */}
+{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:56-61, 100-106 and 127-133 at novomodelo v0.23.1 */}
 
 Each warning text is fixed apart from its numbers and hydro ids, written `{…}`
 here, and begins `Penalty ordering violation:`:
@@ -239,8 +239,8 @@ here, and begins `Penalty ordering violation:`:
   `Penalty ordering violation: max(deficit_segment_costs) ({…}) should be > generation_violation_below_cost ({…}) (both $/MWh) -- {…} hydro(s) affected, worst case: Hydro {…}`
 - Flow violations above resource costs:
   `Penalty ordering violation: min(flow_violation_costs) ({…}) should be > max(resource_costs) ({…}) (both $/(m³/s·h)) -- {…} hydro(s) affected, worst case: Hydro {…}`
-- Resource costs positive:
-  `Penalty ordering violation: min(resource_costs) ({…}) should be > 0 (regularization costs must be positive to prevent LP degeneracy) -- {…} hydro(s) affected, worst case: Hydro {…}`
+- Spillage cost positive:
+  `Penalty ordering violation: spillage_cost ({…}) should be > 0 (a free spill leaves the LP degenerate) -- {…} hydro(s) affected, worst case: Hydro {…}`
 
 The fourth check begins its warning with `FPHA price ordering violation:`. The
 named pair has the smallest margin `fpha_violation_cost - (largest deficit cost +
@@ -260,21 +260,16 @@ FPHA price ordering violation: fpha_violation_cost ({…}) should be > max(defic
 
 To clear a warning, change the costs in `penalties.json` or in the plant's
 `penalties` block until the comparison in the message holds: for `should be >`,
-raise the cost on the left or lower the one on the right. A warning names `penalties.json` even when a plant's
-`penalties` block supplies the cost, and the `Hydro {…}` in it is the plant's
-numeric `id`.
+raise the cost on the left or lower the one on the right. The spillage warning
+names `system/hydros.json`, the only file where a spillage cost can be 0; the
+other warnings name `penalties.json` even when a plant's `penalties` block
+supplies the cost. The `Hydro {…}` in a warning is the plant's numeric `id`.
 
-Two rules reject the case as a `BusinessRuleViolation` error (see
+One rule rejects the case as a `BusinessRuleViolation` error (see
 [Error Codes — `BusinessRuleViolation`](/en/reference/error-codes/#businessruleviolation)):
 
-{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:407-410 and 1313-1319 at novomodelo v0.23.0 */}
+{/* quoted from source: check_filling_sufficiency in crates/novomodelo-io/src/validation/semantic/scenarios.rs at novomodelo v0.23.1 */}
 
-- **Negative turbined cost on an FPHA hydro.** A hydro whose `generation.model`
-  is `fpha` and whose `turbined_cost` is negative is rejected on
-  `penalties.json`; zero is accepted. The message reads
-  `Hydro {…}: turbined_cost ({…}) must be non-negative (>= 0) for FPHA hydros; negative values distort LP dispatch`.
-  To fix it, set `turbined_cost` to 0 or more in `penalties.json` or in the
-  plant's `penalties` block.
 - **Filling schedule that cannot reach the dead volume (the filling-sufficiency
   check).** For each hydro with a `filling` block and an `entry_stage_id`, the
   sum over the stages from `start_stage_id` up to, not including,

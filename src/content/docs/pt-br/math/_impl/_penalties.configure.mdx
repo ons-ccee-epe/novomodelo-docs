@@ -236,7 +236,7 @@ de usinas afetadas e a usina de pior caso.
 | --- | --- | --- |
 | Déficit acima da violação de geração | o `generation_violation_below_cost` de uma usina é maior ou igual ao maior custo de déficit | todas as usinas que atendem à condição; o pior caso tem o maior custo de violação de geração |
 | Violações de vazão acima dos custos de recurso | o menor custo de violação de vazão de uma usina é menor ou igual ao maior custo de recurso entre todas as usinas | todas as usinas que atendem à condição; o pior caso tem o menor custo de violação de vazão |
-| Custos de recurso positivos | o menor custo de recurso de uma usina é menor ou igual a 0 | todas as usinas que atendem à condição; o pior caso tem o menor desses custos |
+| Custo de vertimento positivo | o `spillage_cost` de uma usina é menor ou igual a 0 | todas as usinas que atendem à condição; o pior caso tem o menor desses custos |
 | Preço da FPHA acima do déficit mais a violação de geração | em um estágio com FPHA, o `fpha_violation_cost` de uma usina é menor ou igual ao maior custo de déficit mais o seu `generation_violation_below_cost` | todos os pares (usina, estágio) que atendem à condição; o par informado tem a menor margem |
 
 Os custos de violação de vazão de uma usina são `turbined_violation_below_cost`,
@@ -247,7 +247,7 @@ apenas custos de mesma unidade. As verificações não leem nenhum custo
 de térmica, de contrato, de excesso, de intercâmbio ou de corte de geração, nem
 `turbined_cost` ou `inflow_nonnegativity_cost`.
 
-{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:56-61, 100-106 and 130-136 at novomodelo v0.23.0 */}
+{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:56-61, 100-106 and 127-133 at novomodelo v0.23.1 */}
 
 O texto de cada aviso é fixo, exceto pelos números e ids de usinas, aqui
 representados por `{…}`, e começa com `Penalty ordering violation:`:
@@ -256,8 +256,8 @@ representados por `{…}`, e começa com `Penalty ordering violation:`:
   `Penalty ordering violation: max(deficit_segment_costs) ({…}) should be > generation_violation_below_cost ({…}) (both $/MWh) -- {…} hydro(s) affected, worst case: Hydro {…}`
 - Violações de vazão acima dos custos de recurso:
   `Penalty ordering violation: min(flow_violation_costs) ({…}) should be > max(resource_costs) ({…}) (both $/(m³/s·h)) -- {…} hydro(s) affected, worst case: Hydro {…}`
-- Custos de recurso positivos:
-  `Penalty ordering violation: min(resource_costs) ({…}) should be > 0 (regularization costs must be positive to prevent LP degeneracy) -- {…} hydro(s) affected, worst case: Hydro {…}`
+- Custo de vertimento positivo:
+  `Penalty ordering violation: spillage_cost ({…}) should be > 0 (a free spill leaves the LP degenerate) -- {…} hydro(s) affected, worst case: Hydro {…}`
 
 A quarta verificação começa o seu aviso com `FPHA price ordering violation:`. O
 par informado tem a menor margem `fpha_violation_cost - (maior custo de déficit +
@@ -278,21 +278,17 @@ FPHA price ordering violation: fpha_violation_cost ({…}) should be > max(defic
 
 Para eliminar um aviso, altere os custos em `penalties.json` ou no bloco
 `penalties` da usina até que a comparação da mensagem seja satisfeita: para
-`should be >`, aumente o custo à esquerda ou reduza o da direita. O aviso
-menciona `penalties.json` mesmo quando o custo é fornecido pelo bloco
-`penalties` de uma usina, e o `Hydro {…}` nele é o `id` numérico da usina.
+`should be >`, aumente o custo à esquerda ou reduza o da direita. O aviso de
+vertimento menciona `system/hydros.json`, o único arquivo em que um custo de
+vertimento pode ser 0; os demais avisos mencionam `penalties.json` mesmo quando
+o custo é fornecido pelo bloco `penalties` de uma usina. O `Hydro {…}` de um
+aviso é o `id` numérico da usina.
 
-Duas regras rejeitam o caso com um erro `BusinessRuleViolation` (veja
+Uma regra rejeita o caso com um erro `BusinessRuleViolation` (veja
 [Códigos de erro — `BusinessRuleViolation`](/reference/error-codes/#businessruleviolation)):
 
-{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:407-410 and 1313-1319 at novomodelo v0.23.0 */}
+{/* quoted from source: check_filling_sufficiency in crates/novomodelo-io/src/validation/semantic/scenarios.rs at novomodelo v0.23.1 */}
 
-- **Custo de turbinamento negativo em uma usina com FPHA.** Uma usina cujo
-  `generation.model` é `fpha` e cujo `turbined_cost` é negativo é rejeitada em
-  `penalties.json`; zero é aceito. A mensagem é
-  `Hydro {…}: turbined_cost ({…}) must be non-negative (>= 0) for FPHA hydros; negative values distort LP dispatch`.
-  Para corrigir, defina `turbined_cost` como 0 ou mais em `penalties.json` ou
-  no bloco `penalties` da usina.
 - **Cronograma de enchimento que não alcança o volume morto (verificação de
   suficiência do enchimento).** Para cada usina com bloco `filling` e
   `entry_stage_id`, a soma, sobre os estágios de `start_stage_id` até
