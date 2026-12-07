@@ -1,10 +1,10 @@
 ---
 title: Training Output
-description: "Schemas of the training/ files novomodelo run writes: the convergence log, timing and solver statistics, the retry histogram, the scaling report, cut-selection statistics and the output dictionaries."
+description: "Schemas of the training/ files novomodelo run writes: the convergence log, timing and solver statistics, the retry histogram, the scaling report, the forward-pass export, cut-selection statistics and the output dictionaries."
 ---
 
 Each section below gives the schema of a file or directory that `novomodelo run`
-writes under `training/`, with the four output dictionary files last; the
+writes under `training/`, with the output dictionary files last; the
 `training/metadata.json`, `training/model_provenance.json` and
 `training/hydro_models.json` schemas are on the Metadata Files and Hydro Model
 Artifacts pages.
@@ -279,9 +279,76 @@ pool.
 
 ---
 
+## `training/forward_passes/`
+
+`novomodelo run` writes this directory only when [`exports.forward_passes`](/en/running/configuration/#exportsforward_passes) is set; a run without the key neither writes it nor removes a `training/forward_passes/` tree left by an earlier run that set the key. Each exported training iteration has its own partition, and the files of an iteration are complete once its `summary/` file exists. The export records each forward pass as training solved it, with the cuts of that iteration and a warm-started solver, so it is not a simulation of the final policy.
+
+```text
+training/forward_passes/
+├── <family>/iteration=NNNN/forward_pass=NNNN/data.parquet
+├── paths/iteration=NNNN/data.parquet
+├── summary/iteration=NNNN/data.parquet
+└── metadata.json
+```
+
+`NNNN` is the number zero-padded to four digits. `metadata.json` is described in [Metadata Files](/en/reference/output/metadata/#trainingforward_passesmetadatajson).
+
+| Family | Schema |
+| ------ | ------ |
+| `costs` | [`simulation/costs/`](/en/reference/output/simulation/#simulationcosts) |
+| `hydros` | [`simulation/hydros/`](/en/reference/output/simulation/#simulationhydros) |
+| `hydro_bus_generation` | [`simulation/hydro_bus_generation/`](/en/reference/output/simulation/#simulationhydro_bus_generation) |
+| `thermals` | [`simulation/thermals/`](/en/reference/output/simulation/#simulationthermals) |
+| `exchanges` | [`simulation/exchanges/`](/en/reference/output/simulation/#simulationexchanges) |
+| `buses` | [`simulation/buses/`](/en/reference/output/simulation/#simulationbuses) |
+| `pumping_stations` | [`simulation/pumping_stations/`](/en/reference/output/simulation/#simulationpumping_stations) |
+| `contracts` | [`simulation/contracts/`](/en/reference/output/simulation/#simulationcontracts) |
+| `non_controllables` | [`simulation/non_controllables/`](/en/reference/output/simulation/#simulationnon_controllables) |
+| `inflow_lags` | [`simulation/inflow_lags/`](/en/reference/output/simulation/#simulationinflow_lags) |
+| `in_transit` | [`simulation/in_transit/`](/en/reference/output/simulation/#simulationin_transit) |
+| `transit_seed` | [`simulation/transit_seed/`](/en/reference/output/simulation/#simulationtransit_seed) |
+| `violations/generic` | [`simulation/violations/generic/`](/en/reference/output/simulation/#simulationviolationsgeneric) |
+| `generic_activation` | `simulation/generic_activation/` |
+| `anticipated_lanes` | [`simulation/anticipated_lanes/`](/en/reference/output/simulation/#simulationanticipated_lanes) |
+
+Each family file has the columns of its `simulation/` counterpart with `scenario_id` replaced by two leading columns: `iteration` (Int32), the 1-based training iteration, as in `training/convergence.parquet`; and `forward_pass` (Int32), the 0-based index of the pass in the iteration across all ranks.
+
+### `paths/`
+
+One row per (forward pass, stage), sorted by `forward_pass` then `stage_id`. 7 columns.
+
+| Name             | Type  | Nullable | Units | Description |
+| ---------------- | ----- | -------- | ----- | ----------- |
+| `iteration`      | Int32 | No       | —     | Training iteration number (1-based). |
+| `forward_pass`   | Int32 | No       | —     | 0-based index of the forward pass in the iteration across all ranks. |
+| `stage_id`       | Int32 | No       | —     | Declared stage id (from `stages.json`). |
+| `node_id`        | Int32 | No       | —     | Visited policy-graph node id. |
+| `inflow_draw_id` | Int32 | Yes      | —     | Index of the inflow scenario drawn at this stage. `null` when inflows are not sampled. |
+| `load_draw_id`   | Int32 | Yes      | —     | Index of the load scenario drawn at this stage. `null` when load is not sampled. |
+| `ncs_draw_id`    | Int32 | Yes      | —     | Index of the non-controllable-source scenario drawn at this stage. `null` when that class is not sampled. |
+
+### `summary/`
+
+One row per forward pass, sorted by `forward_pass`. 4 columns.
+
+**Methodology:** [Upper Bound Evaluation](/en/math/upper-bound-evaluation)
+
+| Name                        | Type    | Nullable | Units | Description |
+| --------------------------- | ------- | -------- | ----- | ----------- |
+| `iteration`                 | Int32   | No       | —     | Training iteration number (1-based). |
+| `forward_pass`              | Int32   | No       | —     | 0-based index of the forward pass in the iteration across all ranks. |
+| `probability`               | Float64 | Yes      | —     | Weight of the pass when the forward selection enumerates the scenario tree. `null` when it samples. |
+| `discounted_immediate_cost` | Float64 | No       | USD   | Cost of the pass as it entered the upper-bound estimate. |
+
+In `costs/`, `immediate_cost` is the undiscounted cost of the stage. `discounted_immediate_cost` sums the stage costs, each multiplied by the product of the discount factors up to that stage, and under a boundary policy includes the terminal value at the last stage, as `simulation/scenario_summary.parquet` does. Under a nested risk measure the upper bound is computed from the undiscounted stage costs; see [Upper Bound Evaluation](/en/math/upper-bound-evaluation).
+
+A family file joins `paths/` on (`iteration`, `forward_pass`, `stage_id`) and `summary/` on (`iteration`, `forward_pass`). `iteration` matches `training/convergence.parquet`.
+
+---
+
 ## `training/dictionaries/`
 
-Four self-documenting files that allow output Parquet files to be interpreted
+Self-documenting files that allow output Parquet files to be interpreted
 without reference to the original input case. All files are written atomically.
 
 ### `codes.json`
@@ -399,7 +466,8 @@ The table below maps each `file` label to its output file or directory.
 | `solver_iterations`         | `training/solver/iterations.parquet` and `simulation/solver/iterations.parquet`                |
 | `retry_histogram`           | `training/solver/retry_histogram.parquet` and `simulation/solver/retry_histogram.parquet`      |
 
-`variables.csv` has no rows for `generic_constraints/rows.parquet`,
+`variables.csv` has no rows for `training/forward_passes/`,
+`generic_constraints/rows.parquet`,
 `generic_constraints/terms.parquet`, `generic_constraints/data_reads.parquet`,
 `training/dictionaries/bounds.parquet`, or the Parquet files under `hydro_models/`
 and `stochastic/`.
@@ -440,3 +508,7 @@ block row that sets only `cost_per_mwh` adds no row.
 | `block_id`         | Int32   | Yes      | —     | 0-based block index on a per-block override row; `null` on the stage-level row.                                                   |
 | `bound_type_code`  | Int8    | No       | —     | Bound type code (see `codes.json` `bound_type` mapping).                                                                          |
 | `bound_value`      | Float64 | No       | —     | Resolved bound value in the bound's natural unit.                                                                                 |
+
+### `forward_passes.csv`
+
+Written only when `exports.forward_passes` is set. It has the same six columns as `variables.csv` (`file`, `column`, `type`, `unit`, `description`, `nullable`) and one row per column that an export dataset adds to its source schema. `file` is the path below `training/`, for example `forward_passes/paths` or `forward_passes/violations/generic`.

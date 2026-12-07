@@ -1,6 +1,6 @@
 ---
 title: "Arquivos de metadados"
-description: Os metadados de execução que o novomodelo run grava para o treinamento e a simulação, o registro de procedência do modelo estocástico e o registro de reconciliação da fronteira, campo a campo.
+description: Os metadados de execução que o novomodelo run grava para o treinamento e a simulação, o registro de procedência do modelo estocástico, o registro de reconciliação da fronteira e o registro da exportação das simulações forward, campo a campo.
 ---
 
 Tanto `training/metadata.json` quanto `simulation/metadata.json` usam um protocolo
@@ -494,3 +494,49 @@ Registra como as posições de estado da política de fronteira foram reconcilia
 | `season`            | integer | Não      | —        | A posição do período sazonal no ciclo, a partir de 0, e não seu id. |
 | `source_order`      | integer | Não      | —        | Ordem PAR com que a origem foi ajustada.                            |
 | `destination_order` | integer | Não      | —        | Ordem PAR que o estudo declara.                                     |
+
+---
+
+## `training/forward_passes/metadata.json`
+
+Gravado somente quando [`exports.forward_passes`](/running/configuration/#exportsforward_passes)
+está definido: antes da primeira iteração de treinamento e novamente após a
+conclusão de cada iteração exportada, pela mesma gravação com `.json.tmp` e
+renomeação usada em `training/metadata.json`. Não contém horário, nome de máquina
+nem rank. Os arquivos que ele descreve estão na
+[página de saída do treinamento](/reference/output/training/#trainingforward_passes).
+
+| Nome                   | Tipo    | Anulável | Unidades | Descrição                                                                                              |
+| ---------------------- | ------- | -------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `iterations.method`    | string  | Não      | —        | `"listed"` ou `"rolling"`.                                                                             |
+| `iterations.values`    | array   | Sim      | —        | Números das iterações selecionadas pela exportação, em ordem crescente. Presente quando `method` é `"listed"`. |
+| `iterations.count`     | integer | Sim      | —        | Número das iterações concluídas mais recentes mantidas. Presente quando `method` é `"rolling"`.        |
+| `committed_iterations` | array   | Não      | —        | Números das iterações, a partir de 1, em ordem crescente, cujos arquivos estão completos em disco.     |
+
+Um registro `listed`:
+
+```json
+{
+  "iterations": {
+    "method": "listed",
+    "values": [10, 20, 30]
+  },
+  "committed_iterations": [10, 20]
+}
+```
+
+Um registro `rolling`:
+
+```json
+{
+  "iterations": {
+    "method": "rolling",
+    "count": 2
+  },
+  "committed_iterations": [41, 42]
+}
+```
+
+Uma execução sem a chave não remove o arquivo; por isso, compare
+`committed_iterations` com `training/convergence.parquet` antes de confiar nele
+em um diretório de saída reutilizado.

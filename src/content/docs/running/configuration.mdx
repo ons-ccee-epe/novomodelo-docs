@@ -72,6 +72,7 @@ Every `config.json` key down to the second level, with its type and default; eac
 | `exports.states`                             | boolean         | No       | `false`      | —     | Stores each pool's trial states and writes them to the policy checkpoint. See [`exports`](#exports).                                               |
 | `exports.stochastic`                         | boolean         | No       | `false`      | —     | Writes stochastic preprocessing artifacts. See [`exports`](#exports).                                                                             |
 | `exports.fpha_deviation_points`              | boolean         | No       | `false`      | —     | Writes the computed-FPHA fit-deviation table. See [`exports`](#exports).                                                                          |
+| `exports.forward_passes`                     | object \| null  | No       | `null`       | —     | Writes the forward passes of the selected training iterations. See [`exports.forward_passes`](#exportsforward_passes).                            |
 | `$schema`                                    | string \| null  | No       | `null`       | —     | Optional schema URI; the loader does not read it. See [Full Example](#full-example).                                                               |
 
 ---
@@ -1224,6 +1225,67 @@ Controls which outputs are written to the results directory.
 | `states`                | boolean | `false` | Store the trial state of each row the run adds, under every selection method, and write the stored states to the policy checkpoint (`policy/states/<pool>.bin`). Each pool that receives rows stores its own rows' states: the first stage's pool keeps every state, and the pool of each stage strictly between the first and the last keeps, under `level1` with `lookback_iterations`, only the states inside the window. A `level1` run stores and writes the states of the pools it selects whether or not this is set. Storing the states changes no result; the policy then marks its rows scored, which a later `level1` run that loads it selects like its own rows. |
 | `stochastic`            | boolean | `false` | Export stochastic preprocessing artifacts to `output/stochastic/`.                                                     |
 | `fpha_deviation_points` | boolean | `false` | Export the per-grid-point computed-FPHA fit-deviation table to `output/hydro_models/fpha_deviation_points.parquet`. Opt-in because it emits one row per (hydro, stage, V, Q) sample point at spillage = 0. |
+| `forward_passes`        | object \| null | `null`  | Writes the forward passes of the selected training iterations. See [`exports.forward_passes`](#exportsforward_passes). |
+
+### `exports.forward_passes`
+
+Selects the training iterations whose forward passes are written to [`training/forward_passes/`](/en/reference/output/training/#trainingforward_passes). The files of an iteration are written as training runs and are complete once its `summary/` file exists. The key requires `training.enabled`. `iterations` takes one of three objects:
+
+| Method  | Fields                                  | Exports                                                                                                                                                                                                                                                                                                                       |
+| ------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `last`  | `count`                                 | The last `count` iterations of the run. With only `iteration_limit` stopping rules they are known before the run starts: the smallest limit under `stopping_mode` `"any"`, the largest under `"all"`. With any other stopping rule every iteration is recorded and only the newest `count` completed iterations are kept. |
+| `every` | `interval_iterations`                   | The multiples of `interval_iterations` up to the largest `iteration_limit` stopping rule. With no `iteration_limit` rule it exports nothing.                                                                                                                                                                                  |
+| `list`  | `values` (array of iteration numbers)   | Exactly the listed iterations.                                                                                                                                                                                                                                                                                                |
+
+The configuration is refused when loading if:
+
+- `count` is 0;
+- `interval_iterations` is 0;
+- `values` is empty, holds 0, holds a duplicate, is not increasing, or holds a value above the largest `iteration_limit`;
+- the key is set and `training.enabled` is false.
+
+Example, the last iteration:
+
+```json
+{
+  "exports": {
+    "forward_passes": {
+      "iterations": { "method": "last", "count": 1 }
+    }
+  }
+}
+```
+
+Example, every tenth iteration:
+
+```json
+{
+  "exports": {
+    "forward_passes": {
+      "iterations": { "method": "every", "interval_iterations": 10 }
+    }
+  }
+}
+```
+
+Example, iterations 1, 25 and 50:
+
+```json
+{
+  "exports": {
+    "forward_passes": {
+      "iterations": { "method": "list", "values": [1, 25, 50] }
+    }
+  }
+}
+```
+
+:::caution[Earlier exports stay]
+A run without the key does not remove a `training/forward_passes/` tree or `training/dictionaries/forward_passes.csv` left in the output directory by an earlier run with the key. Delete them or use a fresh output directory.
+:::
+
+A resumed run with the key keeps the completed iterations that the selection still retains.
+
 
 ---
 

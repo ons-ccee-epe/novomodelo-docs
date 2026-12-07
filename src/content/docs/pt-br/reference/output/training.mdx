@@ -1,10 +1,10 @@
 ---
 title: Saídas do treinamento
-description: "Esquemas dos arquivos training/ gravados por novomodelo run: o registro de convergência, as estatísticas de tempo e do solver, o histograma de novas tentativas, o relatório de escalonamento, as estatísticas de seleção de cortes e os dicionários de saída."
+description: "Esquemas dos arquivos training/ gravados por novomodelo run: o registro de convergência, as estatísticas de tempo e do solver, o histograma de novas tentativas, o relatório de escalonamento, a exportação das simulações forward, as estatísticas de seleção de cortes e os dicionários de saída."
 ---
 
 Cada seção abaixo apresenta o esquema de um arquivo ou diretório que `novomodelo run`
-grava em `training/`, com os quatro arquivos do dicionário de saída por último; os
+grava em `training/`, com os arquivos do dicionário de saída por último; os
 esquemas de `training/metadata.json`, `training/model_provenance.json` e
 `training/hydro_models.json` estão nas páginas Arquivos de metadados e Artefatos dos
 modelos hidrelétricos.
@@ -279,9 +279,76 @@ conjunto.
 
 ---
 
+## `training/forward_passes/`
+
+`novomodelo run` grava este diretório somente quando [`exports.forward_passes`](/running/configuration/#exportsforward_passes) está definido; uma execução sem a chave nem o grava nem remove uma árvore `training/forward_passes/` deixada por uma execução anterior que definiu a chave. Cada iteração de treinamento exportada tem sua própria partição, e os arquivos de uma iteração estão completos quando o arquivo de `summary/` existe. A exportação registra cada simulação forward como o treinamento a resolveu, com os cortes dessa iteração e o solver iniciado a quente, de modo que não é uma simulação da política final.
+
+```text
+training/forward_passes/
+├── <family>/iteration=NNNN/forward_pass=NNNN/data.parquet
+├── paths/iteration=NNNN/data.parquet
+├── summary/iteration=NNNN/data.parquet
+└── metadata.json
+```
+
+`NNNN` é o número preenchido com zeros à esquerda até quatro dígitos. `metadata.json` está descrito em [Arquivos de metadados](/reference/output/metadata/#trainingforward_passesmetadatajson).
+
+| Família | Esquema |
+| ------- | ------- |
+| `costs` | [`simulation/costs/`](/reference/output/simulation/#simulationcosts) |
+| `hydros` | [`simulation/hydros/`](/reference/output/simulation/#simulationhydros) |
+| `hydro_bus_generation` | [`simulation/hydro_bus_generation/`](/reference/output/simulation/#simulationhydro_bus_generation) |
+| `thermals` | [`simulation/thermals/`](/reference/output/simulation/#simulationthermals) |
+| `exchanges` | [`simulation/exchanges/`](/reference/output/simulation/#simulationexchanges) |
+| `buses` | [`simulation/buses/`](/reference/output/simulation/#simulationbuses) |
+| `pumping_stations` | [`simulation/pumping_stations/`](/reference/output/simulation/#simulationpumping_stations) |
+| `contracts` | [`simulation/contracts/`](/reference/output/simulation/#simulationcontracts) |
+| `non_controllables` | [`simulation/non_controllables/`](/reference/output/simulation/#simulationnon_controllables) |
+| `inflow_lags` | [`simulation/inflow_lags/`](/reference/output/simulation/#simulationinflow_lags) |
+| `in_transit` | [`simulation/in_transit/`](/reference/output/simulation/#simulationin_transit) |
+| `transit_seed` | [`simulation/transit_seed/`](/reference/output/simulation/#simulationtransit_seed) |
+| `violations/generic` | [`simulation/violations/generic/`](/reference/output/simulation/#simulationviolationsgeneric) |
+| `generic_activation` | `simulation/generic_activation/` |
+| `anticipated_lanes` | [`simulation/anticipated_lanes/`](/reference/output/simulation/#simulationanticipated_lanes) |
+
+Cada arquivo de família tem as colunas de seu equivalente em `simulation/`, com `scenario_id` substituído por duas colunas iniciais: `iteration` (Int32), a iteração de treinamento a partir de 1, como em `training/convergence.parquet`; e `forward_pass` (Int32), o índice da simulação forward na iteração, a partir de 0, entre todos os ranks.
+
+### `paths/`
+
+Uma linha por (simulação forward, estágio), em ordem crescente de `forward_pass` e depois de `stage_id`. 7 colunas.
+
+| Nome             | Tipo  | Anulável | Unidades | Descrição |
+| ---------------- | ----- | -------- | -------- | --------- |
+| `iteration`      | Int32 | Não      | —        | Número da iteração de treinamento (a partir de 1). |
+| `forward_pass`   | Int32 | Não      | —        | Índice da simulação forward na iteração (a partir de 0), entre todos os ranks. |
+| `stage_id`       | Int32 | Não      | —        | Id declarado do estágio (de `stages.json`). |
+| `node_id`        | Int32 | Não      | —        | Id do nó visitado do grafo da política. |
+| `inflow_draw_id` | Int32 | Sim      | —        | Índice do cenário de afluência sorteado neste estágio. `null` quando as afluências não são amostradas. |
+| `load_draw_id`   | Int32 | Sim      | —        | Índice do cenário de carga sorteado neste estágio. `null` quando a carga não é amostrada. |
+| `ncs_draw_id`    | Int32 | Sim      | —        | Índice do cenário de fonte não despachável sorteado neste estágio. `null` quando essa classe não é amostrada. |
+
+### `summary/`
+
+Uma linha por simulação forward, em ordem crescente de `forward_pass`. 4 colunas.
+
+**Metodologia:** [Avaliação do limite superior](/math/upper-bound-evaluation)
+
+| Nome                        | Tipo    | Anulável | Unidades | Descrição |
+| --------------------------- | ------- | -------- | -------- | --------- |
+| `iteration`                 | Int32   | Não      | —        | Número da iteração de treinamento (a partir de 1). |
+| `forward_pass`              | Int32   | Não      | —        | Índice da simulação forward na iteração (a partir de 0), entre todos os ranks. |
+| `probability`               | Float64 | Sim      | —        | Peso da simulação quando a seleção forward enumera a árvore de cenários. `null` quando ela amostra. |
+| `discounted_immediate_cost` | Float64 | Não      | USD      | Custo da simulação como entrou na estimativa do limite superior. |
+
+Em `costs/`, `immediate_cost` é o custo do estágio sem desconto. `discounted_immediate_cost` soma os custos dos estágios, cada um multiplicado pelo produto dos fatores de desconto até aquele estágio, e, sob uma política de contorno, inclui o valor terminal no último estágio, como faz `simulation/scenario_summary.parquet`. Sob uma medida de risco aninhada, o limite superior é calculado a partir dos custos dos estágios sem desconto; veja [Avaliação do limite superior](/math/upper-bound-evaluation).
+
+Um arquivo de família se junta a `paths/` por (`iteration`, `forward_pass`, `stage_id`) e a `summary/` por (`iteration`, `forward_pass`). `iteration` corresponde a `training/convergence.parquet`.
+
+---
+
 ## `training/dictionaries/`
 
-Quatro arquivos autodocumentados que permitem interpretar os arquivos Parquet de saída
+Arquivos autodocumentados que permitem interpretar os arquivos Parquet de saída
 sem recorrer ao caso de entrada original. Todos os arquivos são gravados de forma atômica.
 
 ### `codes.json`
@@ -399,7 +466,8 @@ A tabela abaixo associa cada rótulo `file` ao seu arquivo ou diretório de saí
 | `solver_iterations`         | `training/solver/iterations.parquet` e `simulation/solver/iterations.parquet`                  |
 | `retry_histogram`           | `training/solver/retry_histogram.parquet` e `simulation/solver/retry_histogram.parquet`        |
 
-`variables.csv` não tem linhas para `generic_constraints/rows.parquet`,
+`variables.csv` não tem linhas para `training/forward_passes/`,
+`generic_constraints/rows.parquet`,
 `generic_constraints/terms.parquet`, `generic_constraints/data_reads.parquet`,
 `training/dictionaries/bounds.parquet` nem para os arquivos Parquet em `hydro_models/`
 e `stochastic/`.
@@ -440,3 +508,7 @@ linhas, nem no nível do estágio nem por patamar, de modo que uma linha de pata
 | `block_id`         | Int32   | Sim      | —        | Índice do patamar (a partir de 0) em uma linha de substituição por patamar; `null` na linha no nível do estágio. |
 | `bound_type_code`  | Int8    | Não      | —        | Código do tipo de limite (veja o mapeamento `bound_type` de `codes.json`). |
 | `bound_value`      | Float64 | Não      | —        | Valor resolvido do limite, na unidade natural do limite. |
+
+### `forward_passes.csv`
+
+Gravado somente quando `exports.forward_passes` está definido. Tem as mesmas seis colunas de `variables.csv` (`file`, `column`, `type`, `unit`, `description`, `nullable`) e uma linha por coluna que um conjunto de dados da exportação acrescenta ao seu esquema de origem. `file` é o caminho abaixo de `training/`, por exemplo `forward_passes/paths` ou `forward_passes/violations/generic`.

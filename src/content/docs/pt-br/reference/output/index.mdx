@@ -31,6 +31,7 @@ diretórios abaixo, com a página que o documenta.
 | [`training/dictionaries/entities.csv`](/reference/output/training/#entitiescsv)                                          | [Saídas do treinamento](/reference/output/training/)           |
 | [`training/dictionaries/variables.csv`](/reference/output/training/#variablescsv)                                        | [Saídas do treinamento](/reference/output/training/)           |
 | [`training/dictionaries/bounds.parquet`](/reference/output/training/#boundsparquet)                                      | [Saídas do treinamento](/reference/output/training/)           |
+| [`training/dictionaries/forward_passes.csv`](/reference/output/training/#forward_passescsv) | [Saídas do treinamento](/reference/output/training/) |
 | [`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet)                      | [Saídas do treinamento](/reference/output/training/)           |
 | [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet)                      | [Saídas do treinamento](/reference/output/training/)           |
 | [`training/solver/retry_histogram.parquet`](/reference/output/training/#trainingsolverretry_histogramparquet)            | [Saídas do treinamento](/reference/output/training/)           |
@@ -39,6 +40,10 @@ diretórios abaixo, com a página que o documenta.
 | [`training/model_provenance.json`](/reference/output/metadata/#trainingmodel_provenancejson)                             | [Arquivos de metadados](/reference/output/metadata/)            |
 | [`training/boundary_reconciliation.json`](/reference/output/metadata/#trainingboundary_reconciliationjson)               | [Arquivos de metadados](/reference/output/metadata/)            |
 | [`training/cut_selection/iterations.parquet`](/reference/output/training/#trainingcut_selectioniterationsparquet)        | [Saídas do treinamento](/reference/output/training/)           |
+| [`training/forward_passes/<family>/`](/reference/output/training/#trainingforward_passes) | [Saídas do treinamento](/reference/output/training/) |
+| [`training/forward_passes/paths/`](/reference/output/training/#paths) | [Saídas do treinamento](/reference/output/training/) |
+| [`training/forward_passes/summary/`](/reference/output/training/#summary) | [Saídas do treinamento](/reference/output/training/) |
+| [`training/forward_passes/metadata.json`](/reference/output/metadata/#trainingforward_passesmetadatajson) | [Arquivos de metadados](/reference/output/metadata/) |
 | [`training/_SUCCESS`](#marcadores-de-sucesso)                                                                                  | [Formato de Saída](#marcadores-de-sucesso)                        |
 | [`policy/manifest.bin`](/reference/output/policy/#policymanifestbin)                                                     | [Checkpoint da política](/reference/output/policy/)           |
 | [`policy/cuts/NNN.bin`](/reference/output/policy/#policycutsnnnbin)                                                      | [Checkpoint da política](/reference/output/policy/)           |
@@ -99,6 +104,7 @@ não produz `simulation/pumping_stations/`.
       entities.csv
       variables.csv
       bounds.parquet
+      forward_passes.csv             (quando exports.forward_passes está definido)
     timing/
       iterations.parquet
     solver/
@@ -110,6 +116,11 @@ não produz `simulation/pumping_stations/`.
     boundary_reconciliation.json     (quando policy.boundary se aplica)
     cut_selection/
       iterations.parquet           (quando há método de seleção ou max_active_per_stage definido)
+    forward_passes/                  # quando exports.forward_passes está definido
+      <family>/iteration=NNNN/forward_pass=NNNN/data.parquet
+      paths/iteration=NNNN/data.parquet
+      summary/iteration=NNNN/data.parquet
+      metadata.json
     _SUCCESS                         # após training/metadata.json
   policy/                            # em policy.path (padrão ./policy), resolvido em relação ao diretório de saída
     manifest.bin                     # global do estudo; FlatBuffers, gravado por último
@@ -230,8 +241,18 @@ quando houve simulação:
    `training/scaling_report.json`, e depois
    `training/boundary_reconciliation.json` quando
    `policy.boundary` se aplica.
+   Com `exports.forward_passes` definido, também são
+   removidas as iterações de `training/forward_passes/` que a execução não vai manter
+   (todas em um início do zero; em uma retomada, as posteriores ao ponto de retomada
+   ou fora da seleção), e são gravados `training/dictionaries/forward_passes.csv` e
+   `training/forward_passes/metadata.json`.
 2. Durante o treinamento: checkpoints periódicos em `policy.path` quando
-   `policy.checkpointing.enabled` é `true`.
+   `policy.checkpointing.enabled` é `true`. Com `exports.forward_passes` definido, cada
+   iteração exportada grava os arquivos de `<family>/` à medida que as passagens
+   forward são resolvidas; quando os limites da iteração são conhecidos, grava
+   `paths/`, depois `summary/`, cuja presença marca a iteração como completa, depois
+   remove as iterações que deixaram de ser mantidas e regrava
+   `training/forward_passes/metadata.json`. Uma falha de gravação interrompe a execução.
 3. Após o treinamento: o checkpoint da política em `policy.path` (`policy/` por
    padrão; `manifest.bin` por último dentro dele), depois `training/dictionaries/`,
    `training/convergence.parquet`, `training/timing/iterations.parquet` e
@@ -252,7 +273,9 @@ quando houve simulação:
    `simulation/scenario_summary.parquet`, e então `simulation/_SUCCESS`.
 
 Uma exportação de `stochastic/` nunca é removida, e uma execução somente de treinamento preserva uma
-árvore `simulation/` anterior, incluindo seu `_SUCCESS`.
+árvore `simulation/` anterior, incluindo seu `_SUCCESS`. Uma execução sem
+`exports.forward_passes` também preserva uma árvore `training/forward_passes/` anterior
+e `training/dictionaries/forward_passes.csv`.
 
 Um marcador `_SUCCESS`, portanto, sinaliza que sua fase terminou de gravar;
 os arquivos de `stochastic/` não são cobertos por nenhum dos marcadores. Ele não é um veredito sobre a
@@ -294,3 +317,8 @@ os filtros de cenário em R e DuckDB estão em
 
 Os IDs de cenário são inteiros com base zero. O número de partições `scenario_id=NNNN/`
 gravadas é `scenarios.completed` em `simulation/metadata.json`.
+
+A exportação das passagens forward usa o mesmo esquema com dois níveis,
+`iteration=NNNN/forward_pass=NNNN/`. Ambos também são colunas `Int32` não nulas em todo
+arquivo de `<family>`. `paths/` e `summary/` são particionados apenas por `iteration=NNNN/`.
+Ver [`training/forward_passes/`](/reference/output/training/#trainingforward_passes).

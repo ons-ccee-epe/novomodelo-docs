@@ -72,6 +72,7 @@ Todas as chaves de `config.json` até o segundo nível, com seu tipo e valor pad
 | `exports.states`                             | boolean         | Não      | `false`      | —     | Armazena os estados visitados de cada conjunto de cortes e os grava no checkpoint da política. Veja [`exports`](#exports).                         |
 | `exports.stochastic`                         | boolean         | Não      | `false`      | —     | Grava os artefatos do pré-processamento estocástico. Veja [`exports`](#exports).                                                                   |
 | `exports.fpha_deviation_points`              | boolean         | Não      | `false`      | —     | Grava a tabela de desvios do ajuste da FPHA calculada. Veja [`exports`](#exports).                                                                 |
+| `exports.forward_passes`                     | object \| null  | Não      | `null`       | —     | Grava as simulações forward das iterações de treinamento selecionadas. Veja [`exports.forward_passes`](#exportsforward_passes).                    |
 | `$schema`                                    | string \| null  | Não      | `null`       | —     | URI opcional do esquema; o carregador não a lê. Veja [Exemplo completo](#exemplo-completo).                                                            |
 
 ---
@@ -1231,6 +1232,67 @@ Controla quais saídas são gravadas no diretório de resultados.
 | `states`                | boolean | `false` | Armazena o estado visitado de cada linha que a execução acrescenta, em qualquer método de seleção, e grava os estados armazenados no checkpoint da política (`policy/states/<pool>.bin`). Cada conjunto que recebe linhas armazena os estados de suas próprias linhas: o conjunto do primeiro estágio mantém todos os estados, e o conjunto de cada estágio estritamente entre o primeiro e o último mantém, com `level1` e `lookback_iterations`, apenas os estados dentro da janela. Uma execução `level1` armazena e grava os estados dos conjuntos que seleciona, esteja esta opção definida ou não. Armazenar os estados não altera nenhum resultado; a política passa então a marcar suas linhas como pontuadas, e uma execução `level1` posterior que a carregue as seleciona como suas próprias linhas. |
 | `stochastic`            | boolean | `false` | Exporta os artefatos do pré-processamento estocástico para `output/stochastic/`.                                           |
 | `fpha_deviation_points` | boolean | `false` | Exporta a tabela de desvios do ajuste da FPHA calculada, por ponto da grade, para `output/hydro_models/fpha_deviation_points.parquet`. É opcional porque emite uma linha por ponto amostral (usina, estágio, V, Q) com vertimento = 0. |
+| `forward_passes`        | object \| null | `null`  | Grava as simulações forward das iterações de treinamento selecionadas. Veja [`exports.forward_passes`](#exportsforward_passes). |
+
+### `exports.forward_passes`
+
+Seleciona as iterações de treinamento cujas simulações forward são gravadas em [`training/forward_passes/`](/reference/output/training/#trainingforward_passes). Os arquivos de uma iteração são gravados enquanto o treinamento executa e ficam completos quando o arquivo de `summary/` dela existe. A chave exige `training.enabled`. `iterations` aceita um de três objetos:
+
+| Método  | Campos                                  | Exporta                                                                                                                                                                                                                                                                                                                                         |
+| ------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `last`  | `count`                                 | As últimas `count` iterações da execução. Com apenas critérios de parada `iteration_limit`, elas são conhecidas antes do início da execução: o menor limite com `stopping_mode` `"any"`, o maior com `"all"`. Com qualquer outro critério de parada, toda iteração é registrada e apenas as `count` iterações concluídas mais recentes são mantidas. |
+| `every` | `interval_iterations`                   | Os múltiplos de `interval_iterations` até o maior critério de parada `iteration_limit`. Sem critério `iteration_limit`, não exporta nada.                                                                                                                                                                                                       |
+| `list`  | `values` (lista de números de iteração) | Exatamente as iterações listadas.                                                                                                                                                                                                                                                                                                               |
+
+A configuração é recusada na carga se:
+
+- `count` for 0;
+- `interval_iterations` for 0;
+- `values` estiver vazia, contiver 0, contiver um valor duplicado, não for crescente ou contiver um valor acima do maior `iteration_limit`;
+- a chave estiver definida e `training.enabled` for false.
+
+Exemplo, a última iteração:
+
+```json
+{
+  "exports": {
+    "forward_passes": {
+      "iterations": { "method": "last", "count": 1 }
+    }
+  }
+}
+```
+
+Exemplo, uma iteração a cada dez:
+
+```json
+{
+  "exports": {
+    "forward_passes": {
+      "iterations": { "method": "every", "interval_iterations": 10 }
+    }
+  }
+}
+```
+
+Exemplo, as iterações 1, 25 e 50:
+
+```json
+{
+  "exports": {
+    "forward_passes": {
+      "iterations": { "method": "list", "values": [1, 25, 50] }
+    }
+  }
+}
+```
+
+:::caution[Exportações anteriores permanecem]
+Uma execução sem a chave não remove uma árvore `training/forward_passes/` nem o arquivo `training/dictionaries/forward_passes.csv` deixados no diretório de saída por uma execução anterior com a chave. Apague-os ou use um diretório de saída novo.
+:::
+
+Uma execução retomada com a chave mantém as iterações concluídas que a seleção ainda retém.
+
 
 ---
 

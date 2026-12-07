@@ -1,6 +1,6 @@
 ---
 title: Metadata Files
-description: The run metadata novomodelo run writes for training and simulation, the stochastic-model provenance record, and the boundary reconciliation record, field by field.
+description: The run metadata novomodelo run writes for training and simulation, the stochastic-model provenance record, the boundary reconciliation record and the forward-pass export record, field by field.
 ---
 
 Both `training/metadata.json` and `simulation/metadata.json` use an atomic
@@ -494,3 +494,48 @@ Records how the boundary policy's state slots were reconciled onto this study's 
 | `season`            | integer | No       | —     | The season's 0-based position in the cycle, not its id. |
 | `source_order`      | integer | No       | —     | PAR order the boundary source was fitted at.            |
 | `destination_order` | integer | No       | —     | PAR order the study declares.                           |
+
+---
+
+## `training/forward_passes/metadata.json`
+
+Written only when [`exports.forward_passes`](/en/running/configuration/#exportsforward_passes)
+is set: before the first training iteration and again after each exported
+iteration completes, through the same `.json.tmp`-and-rename write as
+`training/metadata.json`. It holds no clock time, host name or rank. The files it
+describes are on the [training output page](/en/reference/output/training/#trainingforward_passes).
+
+| Name                   | Type    | Nullable | Units | Description                                                                                          |
+| ---------------------- | ------- | -------- | ----- | ---------------------------------------------------------------------------------------------------- |
+| `iterations.method`    | string  | No       | —     | `"listed"` or `"rolling"`.                                                                           |
+| `iterations.values`    | array   | Yes      | —     | Ascending iteration numbers the export selects. Present when `method` is `"listed"`.                 |
+| `iterations.count`     | integer | Yes      | —     | Number of newest completed iterations kept. Present when `method` is `"rolling"`.                    |
+| `committed_iterations` | array   | No       | —     | Ascending 1-based iteration numbers whose files are complete on disk.                                |
+
+A `listed` record:
+
+```json
+{
+  "iterations": {
+    "method": "listed",
+    "values": [10, 20, 30]
+  },
+  "committed_iterations": [10, 20]
+}
+```
+
+A `rolling` record:
+
+```json
+{
+  "iterations": {
+    "method": "rolling",
+    "count": 2
+  },
+  "committed_iterations": [41, 42]
+}
+```
+
+A run without the key does not remove the file, so compare
+`committed_iterations` with `training/convergence.parquet` before trusting it in
+a reused output directory.
