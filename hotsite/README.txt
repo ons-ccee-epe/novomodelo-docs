@@ -43,9 +43,11 @@ ATENÇÃO — PENDÊNCIAS ANTES DA PUBLICAÇÃO
 ---------------------------------------------------------------------
 1. ESTRUTURA DO PROJETO
 ---------------------------------------------------------------------
-index.html ............. todo o conteúdo da página
-style.css .............. estilos, organizados em 15 seções numeradas
-main.js ................ interações (menu, timeline, governança, FAQ)
+index.html ............. todo o conteúdo da página (inclui o JSON do
+                         andamento dos testes)
+style.css .............. estilos, organizados em 16 seções numeradas
+main.js ................ interações (menu, timeline, governança, FAQ,
+                         andamento dos testes)
 README.txt ............. este arquivo
 assets/images/ ......... hero.jpg, hero.webp (1536 px) e versões 1200 px
 assets/logos/ .......... ons-branca.png, ccee-branca.png, epe-branca.png
@@ -124,7 +126,7 @@ denso; com a mesma altura pareceria maior que ONS e EPE.
 Todo o texto está no index.html, dividido por comentários:
   HEADER · HERO · PAINEL DE STATUS · CONHEÇA O NOVO MODELO ·
   O QUE VOCÊ PRECISA SABER · IMPLANTAÇÃO — TIMELINE · GOVERNANÇA ·
-  VALIDAÇÃO TÉCNICA · CURADORIA E GESTÃO · CÓDIGO ABERTO E
+  VALIDAÇÃO TÉCNICA · ANDAMENTO DOS TESTES · CURADORIA E GESTÃO · CÓDIGO ABERTO E
   PARTICIPAÇÃO · PERGUNTAS FREQUENTES · CONTATO · FOOTER
 Edite com qualquer editor de texto (VS Code, Notepad++), salvando em
 UTF-8. Preserve as expressões condicionais do documento-fonte
@@ -201,6 +203,26 @@ Nova categoria: adicione um botão em <div class="faq-filters">:
   <button type="button" class="chip" data-filter="NOVA"
           aria-pressed="false">Nome</button>
 Atualize também o texto inicial do contador (<p id="faq-count">).
+
+
+---------------------------------------------------------------------
+9A. ANDAMENTO DOS TESTES (seção id="andamento-testes")
+---------------------------------------------------------------------
+A seção "Andamento dos testes" fica logo abaixo de "Validação técnica"
+e mostra o caderno de testes em KPIs, barra de progresso, gráfico por
+tipo, mapa e tabela (estilos na seção 16 do style.css; comportamento na
+seção 8 do main.js). Os dados ficam no index.html, no bloco
+  <script type="application/json" id="testes-dados">{...}</script>
+ao final da seção. Para atualizar, substitua o conteúdo do bloco pelo
+JSON gerado por gerar_dashboard.py (campos: gerado_em e testes[], cada
+teste com id, label, tipo, status, desc, sub, group). Status aceitos:
+Aprovado | Aprovado com ressalvas | Reprovado | Em andamento |
+Não iniciado | Cancelado.
+A seção é acessada pelo submenu "Mais" › "Andamento dos testes", pelo
+link do cartão "Caderno de testes" e pela resposta da FAQ "Qual é a
+métrica de validação?". Ao atualizar o número de testes do caderno,
+altere os dois lugares no index.html onde ele aparece (cartão "Caderno
+de testes" e a mesma FAQ) — hoje: 74.
 
 
 ---------------------------------------------------------------------
