@@ -34,19 +34,19 @@ The closure sets $r_m^2 = 1 - \sum_\ell \psi^*_{m,\ell}\rho_m(\ell)$, the standa
 
 **Supplied coefficients: the stationarity gate.** A case that supplies `inflow_ar_coefficients.parquet` is checked by the PAR stationarity gate, which rejects a season whose $r_m^2$ is at or below `1e-12` (its other checks are listed in the Inputs & Outputs tab):
 
-{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:618-622 at novomodelo v0.23.0 */}
+{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:587-591 at novomodelo v0.23.1 */}
 ```text
 Hydro {hydro_id} season {season}: PAR stationarity gate rejected inflow_ar_coefficients.parquet -- implied residual variance r² = {r_squared} is at or below the numerical floor
 ```
 
 **Every load path: the derivation guard.** After the model is assembled, the closure derivation of $r_m$ runs whatever the origin of the coefficients. It rejects the load when the closure system is singular, and when a derived $r_m$ is non-finite, which a negative implied variance $r_m^2$ produces:
 
-{/* quoted from source: crates/novomodelo-io/src/scenarios/residual_derivation.rs:141 at novomodelo v0.23.0 */}
+{/* quoted from source: crates/novomodelo-io/src/scenarios/residual_derivation.rs:141 at novomodelo v0.23.1 */}
 ```text
 residual_std_ratio closure is singular for hydro_id={hydro_id}
 ```
 
-{/* quoted from source: crates/novomodelo-io/src/scenarios/residual_derivation.rs:145-151 at novomodelo v0.23.0 */}
+{/* quoted from source: crates/novomodelo-io/src/scenarios/residual_derivation.rs:145-151 at novomodelo v0.23.1 */}
 ```text
 derived residual_std_ratio is non-finite for hydro_id={hydro_id} season={season}: the coefficients imply a non-stationary process (implied residual variance 1 - sum(psi*rho) is negative)
 ```
@@ -125,7 +125,7 @@ computed-FPHA fitting pipeline described in
 
 ### PAR model across MPI ranks
 
-{/* quoted from source: refuse_rank_disagreement in crates/novomodelo-cli/src/commands/run/setup.rs, and crates/novomodelo-stochastic/src/par/precompute.rs:421-443 at novomodelo v0.23.0 */}
+{/* quoted from source: refuse_rank_disagreement in crates/novomodelo-cli/src/commands/run/setup.rs, and crates/novomodelo-stochastic/src/par/precompute.rs:421-443 at novomodelo v0.23.1 */}
 
 On two or more MPI processes, `novomodelo run` checks after setup that every rank built the same PAR model. Each rank hashes its model with 64-bit FNV-1a over the stage count, the hydro count, the lag-state depth (the largest AR order, raised to 12 when any hydro carries an annual component), each hydro's AR order and whether it carries an annual component, and the bit pattern of every value of its deterministic-base, innovation-standard-deviation and AR-coefficient tables. The ranks exchange the smallest and the largest digest of the model, together with those of the opening tree and the other artifacts that setup builds, in one collective. When the two digests of the model differ and the opening trees agree, the run stops with exit `4` before training ([Communication failures](/en/reference/error-codes/#communication-failures)):
 

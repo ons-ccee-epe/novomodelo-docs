@@ -212,7 +212,7 @@ With these keys in `config.json`, `novomodelo validate` accepts the case.
 Validate reads the checkpoint at `policy.path` and applies the same load, so
 this confirms the config and the policy load:
 
-{/* capture: novomodelo validate case 2>&1 | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; trained once with novomodelo run --quiet; then config.json: training.enabled false added and policy.path ./policy added, every other key unchanged) */}
+{/* capture: novomodelo validate case 2>&1 | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; trained once with novomodelo run --quiet; then config.json: training.enabled false added and policy.path ./policy added, every other key unchanged) */}
 
 ```text
 Valid case: 1 buses, 1 hydros, 2 thermals, 0 lines
@@ -426,7 +426,7 @@ A [boundary load](#boundary-cuts) runs its own checks, listed under
 1. **Read.** `manifest.bin` is present and its wire `format_version` is `4` (the
    `format_version` gate). A `manifest.bin` stamped with another value, a
    version-3 checkpoint included, is refused with:
-   {/* quoted from source: crates/novomodelo-io/src/output/policy/codec.rs:1728-1730 and crates/novomodelo-io/src/output/software.rs:15-16 (FORMAT_VERSION = 4) at novomodelo v0.23.0 */}
+   {/* quoted from source: crates/novomodelo-io/src/output/policy/codec.rs:1728-1730 and crates/novomodelo-io/src/output/software.rs:15-16 (FORMAT_VERSION = 4) at novomodelo v0.23.1 */}
    ```text
    unsupported checkpoint manifest format_version {format_version}; expected 4; re-run the program that produced it with novomodelo {running}; for a converted boundary policy, convert it again
    ```
@@ -445,6 +445,13 @@ A refusal at step 4 means the study differs from the one that trained the
 policy. The message names the mismatch; restore the matching inputs, or train a
 new policy for the changed study.
 
+The checks do not read the starting storage of a filling hydro, its
+`storage_hm3` in `boundary_conditions.json`, and the checkpoint does not
+record it. Every filling target of that hydro moves with it
+([Penalty System §6](/en/math/penalty-system#dead-volume-filling-specifics)), so
+a policy trained from one starting storage overstates the future cost of a study
+that starts lower. After lowering it, train a new policy.
+
 ### Version gate
 
 A policy loads only in the software and version that wrote it. Every load path —
@@ -455,7 +462,7 @@ patch or pre-release build (for example 0.17.0 against 0.17.1).
 
 The refusal reads:
 
-{/* quoted from source: crates/novomodelo-sddp/src/error.rs:152-157 at novomodelo v0.23.0 — not capturable (needs a checkpoint written by another software or version) */}
+{/* quoted from source: crates/novomodelo-sddp/src/error.rs:152-157 at novomodelo v0.23.1 — not capturable (needs a checkpoint written by another software or version) */}
 
 ```text
 policy was written by {writer}, but this is novomodelo {running}; a policy loads only in the software and version that wrote it: re-run the program that produced it with novomodelo {running}; for a converted boundary policy, convert it again
@@ -485,7 +492,7 @@ covers the wire level.
 A full-FCF load uses a stored LP basis only when it fits its stage LP, leaves
 the others out with one warning, and proceeds. For example, `novomodelo run` prints:
 
-{/* capture: novomodelo run case 2>&1 | novomodelo   v0.23.0 | binary: novomodelo-cli sha256 6c4ca1e9 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; stages.json: every stage carries two blocks PEAK and OFFPEAK with hours h // 2 and h - h // 2 of the single block's hours h, block_mode parallel; config.json: training.stopping_rules iteration_limit 3, simulation.enabled false; trained once with novomodelo run; then stages.json block_mode chronological on every stage, config.json training.enabled false and simulation.enabled true) */}
+{/* capture: novomodelo run case 2>&1 | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; stages.json: every stage carries two blocks PEAK and OFFPEAK with hours h // 2 and h - h // 2 of the single block's hours h, block_mode parallel; config.json: training.stopping_rules iteration_limit 3, simulation.enabled false; trained once with novomodelo run; then stages.json block_mode chronological on every stage, config.json training.enabled false and simulation.enabled true) */}
 
 ```text
 warning: stored bases not used: 4 of 4 do not fit the current LP (first: node 0, 27 columns, the LP has 28); a stored basis is used only when its column count equals the LP's, its row count equals the LP's template rows plus its recorded cut rows, its basic count equals its row count, and every recorded cut-row slot holds a loaded cut; the policy was trained on a different LP
@@ -714,7 +721,9 @@ failure stops the run:
    `internal:` is a Novomodelo defect; report it.
 6. **Season and PAR order.** When the study declares a season cycle, the
    source's `season_manifest` is present and agrees with the study's season
-   cycle, season count, and per-hydro PAR orders.
+   cycle, season count, and number of PAR orders per hydro. A PAR order value
+   that differs at a season the study reaches does not refuse the load: it is
+   listed in the reconciliation report and the cuts load unchanged.
 7. **Topology subset.** When both checkpoints carry an entity manifest, the
    source prices every hydro storage slot and every inflow-lag slot of the
    current study.
@@ -768,9 +777,17 @@ source is rejected when its `season_manifest`:
   `boundary policy at {path}: hydro {id} has a modeled inflow season/PAR-order entry in the current study but none in the boundary source (the boundary was fitted on a different set of inflow processes)`.
 - **disagrees on a hydro's PAR-order count** —
   `boundary policy at {path}: hydro {id} carries {n} PAR orders in the current study but {n} in the boundary source`.
-- **disagrees on a per-season PAR-order value** (naming the hydro and the first
-  differing season) —
-  `boundary policy at {path}: hydro {id} PAR order mismatch at season index {season} (the season's 0-based position in the cycle, not its id; study has order {n}, source has order {n})`.
+
+**PAR-order differences.** A hydro whose PAR order differs between the source
+and the study at a season the study reaches is not a reject: a differing
+order leaves every lag coefficient at its own hydro and lag depth. Each such
+hydro-season pair is listed in the reconciliation report's
+`par_order_differences`, as `hydro_id`, `season` (the season's 0-based position
+in the cycle, not its id), `source_order` and `destination_order`, in ascending
+`(hydro_id, season)` order; `destination_inflow_scheme` names the study's
+training inflow sampling scheme (`in_sample`, `out_of_sample`, `external` or
+`historical`). A season that only the study's pre-study stages reach is not
+compared.
 
 The `season_manifest` field shape is documented in
 [Policy Checkpoint](/en/reference/output/policy/#policymanifestbin).
@@ -805,14 +822,19 @@ lacks a coefficient for any of those slots is rejected with the
 triggers that extension, because its terminal pool references every lag of its
 state even when it holds no cuts. To chain from an interior pool, set
 `inflow_lags: true` on the upstream stage that follows the source pool's stage.
-Each study dates its own lags: lag 1 by the start date of the pool's own stage,
-and each deeper lag by the start date of one stage further back in that
-study's full stage list, pre-study stages included. The source pool's stage and
-the current study's last stage must therefore start on the same date, and so
-must each pair of stages the same number of places before them, down to the
-deepest lag both sides date, or the lag-date reject applies. In particular, it
-applies wherever several stages of the current study together span one source
-stage within that depth.
+Each study dates its own lags by the seasonal periods they hold: lag 1 by the
+first day of the season period of the pool's own stage (of the period before
+it when that stage leaves its period open), and each deeper lag by the first
+day of one season period further back over the season calendar, pre-study
+periods included. Stages of one season period, such as the weeks of a month or
+a partial month, date their lags by that one period, so two studies that split
+the same season periods into different stages carry the same dates. The
+lag-date reject applies when the source pool's lags and the current study's
+terminal lags hold different season periods, down to the deepest lag both
+sides date. A lag is undated, and matched by hydro and lag depth alone, when
+the study has no season map, the pool's stage has no `season_id`, the season
+calendar cannot place the lag, or the study's stages change season resolution
+(for example, from months to quarters).
 
 **Superset behavior (`strict`).** When the source prices _more_ than the study
 models, the surplus source slots are dropped during reconciliation either way.
@@ -832,7 +854,8 @@ paths:
   `Cuts loaded: N (priced at {date})`, `Source: {path}`, and a `Reconciliation:`
   line `N copied, N fanned out, N filled from storage, N defaulted to 0.0, N dropped`.
 - **`novomodelo validate --json`** emits a boundary object with `configured`,
-  `boundary_date`, and `report` fields carrying the full per-family report
+  `boundary_date`, and `report` fields carrying the full per-family report,
+  `par_order_differences` and `destination_inflow_scheme` included
   (worked example under [Configuration — boundary](/en/running/configuration/#policyboundary)).
 - **`novomodelo validate`** (human mode) prints `boundary policy priced at {date}`
   followed by the one-line summary
@@ -840,6 +863,17 @@ paths:
 - **`training/boundary_reconciliation.json`** — written by a run that trains, with the
   same `boundary_date` and `report` as `novomodelo validate --json`
   ([field reference](/en/reference/output/metadata/#trainingboundary_reconciliationjson)).
+
+When the report lists PAR-order differences, `novomodelo run` and
+`novomodelo validate` follow the reconciliation line with their count and the
+first five pairs, and an `... and N more` line past five; the Python bindings
+log the same lines at `INFO` on the `novomodelo` logger
+([Python API](/en/reference/python-api/)):
+
+```text
+PAR order differs from the source at {n} hydro-season pair(s); cuts loaded unchanged (destination inflow scheme: {scheme})
+  hydro {id} season {season}: source order {n}, destination order {n}
+```
 
 `novomodelo validate` reconciles `policy.boundary` only when the run trains, as
 `novomodelo run` applies it only then; with `training.enabled` set to `false`, the
@@ -973,8 +1007,9 @@ absent.
 that let an externally authored boundary-cut checkpoint round-trip through
 `write_policy_checkpoint` without losing slot identity. Which date marker a slot
 carries follows from its family. A `HydroInflowLag` slot carries
-`reference_date`, the `start_date` of its reference past stage, encoded
-`YYYYMMDD`. The forward families (`HydroTransitBucket`,
+`reference_date`, the first day of the seasonal period that the lag of depth
+`subindex` holds, encoded `YYYYMMDD`; a loading study refuses a date that names
+another period, and the sentinel leaves the lag undated. The forward families (`HydroTransitBucket`,
 `AnticipatedThermalState`) carry the half-open `interval_start`/`interval_end`
 window, both encoded `YYYYMMDD`; an anticipated slot carries it only while it
 holds a live commitment at the pool's stage. A date field that does not apply
@@ -1138,10 +1173,10 @@ print(len(reloaded["stage_cuts"][0]["cuts"]), reloaded["metadata"]["software_ver
 The script prints the reloaded cut count and the version that
 `write_policy_checkpoint` stamped:
 
-{/* capture: python round-trip example | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: none */}
+{/* capture: python round-trip example | novomodelo-python 0.23.1 (PyPI wheel sha256 3c8d1d15) | python 3.12.3 | case: none */}
 
 ```text
-3 0.23.0
+3 0.23.1
 ```
 
 ### Input validation
@@ -1175,7 +1210,7 @@ exception text it raises.
 A cut whose `coefficients` length disagrees with its stage's
 `state_dimension`:
 
-{/* capture: python input-validation snippet 1 of 3 (ValueError text) | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: none; context: metadata of the round-trip example */}
+{/* capture: python input-validation snippet 1 of 3 (ValueError text) | novomodelo-python 0.23.1 (PyPI wheel sha256 3c8d1d15) | python 3.12.3 | case: none; context: metadata of the round-trip example */}
 
 ```python
 bad_cuts = [
@@ -1204,7 +1239,7 @@ novomodelo.write_policy_checkpoint("output/policy", bad_cuts, metadata)
 A `stage_states` entry whose flat `data` length disagrees with
 `count * state_dimension`:
 
-{/* capture: python input-validation snippet 2 of 3 (ValueError text) | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: none; context: metadata and stage_cuts of the round-trip example */}
+{/* capture: python input-validation snippet 2 of 3 (ValueError text) | novomodelo-python 0.23.1 (PyPI wheel sha256 3c8d1d15) | python 3.12.3 | case: none; context: metadata and stage_cuts of the round-trip example */}
 
 ```python
 stage_states = [
@@ -1227,7 +1262,7 @@ A cut carrying `inflow_lag_coefficients` with no `inflow_lag_depth` passed to
 reserve the lag slots (keyed by **integer** hydro id; list index `0` = lag
 depth 1):
 
-{/* capture: python input-validation snippet 3 of 3 (ValueError text) | novomodelo-python 0.23.0 (PyPI wheel sha256 0cf32a36) | python 3.12.3 | case: none; context: metadata of the round-trip example */}
+{/* capture: python input-validation snippet 3 of 3 (ValueError text) | novomodelo-python 0.23.1 (PyPI wheel sha256 3c8d1d15) | python 3.12.3 | case: none; context: metadata of the round-trip example */}
 
 ```python
 stage_cuts = [

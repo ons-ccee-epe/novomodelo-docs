@@ -133,7 +133,7 @@ A lower-bounded generic constraint on FPHA generation whose slack price is at or
 
 ### Penalty Ordering Validation
 
-Novomodelo checks the configured costs when the case loads. The checks compare the values as given, without the conversion above, so a case that passes them can still invert the energy-equivalent ordering. They warn without stopping the run, and two rules reject a case: a negative turbined cost on an FPHA hydro, and a filling schedule that cannot reach the dead volume. The [Configure tab](#implementation-in-novomodelo) lists them. One check compares $c^{fpha}_h$ with the largest deficit cost plus $c^{gv-}_h$ at every stage where the hydro uses FPHA, with stage overrides applied, and it leaves out the generic-constraint term of the plane dual above.
+Novomodelo checks the configured costs when the case loads. The checks compare the values as given, without the conversion above, so a case that passes them can still invert the energy-equivalent ordering. They warn without stopping the run, and one rule rejects a case: a filling schedule that cannot reach the dead volume. The [Configure tab](#implementation-in-novomodelo) lists them. One check compares $c^{fpha}_h$ with the largest deficit cost plus $c^{gv-}_h$ at every stage where the hydro uses FPHA, with stage overrides applied, and it leaves out the generic-constraint term of the plane dual above.
 
 ## 3. Penalty Defaults and Overrides
 
@@ -178,7 +178,7 @@ The **minimum storage** $\underline{V}_h$ (the dead volume) is a hard bound for 
 
 The **maximum storage** $\bar{V}_h$ is a hard physical limit (the reservoir capacity); excess water leaves through spillage. No slack variable is used.
 
-**Filling floors**: While a plant is filling, from its filling start stage up to, not including, its entry stage, each stage carries a **per-stage minimum end-of-stage storage** $V^{\text{target}}_t$ that reaches the dead volume exactly at the last filling stage. Each floor is soft, $v_h + \sigma^{fill}_h \geq V^{\text{target}}_t$, priced at $c^{fill}_h$. This penalty sits **below** deficit (a fill schedule is not defended as hard as load serving); the slack absorbs the gap only when no cheaper feasible dispatch reaches the floor. See [§6 Dead-Volume Filling Specifics](#dead-volume-filling-specifics) for the floor trajectory.
+**Filling floors**: While a plant is filling, from its filling start stage up to, not including, its entry stage, each stage carries a **per-stage minimum end-of-stage storage** $V^{\text{target}}_t$ that rises at the plant's minimum filling rate from the storage it starts filling with, up to the dead volume. Each floor is soft, $v_h + \sigma^{fill}_h \geq V^{\text{target}}_t$, priced at $c^{fill}_h$. This penalty sits **below** deficit (a fill schedule is not defended as hard as load serving); the slack absorbs the gap only when no cheaper feasible dispatch reaches the floor. See [§6 Dead-Volume Filling Specifics](#dead-volume-filling-specifics) for the floor trajectory.
 
 ### Lines
 
@@ -238,9 +238,11 @@ During the filling period, from the filling start stage up to, not including, th
 These specifics govern the **filling** window, from the filling start stage up to, not including, the entry stage. Before that window — and, for a **non-filling** hydro, at any stage outside its commissioning window — the plant is **PreFilling**: it does not yet exist in the dispatch. Turbine, spillage, and diversion are all pinned to zero, so **spillage is frozen and incurs no spillage cost** (unlike during filling), storage is held constant by a frozen identity, and natural inflow is routed past the site to the first downstream plant that is not PreFilling. [LP Formulation — Lifecycle Phases](/en/math/lp-formulation#lifecycle-phases) tabulates every phase.
 :::
 
-Filling is governed by a **minimum accumulation rate** rather than a single end-of-period target. The rate is _not_ an applied inflow and _not_ a cap on natural inflow — it is the floor below which the reservoir is not allowed to lag the fill schedule. From it, Novomodelo derives a **per-stage minimum end-of-stage storage** $V^{\text{target}}_t$ that reaches the dead volume exactly at the last filling stage $L$, the stage before the entry stage.
+Filling is governed by a **minimum accumulation rate** rather than a single end-of-period target. The rate is _not_ an applied inflow and _not_ a cap on natural inflow — it is the floor below which the reservoir is not allowed to lag the fill schedule. From it, Novomodelo derives a **per-stage minimum end-of-stage storage** $V^{\text{target}}_t$: the storage the plant starts filling with plus the accumulation the rate sets from the filling start stage through stage $t$, never above the dead volume. When the plant enters service within the study, the floor reaches the dead volume at the last filling stage $L$, the stage before the entry stage.
 
-[LP Formulation §8](/en/math/lp-formulation#8-variable-bounds-and-minimum-constraints) gives the floor in closed form: the dead volume at $L$ minus the accumulation the schedule still owes after stage $t$, never above the dead volume in force at stage $t$. The schedule must be able to reach the plant's declared dead volume, not a stage override of it, from the storage the plant starts filling with; Novomodelo rejects a case whose schedule cannot ([Configure tab](#implementation-in-novomodelo)).
+[LP Formulation §8](/en/math/lp-formulation#8-variable-bounds-and-minimum-constraints) gives the floor in closed form. When the plant enters service within the study, its schedule must be able to reach the dead volume in force at $L$ from the storage it starts filling with; Novomodelo rejects a case whose schedule cannot ([Configure tab](#implementation-in-novomodelo)). A plant that enters service after the last stage fills through the study and ends at the storage it reached; its schedule is not checked against the dead volume.
+
+Every floor moves with the storage the plant starts filling with. A policy trained from one starting storage overstates the future cost of a study that starts lower, and loading a policy does not check it ([Policy Load Contract](/en/running/policy-management/#policy-load-contract)).
 
 **Operational constraints during filling**:
 

@@ -34,7 +34,7 @@ usa os bindings: ele lê diretamente os arquivos parquet de saída do Novo Model
 
 Uma versão `X.Y.Z` do novomodelo-bridge corresponde à versão `X.Y.Z` do novomodelo: o
 caso convertido segue o contrato de entrada dessa versão. O bridge registra a versão
-mínima do novomodelo (`0.23.0`) no manifesto de conversão e a usa para decidir se o
+mínima do novomodelo (`0.23.1`) no manifesto de conversão e a usa para decidir se o
 `novomodelo-python` instalado pode executar `convert --validate`.
 A seção [Dependências](#dependencias) lista a fixação de versão que acompanha esse
 mínimo. Se o
@@ -84,8 +84,8 @@ Flags do `convert newave`:
 | `--json`                  | Emite um único veredito JSON legível por máquina na saída padrão (stdout) e suprime a saída legível por humanos (Rich).                   |
 | `--dry-run`               | Executa a conversão completa em memória e informa o que seria gravado, sem criar nem modificar o destino.     |
 | `--json-float-digits N`   | Grava cada número de ponto flutuante dos arquivos JSON do caso com `N` dígitos significativos, de `1` a `17`. Padrão: `15`; `17` mantém a precisão completa. Os arquivos Parquet não são afetados. Abaixo de `10` dígitos, o novomodelo pode rejeitar o caso, porque ele confere os valores do JSON com as tabelas Parquet e com as somas dos grupos de unidades com tolerância relativa de `1e-9`. |
-| `--study-months N`        | Mantém só os `N` primeiros meses do estudo, de `12` até os meses de estudo do deck no `dger.dat`. Abaixo dos meses de estudo do deck, o pós-estudo segue o mês `N` e toma seus valores do último ano do estudo, e não dos registros `POS` do deck, e as usinas que entram do mês `N` em diante ficam no caso sem operar. Um `N` acima dos meses de estudo do deck interrompe a conversão (`study-months-out-of-range`). Os resultados diferem dos da execução do NEWAVE com o deck, a menos que `N` seja igual aos seus meses de estudo. |
-| `--post-study-months Q`   | Usa `Q` meses de pós-estudo no lugar dos 12 × `num_anos_pos_estudo` do deck. As usinas que entram nos meses cortados ficam no caso sem operar, e os meses acrescentados repetem os valores do pós-estudo mês a mês. Os resultados diferem dos da execução do NEWAVE com o deck, a menos que `Q` seja igual a 12 × `num_anos_pos_estudo`. |
+| `--study-months N`        | Mantém só os `N` primeiros meses do estudo, de `12` até os meses de estudo do deck no `dger.dat`. Abaixo dos meses de estudo do deck, o pós-estudo segue o mês `N` e toma seus valores do último ano do estudo (a geração mínima e a máxima das termelétricas, como descreve a seção [Configurações do estudo](#configuracoes-do-estudo)), e não dos registros `POS` do deck, e as usinas que entram do mês `N` em diante ficam no caso sem operar. Uma usina cujo enchimento no `exph.dat` começa do mês `N` em diante parte do volume morto que o `exph.dat` declara (vazia, quando ele é de 0 %), com seu armazenamento mínimo rebaixado a esse valor inicial, e é listada em uma nota. Um `N` acima dos meses de estudo do deck interrompe a conversão (`study-months-out-of-range`). Os resultados diferem dos da execução do NEWAVE com o deck, a menos que `N` seja igual aos seus meses de estudo. |
+| `--post-study-months Q`   | Usa `Q` meses de pós-estudo no lugar dos 12 × `num_anos_pos_estudo` do deck. As usinas que entram nos meses cortados ficam no caso sem operar, e os meses acrescentados repetem os valores do pós-estudo mês a mês. Uma usina cujo enchimento no `exph.dat` começa nos meses cortados parte do volume morto que o `exph.dat` declara (vazia, quando ele é de 0 %), com seu armazenamento mínimo rebaixado a esse valor inicial, e é listada em uma nota. Os resultados diferem dos da execução do NEWAVE com o deck, a menos que `Q` seja igual a 12 × `num_anos_pos_estudo`. |
 | `-v, --verbose INTEGER`   | Exibe por completo os avisos e as notas e eleva o nível de detalhe do log no console (`-v` INFO, `-vv` DEBUG). Padrão: `0`. |
 | `--log-file PATH`         | Grava o log DEBUG completo em `PATH` (o nível de detalhe do console não é afetado). Diretórios-pai ausentes são criados; um caminho que não pode ser aberto é reportado como erro da opção `--log-file`, e o comando sai com `2`. |
 | `--no-color`              | Desativa a saída colorida (também respeitada pela variável de ambiente `NO_COLOR`).                                                     |
@@ -123,7 +123,7 @@ encontrou antes da falha junto ao erro, nas notas da conversão e no
 `diagnostics` do `--json`.
 
 Para a referência completa de flags de todos os comandos, consulte a
-[referência da CLI do novomodelo-bridge](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/cli.md).
+[referência da CLI do novomodelo-bridge](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/cli.md).
 
 ### Convertendo um deck do DECOMP
 
@@ -150,7 +150,7 @@ recusada na leitura pela verificação de formato.
 Para executar o caso com outra versão do novomodelo, instale a versão do novomodelo-bridge
 pareada com essa versão do novomodelo, que fixa seu `novomodelo-python`, e converta o
 deck novamente. O guia de DECOMP do novomodelo-bridge trata de
-[executar um caso com uma fronteira importada](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/decomp.md#running-a-case-with-an-imported-boundary).
+[executar um caso com uma fronteira importada](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp.md#running-a-case-with-an-imported-boundary).
 :::
 
 ### O que é convertido
@@ -173,9 +173,9 @@ do deck, registro e coluna alimenta qual campo de saída e qual transformação
 é aplicada --, consulte os mapas de dados gerados pelo próprio bridge. Eles são produzidos por
 `scripts/gen-lineage-docs.py`, verificados por testes contra uma conversão real,
 marcados como "Do not edit by hand" e escritos em português:
-[`newave-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/newave-data-map.md)
+[`newave-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/newave-data-map.md)
 e
-[`decomp-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/decomp-data-map.md).
+[`decomp-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp-data-map.md).
 
 ### Estrutura do diretório de saída
 
@@ -336,7 +336,7 @@ quanto no `decomp`, o código de saída indica apenas se a comparação pôde se
 | Código de saída | Significado                                                                  |
 | --------- | ------------------------------------------------------------------------ |
 | `0`       | A comparação foi executada (tendo ou não encontrado alguma divergência).            |
-| `1`       | O caso ou deck de origem não é encontrado ou é recusado: o diretório não existe ou não contém um caso do NEWAVE ou um deck do DECOMP, ou o bridge o recusa (`source-unsupported`, `source-field-parse` ou `source-file-missing`). |
+| `1`       | O caso ou deck de origem não é encontrado, é recusado ou não contém resultados da sua execução: o diretório não existe ou não contém um caso do NEWAVE ou um deck do DECOMP, o bridge o recusa (`source-unsupported`, `source-field-parse` ou `source-file-missing`), ou ele não contém nenhuma tabela `MEDIAS-*.CSV` (NEWAVE) ou nenhuma tabela `dec_oper_*.csv` (DECOMP) (`source-run-incomplete`). |
 | `2`       | Um token de `--format` inválido; um arquivo de saída do Novo Modelo de que a comparação precisa e que não pode ser lido (dados ausentes ou malformados); ou, no `compare decomp`, um caso convertido a partir de outro deck (`case-deck-mismatch`). |
 
 Um arquivo de resultado sem o qual o relatório pode seguir, de qualquer um dos
@@ -344,13 +344,21 @@ lados, não interrompe o `compare` quando está ausente ou não pode ser lido: o
 relatório deixa de fora o que o arquivo alimenta e informa isso em uma nota ou
 em um aviso. No `compare decomp`, esses são os arquivos de resultado do DECOMP,
 como o `relato.rvN` ou um `dec_oper_*.csv` gravado por uma versão do DECOMP
-anterior a todos os layouts que o bridge lê.
+anterior a todos os layouts que o bridge lê. As tabelas de resultado da execução não
+são opcionais: um diretório do NEWAVE sem nenhuma `MEDIAS-*.CSV`, que o nwlistop grava
+a partir de uma execução concluída do NEWAVE, ou um diretório do DECOMP sem nenhum
+`dec_oper_*.csv`, que o DECOMP grava quando sua execução termina, interrompe o `compare`
+antes que ele leia os relatórios do deck, com saída `1` e o erro
+`source-run-incomplete`. No `compare decomp`, a mensagem cita a primeira linha `ERRO`
+do `relato.rvN`, que indica o que interrompeu a execução.
 
 Um caso do NEWAVE cujo `dger.dat` solicita o treinamento (training) sem simulação final
 (`tipo_execucao` 1 com `tipo_simulacao_final` 0) é convertido com
 `simulation.enabled` definido como `false`. O `novomodelo run` então não grava saída de
-simulação, de modo que o `compare newave` não encontra saída de simulação do Novo Modelo para ler e sai com `2`, indicando
-o diretório ausente `simulation/hydro_bus_generation/`.
+simulação. O `compare newave` sai com `1` (`source-run-incomplete`) quando o diretório do
+NEWAVE não contém nenhuma tabela `MEDIAS-*.CSV`; caso contrário, não encontra saída de
+simulação do Novo Modelo para ler e sai com `2`, indicando o diretório ausente
+`simulation/hydro_bus_generation/`.
 
 ### Comparando duas execuções do Novo Modelo
 
@@ -373,7 +381,7 @@ outro diretório. O comando é informativo: uma diferença entre as execuções 
 altera o código de saída. Ele sai com `1` quando um diretório de saída não é
 encontrado ou não tem sua lista de hidrelétricas ou de barramentos, e com `2` quando
 um diretório não é uma saída do Novo Modelo ou um de seus arquivos não pode ser lido.
-O [guia de comparação](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/compare-novomodelo.md)
+O [guia de comparação](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/compare-novomodelo.md)
 trata do alinhamento, do veredito e dos arquivos gravados.
 
 ---
@@ -449,6 +457,17 @@ toda tabulação nesses arquivos, indicando cada arquivo e suas linhas (as linha
 comentário do DECOMP, cujo primeiro caractere não branco é `&`, são ignoradas), e um `check`
 que encontra alguma informa "pronto, com avisos".
 
+O `check newave` e o `check decomp`, assim como o `convert`, emitem aviso sobre cada usina
+com canal de desvio e vazão defluente mínima positiva (`hydro-canal-plant-outflow-floor`).
+O piso limita a vazão defluente da usina para o rio, sua vazão turbinada mais a vertida, e
+não a vazão enviada pelo canal, de modo que o caso convertido libera ao rio pelo menos o
+piso, qualquer que seja o desvio da usina. Um deck com uma usina assim informa "pronto,
+com avisos". O `check decomp` também dá o veredito que o `convert decomp` dá sobre o
+enchimento de volume morto e, para um deck com arquivos de cortes, sobre as usinas
+auxiliares de acoplamento de que os cortes de fronteira precisam: um deck cujos cortes
+precisam de uma auxiliar para uma usina de código 1000 ou mais não será convertido, e o
+`convert decomp --no-fcf` o converte.
+
 O `check` compartilha as flags `--json`, `-v/--verbose`, `--log-file`,
 `--no-color` e `--quiet` do `convert`. O `check newave` também recebe
 `--study-months` e `--post-study-months` e dá o veredito que o `convert newave` dá
@@ -485,6 +504,17 @@ e deixa de fora as abas e seções da fase que não foi executada. Sua
 aba Constraints, assim como as do `compare`, mostra cada restrição genérica tal como o Novo Modelo
 a resolveu, lida do `generic_constraints/rows.parquet` e do `terms.parquet` da execução
 ([Saídas da simulação](/reference/output/simulation/#generic_constraintsrowsparquet)).
+A aba Constraints traça o P50 e o P90 da violação de cada restrição nos cenários em um
+segundo eixo e sombreia cada estágio pela fração dos cenários que a violam. Os gráficos de
+usinas do Plant Explorer e dos relatórios do `compare` desenham os limites que o PL da
+execução aplicou, lidos do
+[`training/dictionaries/bounds.parquet`](/reference/output/training/#boundsparquet);
+os limites de vertimento e de desvio, e todos os limites de uma execução sem esse arquivo,
+vêm dos arquivos do caso. O Plant Explorer também traça a afluência total de cada usina,
+que o painel deriva das vazões da execução, sua retirada realizada, suas vazões desviadas e
+bombeadas e suas violações de evaporação, de vazão turbinada mínima e de vazão defluente
+mínima. A aba Energy Balance soma todas essas séries, exceto a afluência total, para o SIN
+e para cada submercado.
 
 ### Exportando uma função de custo para o DESSEM
 
@@ -550,9 +580,17 @@ Em um caso do NEWAVE, uma hidrelétrica se torna uma entidade do Novo Modelo qua
 em serviço: existente (`EX`) ou existente com expansão ainda por vir (`EE`).
 Uma usina `EE` opera desde o primeiro estágio com a configuração de máquinas que o
 `modif.dat` declara para o início do estudo e ganha as máquinas listadas no
-`exph.dat` à medida que entram em operação, por meio de limites por estágio. Usinas que ainda não
+`exph.dat` à medida que entram em operação, por meio de limites por estágio. O bloco de uma
+usina no `modif.dat` só se aplica quando o seu indicador MODIF no `confhd.dat` é 1, como no
+NEWAVE: com MODIF 0, a usina mantém os dados do `hidr.dat`, e o `convert newave` emite um
+aviso que indica a usina e os registros deixados de fora
+(`modif-block-skipped-unmodified-plant`). Usinas que ainda não
 existem ficam de fora, exceto uma usina futura cujo cronograma no `exph.dat` faz o enchimento
-do seu volume morto. Usinas fictícias de contabilização são removidas; elas são identificadas
+do seu volume morto. Essa usina enche na taxa que o seu cronograma no `exph.dat` define, de
+modo que um enchimento que termina depois do último estágio do caso deixa a usina
+parcialmente cheia ao final do caso. Uma usina futura cujo volume morto no `exph.dat` já está
+cheio parte do seu armazenamento mínimo, não enche nada, opera a partir da sua entrada no
+`exph.dat` e é listada em uma nota. Usinas fictícias de contabilização são removidas; elas são identificadas
 estruturalmente, como uma usina com produtibilidade zero que compartilha seu posto de vazão
 com uma usina geradora e que nenhuma usina elevatória utiliza, e uma ligação da cascata
 que passa por uma usina removida é religada à próxima usina real a jusante.
@@ -560,17 +598,39 @@ que passa por uma usina removida é religada à próxima usina real a jusante.
 O `convert decomp` converte as hidrelétricas operadas do deck, com as alterações
 cadastrais do deck aplicadas, e suas pequenas usinas como fontes não despacháveis de geração compulsória (must-run).
 Suas usinas `UH` marcadas como `NW` se tornam hidrelétricas que entram em operação após o
-horizonte, de modo que os cortes de fronteira as precificam; um reservatório `NW` cujo
-volume no deck está acima do seu armazenamento mínimo, ou um registro `VI` de uma usina
-`NW` ou cujo trecho termina em uma usina `NW`, interrompe a conversão.
-Os parques renováveis do seu arquivo `renovaveis`, com sua geração no cartão
+horizonte e partem vazias, com 0 hm³, como no DECOMP: um volume que a sua linha `UH` declare
+é ignorado e listado em uma nota, e o seu armazenamento mínimo é rebaixado a 0, limite que
+não pode ficar ativo antes da entrada em operação. Os cortes de fronteira mantêm os termos
+de afluência dessas usinas e não dão valor ao seu armazenamento. Um registro `VI` de uma
+usina `NW` ou cujo trecho termina em uma usina `NW` interrompe a conversão.
+
+Uma usina `UH` com volume morto inicial (campo 8) parte desse volume e opera a partir do
+estágio do seu campo 7, contado a partir de 1, como no DECOMP; um estágio no campo 7
+posterior ao último estágio mantém a usina no caso sem operar. Uma usina que parte abaixo do
+seu volume mínimo enche nas taxas do seu registro `VM`, com as vazões de descarga de fundo do
+seu registro `DF` como vazões defluentes mínimas nesses estágios, e é listada em uma nota.
+Uma usina cujo volume morto está no seu volume mínimo ou acima dele parte desse volume,
+mantido na sua faixa de armazenamento, e não enche nada. Uma usina abaixo do seu mínimo sem
+nenhuma taxa `VM` não nula parte do seu volume mínimo, com o aviso
+`decomp-dead-volume-filling-unconverted`. O `convert decomp` e o `check decomp` recusam uma
+usina que parte abaixo do seu volume mínimo com o campo 7 do `UH` em branco ou igual a 1,
+uma usina com um segundo registro `VM` ou `DF` e uma usina que entra dentro do caso cujas
+taxas `VM` enchem menos que o seu volume mínimo até o estágio do seu campo 7. Os cortes de
+fronteira não dão valor ao armazenamento de uma usina ainda em enchimento quando o estudo
+termina, como fazem com uma usina `NW`, e o `convert decomp` emite um aviso que a indica
+(`boundary-fcf-filling-storage-unpriced`).
+
+Os parques renováveis do arquivo `renovaveis` do deck, com sua geração no cartão
 `PEE-GER-PER-PAT-CEN` ou `PEE-GER-PER-PAT`, também se tornam
 fontes não despacháveis. Um parque cujo estado operativo no `PEE-CONFIG-PER` seja
 `centralizado` pode ter corte de geração (curtailment) abaixo de sua geração declarada; um parque em qualquer
 outro estado é de geração compulsória, assim como um parque sem estado, com um aviso.
 O `convert decomp` grava um `non_controllable_source.curtailment_cost` de
 `0.0` no `penalties.json`, de modo que cortar a geração de um parque não tem custo
-e é a forma mais barata de absorver um excedente.
+e é a forma mais barata de absorver um excedente. O `convert decomp` também grava um
+`hydro.diversion_cost` de `0.0`, de modo que a vazão que uma usina desvia (`QDES`) não tem
+custo, como no DECOMP, cujo registro `PE` precifica o vertimento, o intercâmbio e as
+retiradas `DA`, mas nenhuma vazão desviada.
 Um parque declarado nos dois cartões de geração, ou com mais de um estado
 operativo, interrompe a conversão.
 
@@ -591,7 +651,7 @@ apenas onde nenhuma curva `polinjus` se aplica. Os avisos trazem códigos
 `tailrace-*` na saída `--json` de `check decomp` e `convert decomp`.
 
 Para a lista completa de regras de conversão, consulte o
-[guia do fluxo NEWAVE](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/newave.md) do novomodelo-bridge.
+[guia do fluxo NEWAVE](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/newave.md) do novomodelo-bridge.
 
 ### Configurações do estudo
 
@@ -627,6 +687,29 @@ que treina e depois simula a série histórica também mantém `normal`, pois o 
 recusa `lognormal_3p` com uma simulação histórica, e o `convert newave` emite um aviso
 (`par-residual-lognormal-unavailable`).
 
+O `convert newave` toma as micropenalidades (intercâmbio, excesso de energia, as entradas
+de vertimento e de vazão turbinada dos períodos individualizados e a entrada de vazão
+desviada) do `micropenalidades.dat`, e o padrão do NEWAVE para uma entrada que o arquivo
+não tem ou para um deck sem o arquivo, como faz o NEWAVE, e lista em uma nota as entradas
+que toma; um valor em branco é lido como 0. As entradas de vertimento dos reservatórios
+equivalentes não são usadas, e o corte de geração eólica não tem custo. O `convert newave`
+e o `check newave` param diante de uma entrada negativa e de um 0 em `INTERCAMBIO`,
+`VERTIMENTO EM PERIODOS INDIV.` ou `EXCESSO DE ENERGIA`, que o Novo Modelo não aceita; uma
+entrada de vazão turbinada ou de vazão desviada igual a 0 é convertida.
+
+Nos meses de pós-estudo, o `convert newave` grava a geração mínima e a máxima de cada
+termelétrica no `constraints/thermal_bounds.parquet` conforme o `SAZ. GTMIN E GTMAX` do
+`dger.dat`: com 1, cada mês de pós-estudo repete o mesmo mês dos últimos 12 meses do estudo
+e, com qualquer outro valor ou sem a linha, todo mês de pós-estudo mantém os valores do
+último mês do estudo. O custo variável unitário (CVU) da termelétrica mantém o valor do
+último mês do estudo, qualquer que seja o indicador. O `convert newave` converte os
+registros datados `VAZMAXT` do `modif.dat` na vazão defluente máxima por estágio do
+`constraints/hydro_bounds.parquet` somente quando o `REST. DEFL. MAXIMA` do `dger.dat` é 1;
+um valor ausente é lido como 0, como no NEWAVE, e, com a chave desligada, uma nota indica as
+usinas cujos registros ficam de fora. Um valor de 99999 significa sem limite, e um teto
+abaixo da vazão defluente mínima do estágio é elevado a esse mínimo, com o aviso
+`hydro-bounds-raised-to-declared-minimum`.
+
 ### Suporte a medidas de risco
 
 Quando o caso de origem configura otimização avessa ao risco (CVaR), o novomodelo-bridge
@@ -640,7 +723,7 @@ no `stages.json`. Há suporte a três modos:
 
 ### Restrições genéricas
 
-O `convert newave` converte três famílias de restrições de origem para o formato de
+O `convert newave` converte quatro famílias de restrições de origem para o formato de
 autoria de restrições genéricas do Novo Modelo: uma definição por restrição em
 `generic_constraints.json` (um `name`, uma `expression` e um `slack` opcional),
 reunidas com IDs inteiros sequenciais, e limites de lado direito por estágio em
@@ -666,6 +749,21 @@ reunidas com IDs inteiros sequenciais, e limites de lado direito por estágio em
   penalidade de restrição elétrica do `penalid.dat`, ou por 10 vezes o maior custo de
   déficit quando o caso não declara nenhuma. Uma restrição com um termo que o caso não
   comporta fica de fora, com um aviso.
+- **Vazão** -- restrições hidráulicas de vazão do `restricao-vazao.csv`, convertidas somente
+  quando o `REST.HID. VAZAO(RHQ)` do `dger.dat` é 1 (um valor ausente é lido como 0, como no
+  NEWAVE). Cada fórmula `RHQ` é traduzida termo a termo para os termos e ids do Novo Modelo,
+  `qtur` para `hydro_turbined`, `qver` para `hydro_spillage`, `qdef` para `hydro_outflow`,
+  `qdes` para `hydro_diversion` e `qbom` para `pumping_flow`, como a restrição `RHQ_<code>`.
+  Seus limites trazem os limites do `RHQ-LIM-FORM-PER-PAT` por estágio e patamar nos estágios
+  em que as usinas são representadas individualmente, o único período em que o NEWAVE aplica
+  a restrição; um limite em branco, ou um no valor de "sem limite" do arquivo, significa sem
+  limite, e uma restrição sem limite em nenhum estágio fica de fora, com uma nota. Cada
+  restrição tem uma folga `per_hour` precificada pela penalidade RESTHQ do `penalid.dat`, ou
+  pela penalidade VAZMIN quando a RESTHQ está ausente, ou por 10 vezes o maior custo de
+  déficit quando o caso não declara nenhuma das duas, vezes a produtibilidade média do
+  sistema. Uma restrição com um termo sobre uma usina hidrelétrica ou usina elevatória que o
+  caso não tem fica de fora, com um aviso, e o `convert newave` e o `check newave` recusam um
+  deck com restrições de vazão lineares por partes (`RHQ-LS-LPP-VOLI`).
 - **AGRINT** -- limites de agrupamentos de intercâmbio, cada um um teto sobre uma soma ponderada de
   fluxos direcionais nas linhas, sem folga.
 
@@ -692,7 +790,7 @@ usinas do submercado poderiam atendê-la.
 
 O `convert decomp` traduz cada restrição LIBS termo a termo para os termos e ids do
 Novo Modelo, como lista a seção
-[Restrições elétricas](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.0/docs/decomp.md#electrical-constraints)
+[Restrições elétricas](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp.md#electrical-constraints)
 do guia de DECOMP. A carga passa a ser `bus_load_value`, a potência disponível
 `hydro_availability`, o `ger_usit` de uma usina GNL a sua `thermal_generation`, e um
 `se` um `if`. Um alias, uma expressão, uma série `peq_<name>_<subsystem>` e a carga da
@@ -712,7 +810,7 @@ linhas em branco e comentários `&`, é listada em um aviso `libs-unread-lines`.
 
 A folga de cada restrição flexível declara sua `penalty_basis`: a VminOP é
 `per_unit`, de modo que sua penalidade é cobrada por MWh de violação, e as restrições
-elétricas são `per_hour`. No fluxo do DECOMP, a RHE limita a energia armazenada útil
+elétricas e de vazão são `per_hour`. No fluxo do DECOMP, a RHE limita a energia armazenada útil
 da mesma forma que a VminOP, uma restrição por registro, e é `per_unit`. A `HV` também
 é `per_unit`, um preço por hm³ de violação. As restrições `RE`, `HQ`, LIBS flexíveis e
 `RI_ANDE` são `per_hour`, e uma restrição LIBS `hard` não tem folga.
@@ -729,7 +827,9 @@ arquivos obsoletos. Um caso que mantém qualquer um deles ao lado do
 `boundary_conditions.json` é recusado.
 
 O `convert newave` e o `convert decomp` gravam diretamente os arquivos atuais,
-então um caso produzido por eles já usa os arquivos atuais. A passagem vale para
+então um caso produzido por eles já usa os arquivos atuais, e, com `--force`, os dois
+removem um `initial_conditions.json` ou `post_study_stages.json` que o destino contenha. A
+passagem vale para
 casos escritos à mão ou gravados por um conversor que emite os arquivos obsoletos.
 
 | Campo obsoleto                                                    | Campo atual                                                           |
@@ -770,14 +870,16 @@ e o `arrival_end_date` de `simulation/in_transit/`, que ele grava como nulos.
 
 ## Dependências
 
-O novomodelo-bridge 0.23.0 instala suas dependências de execução junto com o pacote. Quatro
+O novomodelo-bridge 0.23.1 instala suas dependências de execução junto com o pacote. Quatro
 fixações de versão são relevantes:
 
-- `novomodelo-python==0.23.0`: a versão fixada é a `MIN_NOVOMODELO_VERSION` do bridge
-  (`0.23.0`), e um teste de empacotamento mantém a fixação e essa constante sincronizadas.
-- `inewave>=1.17.2`: o leitor de arquivos do NEWAVE.
-- `idecomp>=1.19.0`: o leitor de arquivos do DECOMP, que lê os campos do `dadger.rvN`
-  nas colunas do manual do DECOMP.
+- `novomodelo-python==0.23.1`: a versão fixada é a `MIN_NOVOMODELO_VERSION` do bridge
+  (`0.23.1`), e um teste de empacotamento mantém a fixação e essa constante sincronizadas.
+- `inewave>=1.18.0`: o leitor de arquivos do NEWAVE, que lê o `micropenalidades.dat` e a
+  linha `SAZ. GTMIN E GTMAX` do `dger.dat`.
+- `idecomp>=1.21.0`: o leitor de arquivos do DECOMP, que lê os campos do `dadger.rvN`
+  nas colunas do manual do DECOMP, mantém na sua posição um campo em branco dentro de um
+  registro e lê os registros `VM` e `DF`.
 - `cfinterface>=1.10.4`: a biblioteca de formatos de arquivo sobre a qual os dois leitores
   são construídos, que o bridge também importa diretamente.
 

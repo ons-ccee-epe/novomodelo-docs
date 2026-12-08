@@ -300,13 +300,17 @@ study:
   refused.
 - (b) **Seasons.** When the study declares a season map, the source carries
   the same season cycle and the same number of seasons and, for every hydro
-  whose inflow the study models, an entry with the same PAR order in every
-  season where the study models it; otherwise the load is refused.
+  whose inflow the study models, an entry with the same number of PAR orders;
+  otherwise the load is refused. A PAR order that differs at a season the
+  study reaches does not refuse the load: every lag coefficient keeps its own
+  hydro and lag depth, and the difference is reported.
 - (c) **Storage and lag correspondence.** Every storage coordinate of the
   study's terminal state has a source counterpart for the same reservoir, and
   every AR-lag coordinate one for the same hydro and lag depth that, where
-  both sides date it, references the same past period; otherwise the load is
-  refused. A pool prices a storage or AR-lag dimension only when the cut
+  both sides date it, references the same past season period; otherwise the
+  load is refused. A lag is dated by the season period it holds, so two
+  studies that split the same season periods into different stages, such as
+  the weeks of a month or a partial month, date their lags alike. A pool prices a storage or AR-lag dimension only when the cut
   projection that sets its dimension, its successor stage's selection, carries
   it ([State Augmentation — Cut-state projection](/en/math/state-augmentation#7-cut-state-projection));
   the terminal pool always does, so an interior source pool chosen under a
