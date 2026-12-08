@@ -31,11 +31,11 @@ Each checked fence is spliced alone (D-179-2). A fresh copy of the base case (th
 
 ## Provenance
 
-- Version line (`novomodelo version`, line 1): `novomodelo   v0.23.0`
-- Release archive `novomodelo-cli-x86_64-unknown-linux-gnu.tar.xz`: sha256 prefix `6c4ca1e9` (the archive's hash)
-- Extracted `novomodelo` binary: sha256 `5d8902b2931238707e4e064c0d87d56ddc6336da7a576c5677625211c8c7f2e2` (the binary's hash, not the archive's)
+- Version line (`novomodelo version`, line 1): `novomodelo   v0.23.1`
+- Release archive `novomodelo-cli-x86_64-unknown-linux-gnu.tar.xz`: sha256 prefix `932cf85e` (the archive's hash)
+- Extracted `novomodelo` binary: sha256 `b944efe8e36db85f9b6da8e3c11903eb4b3e28487f9d82871e147a91df593a40` (the binary's hash, not the archive's)
 - Parquet writer: pyarrow 26.0.1, `compression="zstd"`
-- Source record: ticket-179 (overlay and per-fence results), captured 2026-12-04
+- Source record: ticket-179 (overlay and per-fence results), captured 2026-12-08
 
 ## Regenerate
 
