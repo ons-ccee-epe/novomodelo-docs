@@ -35,19 +35,19 @@ O fechamento define $r_m^2 = 1 - \sum_\ell \psi^*_{m,\ell}\rho_m(\ell)$, a vari�
 
 **Coeficientes fornecidos: o filtro de estacionariedade.** Um caso que fornece `inflow_ar_coefficients.parquet` é verificado pelo filtro de estacionariedade PAR, que rejeita um período sazonal cujo $r_m^2$ seja menor ou igual a `1e-12` (suas demais verificações estão listadas na aba Entradas e saídas):
 
-{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:587-591 at novomodelo v0.23.1 */}
+{/* quoted from source: crates/novomodelo-io/src/validation/semantic/scenarios.rs:587-591 at novomodelo v0.23.2 */}
 ```text
 Hydro {hydro_id} season {season}: PAR stationarity gate rejected inflow_ar_coefficients.parquet -- implied residual variance r² = {r_squared} is at or below the numerical floor
 ```
 
 **Todos os caminhos de carga: a verificação da derivação.** Após a montagem do modelo, a derivação de $r_m$ pelo fechamento é executada qualquer que seja a origem dos coeficientes. Ela rejeita a carga quando o sistema do fechamento é singular e quando um $r_m$ derivado é não finito, o que ocorre quando a variância implícita $r_m^2$ é negativa:
 
-{/* quoted from source: crates/novomodelo-io/src/scenarios/residual_derivation.rs:141 at novomodelo v0.23.1 */}
+{/* quoted from source: crates/novomodelo-io/src/scenarios/residual_derivation.rs:141 at novomodelo v0.23.2 */}
 ```text
 residual_std_ratio closure is singular for hydro_id={hydro_id}
 ```
 
-{/* quoted from source: crates/novomodelo-io/src/scenarios/residual_derivation.rs:145-151 at novomodelo v0.23.1 */}
+{/* quoted from source: crates/novomodelo-io/src/scenarios/residual_derivation.rs:145-151 at novomodelo v0.23.2 */}
 ```text
 derived residual_std_ratio is non-finite for hydro_id={hydro_id} season={season}: the coefficients imply a non-stationary process (implied residual variance 1 - sum(psi*rho) is negative)
 ```
@@ -126,7 +126,7 @@ processo de ajuste da FPHA calculada descrito em
 
 ### Modelo PAR entre ranks MPI
 
-{/* quoted from source: refuse_rank_disagreement in crates/novomodelo-cli/src/commands/run/setup.rs, and crates/novomodelo-stochastic/src/par/precompute.rs:421-443 at novomodelo v0.23.1 */}
+{/* quoted from source: refuse_rank_disagreement in crates/novomodelo-cli/src/commands/run/setup.rs, and crates/novomodelo-stochastic/src/par/precompute.rs:421-443 at novomodelo v0.23.2 */}
 
 Com dois ou mais processos MPI, o `novomodelo run` verifica, depois da montagem, que todos os ranks construíram o mesmo modelo PAR. Cada rank calcula o hash do seu modelo com FNV-1a de 64 bits sobre o número de estágios, o número de usinas hidrelétricas, a profundidade do estado de defasagens (a maior ordem AR, elevada a 12 quando alguma usina tem componente anual), a ordem AR de cada usina e se ela tem componente anual, e o padrão de bits de cada valor das suas tabelas de base determinística, de desvio-padrão do ruído e de coeficientes AR. Os ranks trocam o menor e o maior resumo (digest) do modelo, junto com os da árvore de aberturas e dos demais artefatos que a montagem constrói, em uma única operação coletiva. Quando os dois resumos do modelo diferem e as árvores de aberturas coincidem, a execução para com código `4` antes do treinamento ([Falhas de comunicação](/reference/error-codes/#falhas-de-comunicacao)):
 

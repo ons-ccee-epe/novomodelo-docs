@@ -212,7 +212,7 @@ Com essas chaves em `config.json`, `novomodelo validate` aceita o caso.
 O validate lê o checkpoint em `policy.path` e aplica a mesma carga, de modo que
 isso confirma a configuração e a carga da política:
 
-{/* capture: novomodelo validate case 2>&1 | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; trained once with novomodelo run --quiet; then config.json: training.enabled false added and policy.path ./policy added, every other key unchanged) */}
+{/* capture: novomodelo validate case 2>&1 | novomodelo   v0.23.2 | binary: novomodelo-cli sha256 e07548b6 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; trained once with novomodelo run --quiet; then config.json: training.enabled false added and policy.path ./policy added, every other key unchanged) */}
 
 ```text
 Valid case: 1 buses, 1 hydros, 2 thermals, 0 lines
@@ -426,7 +426,7 @@ Uma [carga de fronteira](#cortes-de-fronteira) executa suas próprias verificaç
 1. **Leitura.** `manifest.bin` está presente e seu `format_version` binário é `4` (a
    verificação de `format_version`). Um `manifest.bin` marcado com outro valor, inclusive um
    checkpoint da versão 3, é recusado com:
-   {/* quoted from source: crates/novomodelo-io/src/output/policy/codec.rs:1728-1730 and crates/novomodelo-io/src/output/software.rs:15-16 (FORMAT_VERSION = 4) at novomodelo v0.23.1 */}
+   {/* quoted from source: crates/novomodelo-io/src/output/policy/codec.rs:1745-1747 and crates/novomodelo-io/src/output/software.rs:15-16 (FORMAT_VERSION = 4) at novomodelo v0.23.2 */}
    ```text
    unsupported checkpoint manifest format_version {format_version}; expected 4; re-run the program that produced it with novomodelo {running}; for a converted boundary policy, convert it again
    ```
@@ -463,7 +463,7 @@ versão de correção ou pré-lançamento diferente (por exemplo, 0.17.0 contra 
 
 A recusa exibe:
 
-{/* quoted from source: crates/novomodelo-sddp/src/error.rs:152-157 at novomodelo v0.23.1 — not capturable (needs a checkpoint written by another software or version) */}
+{/* quoted from source: crates/novomodelo-sddp/src/error.rs:152-157 at novomodelo v0.23.2 — not capturable (needs a checkpoint written by another software or version) */}
 
 ```text
 policy was written by {writer}, but this is novomodelo {running}; a policy loads only in the software and version that wrote it: re-run the program that produced it with novomodelo {running}; for a converted boundary policy, convert it again
@@ -493,7 +493,7 @@ trata do nível binário.
 Uma carga da FCF completa usa uma base do PL armazenada apenas quando ela se ajusta ao PL do seu estágio, descarta
 as demais com um único aviso e prossegue. Por exemplo, `novomodelo run` exibe:
 
-{/* capture: novomodelo run case 2>&1 | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; stages.json: every stage carries two blocks PEAK and OFFPEAK with hours h // 2 and h - h // 2 of the single block's hours h, block_mode parallel; config.json: training.stopping_rules iteration_limit 3, simulation.enabled false; trained once with novomodelo run; then stages.json block_mode chronological on every stage, config.json training.enabled false and simulation.enabled true) */}
+{/* capture: novomodelo run case 2>&1 | novomodelo   v0.23.2 | binary: novomodelo-cli sha256 e07548b6 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; stages.json: every stage carries two blocks PEAK and OFFPEAK with hours h // 2 and h - h // 2 of the single block's hours h, block_mode parallel; config.json: training.stopping_rules iteration_limit 3, simulation.enabled false; trained once with novomodelo run; then stages.json block_mode chronological on every stage, config.json training.enabled false and simulation.enabled true) */}
 
 ```text
 warning: stored bases not used: 4 of 4 do not fit the current LP (first: node 0, 27 columns, the LP has 28); a stored basis is used only when its column count equals the LP's, its row count equals the LP's template rows plus its recorded cut rows, its basic count equals its row count, and every recorded cut-row slot holds a loaded cut; the policy was trained on a different LP
@@ -620,6 +620,10 @@ estudo de origem. Para o método, veja
    não negativo — e injeta seus cortes no conjunto de linhas do estágio terminal como
    condições de fronteira fixas. Não há parâmetro de índice de estágio: o conjunto é escolhido
    comparando essa data com a data de estado precificado de cada conjunto de origem.
+   O Novo Modelo lê o `manifest.bin` da origem e o cabeçalho de cada arquivo de `cuts/`,
+   decodifica apenas esse conjunto e nunca abre `states/` nem `basis/`, de modo que uma
+   cópia do `manifest.bin` da origem e do único arquivo de `cuts/` precificado nessa
+   data basta.
 
 Os cortes de fronteira importados **não são atualizados** pelo algoritmo de treinamento da PDDE (SDDP).
 Seus coeficientes permanecem fixos durante todo o treinamento e a simulação, e os
@@ -699,11 +703,18 @@ Essa tolerância é o caminho padrão de reconciliação, mas a carga ainda imp�
 rígidos. Uma carga de fronteira executa suas verificações nesta ordem, e a primeira
 falha interrompe a execução:
 
-1. **Leitura.** O checkpoint em `policy.boundary.path` pode ser lido; uma falha de leitura
-   é recusada com `failed to read boundary policy checkpoint at {path}: {e}`,
-   em que `{e}` é o erro subjacente.
+1. **Leitura.** `policy.boundary.path` resolve para um diretório de checkpoint que
+   contém um `manifest.bin` (o próprio caminho, ou então seu irmão `.staging` ou
+   `.previous`), e esse `manifest.bin` e o cabeçalho de cada arquivo de `cuts/` podem
+   ser lidos. Um diretório ausente é recusado com
+   `boundary policy at {path} does not exist; point policy.boundary.path at the source run's policy directory (its manifest.bin and the cuts/ file priced at {date} are enough)`,
+   um diretório sem `manifest.bin` com
+   `boundary policy at {path} has no manifest.bin; copy the source run's policy directory, or at least its manifest.bin and the cuts/ file priced at {date}`,
+   e uma falha de leitura com `failed to read boundary policy checkpoint at {path}: {e}`,
+   em que `{date}` é a data da fronteira terminal do estudo e `{e}` é o erro
+   subjacente.
 2. **Seleção do conjunto.** Exatamente um conjunto da origem é precificado na data de
-   fronteira terminal do estudo.
+   fronteira terminal do estudo; apenas o arquivo de `cuts/` desse conjunto é decodificado.
 3. **Escala de custo.** O conjunto resolvido registra um `cost_scale_factor` que é um
    número finito e positivo (veja
    [Canonicalização da escala de custo](#canonicalizacao-da-escala-de-custo)); um conjunto sem
@@ -712,7 +723,7 @@ falha interrompe a execução:
    um compartilhado por vários nós do estudo. Um conjunto compartilhado é recusado com
    `boundary policy at {path}: a boundary source must be a single-node terminal pool; the resolved pool is shared by multiple nodes`.
 5. **Profundidade das defasagens de afluência.** Antes de construir o estudo, o Novo Modelo lê a posição de
-   defasagem de afluência mais profunda referenciada por qualquer conjunto de cortes do checkpoint de fronteira e
+   defasagem de afluência mais profunda referenciada pelo conjunto precificado na data da fronteira e
    estende o estado de defasagens de afluência do estudo até pelo menos essa profundidade
    ([Fronteira pós-estudo e estudos encadeados §5.2](/math/post-study-boundary#52-condicoes-de-compatibilidade));
    quando a profundidade é maior que zero, `novomodelo run` sem `--quiet` exibe
@@ -755,7 +766,9 @@ a origem para exatamente um conjunto precificado na data de fronteira terminal d
 - **Origem sem data** — nenhum conjunto do checkpoint de origem registra uma data de
   estado precificado: `boundary policy checkpoint at {path} carries no priced_state_date on any pool (a pool written before priced dates were recorded); re-run the program that produced it with novomodelo {running}; for a converted boundary policy, convert it again`.
 - **Nenhum conjunto na data** — nenhum conjunto de origem é precificado na data de fronteira:
-  `boundary policy at {path}: no pool is priced at the study's boundary date {date} (available: {dates})`.
+  `boundary policy at {path}: no pool is priced at the study's boundary date {date} (available: {dates}); copy the source run's cuts/ file priced at {date} next to its manifest.bin, or use a source whose horizon reaches that date`.
+  `{dates}` lista cada conjunto como `(pool {id}, priced {date})`, ou é `none`
+  quando `cuts/` não contém nenhum arquivo.
 - **Mais de um conjunto na data** — a origem é ambígua:
   `boundary policy at {path}: more than one pool is priced at the study's boundary date {date} (pools {pools}); boundary injection requires a unique priced source`.
 
@@ -816,12 +829,13 @@ de um estudo de origem treinado é dimensionado pelo estado completo desse estud
 posições de defasagem de afluência desse estado, qualquer que seja a seleção; o treinamento nunca acrescenta
 corte a ele, de modo que contém apenas os cortes nele carregados, como os próprios
 cortes de fronteira desse estudo. O estado terminal do estudo atual (o estudo posterior) tem posições de
-defasagem de afluência quando seu próprio modelo de afluências é autorregressivo ou quando algum conjunto da
-origem referencia uma defasagem (a extensão do item 5 da lista), e um conjunto de origem que
-não tem coeficiente para alguma dessas posições é rejeitado com a mensagem de
-**Defasagem de afluência ausente**. Um estudo de origem autorregressivo sempre
-dispara essa extensão, porque seu conjunto final referencia todas as defasagens de seu
-estado mesmo quando não contém cortes. Para encadear a partir de um conjunto intermediário, defina
+defasagem de afluência quando seu próprio modelo de afluências é autorregressivo ou quando o conjunto da
+origem precificado na sua data de fronteira referencia uma defasagem (a extensão do item 5 da lista), e um
+conjunto de origem que não tem coeficiente para alguma dessas posições é rejeitado com a mensagem de
+**Defasagem de afluência ausente**. O conjunto final de um estudo de origem autorregressivo sempre
+dispara essa extensão, porque referencia todas as defasagens do estado desse estudo
+mesmo quando não contém cortes. Para encadear a partir de um conjunto intermediário um estudo cujo
+próprio modelo de afluências é autorregressivo, defina
 `inflow_lags: true` no estágio do estudo de origem que segue o estágio do conjunto de origem.
 Cada estudo data suas próprias defasagens pelos períodos sazonais que elas contêm: a defasagem 1
 pelo primeiro dia do período sazonal do próprio estágio do conjunto (do período anterior a ele quando
@@ -853,20 +867,43 @@ caminhos abaixo:
 
 - **`novomodelo run`** exibe um bloco **Boundary policy** na saída padrão enquanto carrega o caso, antes do treinamento —
   `Cuts loaded: N (priced at {date})`, `Source: {path}` e uma linha `Reconciliation:`
-  `N copied, N fanned out, N filled from storage, N defaulted to 0.0, N dropped`.
+  `N copied, N mapped by date, N filled from storage, N defaulted to 0.0`,
+  seguida, quando a carga descarta posições da origem, de uma linha `Dropped:` com a
+  linha de posições descartadas (abaixo).
 - **`novomodelo validate --json`** emite um objeto de fronteira com os campos `configured`,
   `boundary_date` e `report`, que contém o relatório completo por família,
   incluindo `par_order_differences` e `destination_inflow_scheme`
   (exemplo resolvido em [Configuração — boundary](/running/configuration/#policyboundary)).
 - **`novomodelo validate`** (modo legível) exibe `boundary policy priced at {date}`
   seguido do resumo de uma linha
-  `boundary reconciliation: N copied, N fanned out, N filled from storage, N defaulted to 0.0, N source slots dropped`.
+  `boundary reconciliation: N copied, N mapped by date, N filled from storage, N defaulted to 0.0`
+  e, quando a carga descarta posições da origem, de `boundary reconciliation: {dropped}`,
+  em que `{dropped}` é a linha de posições descartadas (abaixo).
 - **`training/boundary_reconciliation.json`** — gravado por uma execução que treina, com
   os mesmos `boundary_date` e `report` de `novomodelo validate --json`
   ([referência de campos](/reference/output/metadata/#trainingboundary_reconciliationjson)).
 
-Quando o relatório lista diferenças de ordem PAR, `novomodelo run` e
-`novomodelo validate` seguem a linha de reconciliação com a contagem e os
+{/* quoted from source: BoundaryReconciliationReport::superset_summary and dropped_source_line in crates/novomodelo-sddp/src/policy/reconcile.rs:859-917, boundary_summary_lines in crates/novomodelo-cli/src/summary.rs:292-320, crates/novomodelo-cli/src/commands/validate.rs:374-385 and crates/novomodelo-python/src/run.rs:1228-1234 at novomodelo v0.23.2 */}
+
+**Linha de posições descartadas.** Quando a carga descarta posições da origem (uma origem
+superconjunto com `strict: false`), a linha de posições descartadas é:
+
+```text
+{n} source slot(s) price entities this study does not model ({family}: {n}, …); source-study ids: {family} {ids}; …
+```
+
+Ela indica cada família com descarte (`storage`, `inflow-lag`,
+`transit-bucket`, `anticipated` ou `other-identity`) e sua contagem e, em seguida, os
+ids das entidades das posições descartadas de cada família, em ordem crescente. Um checkpoint
+não guarda nomes, de modo que os ids são os do estudo de origem. Uma família cujas posições
+descartadas têm um intervalo de entrega acrescenta o intervalo que cobre esses intervalos, como em
+`anticipated 33, 71 @ [2026-03-01, 2026-05-01)`. Os bindings Python registram o resumo da
+reconciliação e esta linha, com o prefixo `boundary reconciliation: `, no nível
+`INFO` do logger `novomodelo`.
+
+Quando o relatório lista diferenças de ordem PAR e o esquema de amostragem de afluências do
+treinamento do estudo não é `external`, `novomodelo run` e
+`novomodelo validate` seguem as linhas de reconciliação com a contagem e os
 cinco primeiros pares, e uma linha `... and N more` além de cinco; os bindings
 Python registram as mesmas linhas no nível `INFO` do logger `novomodelo`
 ([API Python](/reference/python-api/)):
@@ -876,9 +913,18 @@ PAR order differs from the source at {n} hydro-season pair(s); cuts loaded uncha
   hydro {id} season {season}: source order {n}, destination order {n}
 ```
 
+Com `external`, as defasagens são estado, e nem o console nem o log do Python trazem
+linha de ordem PAR; `novomodelo validate --json` e
+`training/boundary_reconciliation.json` mantêm as diferenças.
+
 `novomodelo validate` reconcilia `policy.boundary` apenas quando a execução treina, assim como
 `novomodelo run` só o aplica nesse caso; com `training.enabled` definido como `false`, o
-campo JSON `configured` é `false`.
+campo JSON `configured` é `false`. As etapas 1 e 2 da ordem de verificação da fronteira
+(leitura e seleção do conjunto) são executadas qualquer que seja o valor de `training.enabled`:
+`novomodelo run`, `novomodelo validate` e o `Study(...)` do Python leem o checkpoint e
+selecionam seu conjunto durante a montagem do estudo, para dimensionar o estado de defasagens
+de afluência; assim, um caso com o treinamento desativado também está sujeito às recusas de
+leitura e de seleção do conjunto.
 
 ### Retomada com fronteira
 
@@ -1174,10 +1220,10 @@ print(len(reloaded["stage_cuts"][0]["cuts"]), reloaded["metadata"]["software_ver
 O script exibe o número de cortes recarregados e a versão que
 `write_policy_checkpoint` registrou:
 
-{/* capture: python round-trip example | novomodelo-python 0.23.1 (PyPI wheel sha256 3c8d1d15) | python 3.12.3 | case: none */}
+{/* capture: python round-trip example | novomodelo-python 0.23.2 (PyPI wheel sha256 74e6b17c) | python 3.12.3 | case: none */}
 
 ```text
-3 0.23.1
+3 0.23.2
 ```
 
 ### Validação das entradas
@@ -1211,7 +1257,7 @@ texto da exceção que gera.
 Um corte cujo comprimento de `coefficients` diverge do `state_dimension`
 de seu estágio:
 
-{/* capture: python input-validation snippet 1 of 3 (ValueError text) | novomodelo-python 0.23.1 (PyPI wheel sha256 3c8d1d15) | python 3.12.3 | case: none; context: metadata of the round-trip example */}
+{/* capture: python input-validation snippet 1 of 3 (ValueError text) | novomodelo-python 0.23.2 (PyPI wheel sha256 74e6b17c) | python 3.12.3 | case: none; context: metadata of the round-trip example */}
 
 ```python
 bad_cuts = [
@@ -1240,7 +1286,7 @@ novomodelo.write_policy_checkpoint("output/policy", bad_cuts, metadata)
 Uma entrada de `stage_states` cujo comprimento do `data` plano diverge de
 `count * state_dimension`:
 
-{/* capture: python input-validation snippet 2 of 3 (ValueError text) | novomodelo-python 0.23.1 (PyPI wheel sha256 3c8d1d15) | python 3.12.3 | case: none; context: metadata and stage_cuts of the round-trip example */}
+{/* capture: python input-validation snippet 2 of 3 (ValueError text) | novomodelo-python 0.23.2 (PyPI wheel sha256 74e6b17c) | python 3.12.3 | case: none; context: metadata and stage_cuts of the round-trip example */}
 
 ```python
 stage_states = [
@@ -1263,7 +1309,7 @@ Um corte com `inflow_lag_coefficients` sem que um `inflow_lag_depth` seja inform
 reservar as posições de defasagem (indexado pelo id **inteiro** da UHE; índice `0` da lista = defasagem
 de profundidade 1):
 
-{/* capture: python input-validation snippet 3 of 3 (ValueError text) | novomodelo-python 0.23.1 (PyPI wheel sha256 3c8d1d15) | python 3.12.3 | case: none; context: metadata of the round-trip example */}
+{/* capture: python input-validation snippet 3 of 3 (ValueError text) | novomodelo-python 0.23.2 (PyPI wheel sha256 74e6b17c) | python 3.12.3 | case: none; context: metadata of the round-trip example */}
 
 ```python
 stage_cuts = [
