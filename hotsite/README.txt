@@ -222,7 +222,7 @@ A seção é acessada pelo submenu "Mais" › "Andamento dos testes", pelo
 link do cartão "Caderno de testes" e pela resposta da FAQ "Qual é a
 métrica de validação?". Ao atualizar o número de testes do caderno,
 altere os dois lugares no index.html onde ele aparece (cartão "Caderno
-de testes" e a mesma FAQ) — hoje: 74.
+de testes" e a mesma FAQ) — hoje: 73.
 
 
 ---------------------------------------------------------------------
