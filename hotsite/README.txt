@@ -38,6 +38,10 @@ ATENÇÃO — PENDÊNCIAS ANTES DA PUBLICAÇÃO
 4. Duas notas internas de revisão do documento NÃO foram publicadas:
    a observação sobre "formulação ambígua" na pergunta "Quem é o
    fornecedor?" e a nota sobre canal de atendimento pendente.
+5. PRIVACIDADE: o texto de privacidade.html e de privacy.html
+   (inglês) precisa passar pelo encarregado de dados (DPO) de ONS,
+   CCEE e EPE antes da publicação.
+   Ele usa os mesmos e-mails de contato do item 2.
 
 
 ---------------------------------------------------------------------
@@ -46,6 +50,16 @@ ATENÇÃO — PENDÊNCIAS ANTES DA PUBLICAÇÃO
 index.html ............. todo o conteúdo da página
 style.css .............. estilos, organizados em 15 seções numeradas
 main.js ................ interações (menu, timeline, governança, FAQ)
+consent.js ............. aviso de cookies, Consent Mode v2 e Google Tag
+                         Manager (GTM-TJK3TF7S, que carrega o GA4 e o
+                         Hotjar só depois do aceite). Carregado no <head>
+                         sem defer/async; a documentação em /docs/ usa o
+                         mesmo arquivo (astro.config.mjs, opção head).
+                         Os textos do aviso ficam em pt-BR e em inglês,
+                         escolhidos pelo <html lang> da página
+privacidade.html ....... política de privacidade (link do aviso de cookies)
+privacy.html ........... a mesma política em inglês (rodapé da documentação
+                         em inglês); mantenha as duas em sincronia
 README.txt ............. este arquivo
 assets/images/ ......... hero.jpg, hero.webp (1536 px) e versões 1200 px
 assets/logos/ .......... ons-branca.png, ccee-branca.png, epe-branca.png

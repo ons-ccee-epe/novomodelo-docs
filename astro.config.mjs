@@ -293,6 +293,11 @@ export default defineConfig({
       //     `.md`/`.mdx` files — they would render as broken pages and skew the
       //     dashboard's status.
       plugins: [lunaria({ configPath: "./lunaria.config.json", route: "/lunaria" })],
+      // Cookie consent + Google Tag Manager (GTM-TJK3TF7S): the file comes from
+      // hotsite/ and build:versions puts it at the site root, hence the absolute
+      // path (a 404 under `npm run dev`; test with `npm run preview:site`). No
+      // defer/async: consent must be declared before GTM loads.
+      head: [{ tag: "script", attrs: { src: "/consent.js" } }],
       // Curated sidebar, NOT `autogenerate`: the TOC crosses content folders
       // (`overview/`, `entities/`, `math/`, `getting-started/`, `running/`,
       // `reference/`) and groups pages by topic and by study step, which
