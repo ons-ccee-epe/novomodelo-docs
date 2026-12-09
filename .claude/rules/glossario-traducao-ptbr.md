@@ -208,10 +208,9 @@ Termos marcados como novos aguardam aprovação da cliente.
 | validation | validação | |
 | schema | esquema | |
 | elapsed / ETA | decorrido / ETA | novo |
-| execution | execução | novo |
+| execution | execução | mesma palavra de "run" no glossário de referência |
 | layout | distribuição | novo; disposição de processos e threads |
 | production | produção | novo; modelo de produção das usinas |
-| evaporation | evaporação | novo |
 | stochastic fit | ajuste estocástico | novo; "ajuste" traduz fit |
 | load (time) | carga de dados | novo; tempo de leitura do caso |
 | provenance | proveniência | novo |
@@ -219,7 +218,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | seasonal stats | estatísticas sazonais | novo |
 | correlation | correlação | novo |
 | opening tree | árvore de aberturas | |
-| boundary policy | política de contorno | novo |
+| boundary policy | política de fronteira | novo; "contorno" fica para "condições de contorno" |
 | cuts loaded | cortes carregados | novo |
 | reconciliation | reconciliação | |
 | linearized | linearizada | novo |
@@ -227,8 +226,23 @@ Termos marcados como novos aguardam aprovação da cliente.
 | first-try / retried / failed | de primeira / repetidas / falhas | novo |
 | time split | divisão do tempo | novo |
 | scenario | cenário | |
-| deficit | déficit | novo |
 | barrier | barreira | novo; barreira de sincronização MPI |
+| allreduce / gather | `allreduce` / `gather` | operações MPI; ficam como identificadores, sem tradução |
+| sync | sincronização | novo |
+| wait | espera | novo |
+| mean / avg | média | novo |
+| converged | convergiu | novo |
+| lockstep | em sincronia | novo; "falha em todos os processos em sincronia" |
+| backend | backend | mantido; nome do backend de comunicação, como identificador |
+| priced (at) | precificada (em) | novo; data de precificação da política de fronteira |
+| copied / fanned out / dropped | copiados / replicados / descartados | novo |
+| peer (rank) | processo par | novo |
+| fingerprint | impressão digital (fingerprint) | novo |
+| selection | seleção | novo; seleção de cortes |
+| active / generated | ativos / gerados | novo; contagem de cortes |
+| completed / failed | concluídos / falhos | novo |
+| scaling (report) | escalonamento | novo |
+| artifacts | artefatos | novo |
 
 ### Convenções de mensagem
 
