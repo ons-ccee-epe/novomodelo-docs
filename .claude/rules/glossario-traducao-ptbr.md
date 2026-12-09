@@ -244,6 +244,24 @@ Termos marcados como novos aguardam aprovação da cliente.
 | completed / failed | concluídos / falhos | novo |
 | scaling (report) | escalonamento | novo |
 | artifacts | artefatos | novo |
+| LP avg (progress bar) | PL média | novo |
+| starting... | iniciando... | novo |
+| max | máx / máxima | novo; "máx" em rótulos curtos, "ordem máxima" na proveniência |
+| I/O error | erro de E/S | novo |
+| wire format | formato de transmissão | novo; formato das mensagens entre processos MPI |
+| report it at <URL> | relate o problema em <URL> | novo |
+| write (checkpoint, outputs) | gravação / gravar | novo |
+| panicked | entrou em pânico | novo |
+| signal handler | tratador de sinais | novo |
+| re-raise (a signal) | reemitir | novo |
+| root rank / non-root rank | processo raiz / processo não raiz | novo |
+| internal invariant violated | invariante interna violada | novo |
+| packing (allreduce) | empacotamento | novo |
+| drain thread | thread de drenagem | novo |
+| Power systems in Rust | Sistemas elétricos em Rust | novo; slogan do banner |
+| arch / build (`version`) | arquitetura / compilação | novo; rótulos de `version` |
+| Valid case | Caso válido | novo; resumo de `validate` |
+| filled from storage / defaulted to 0.0 | preenchidos a partir do armazenamento / definidos como 0.0 por padrão | novo |
 
 ### Convenções de mensagem
 
