@@ -56,7 +56,10 @@ consent.js ............. aviso de cookies, Consent Mode v2 e Google Tag
                          sem defer/async; a documentação em /docs/ usa o
                          mesmo arquivo (astro.config.mjs, opção head).
                          Os textos do aviso ficam em pt-BR e em inglês,
-                         escolhidos pelo <html lang> da página
+                         escolhidos pelo <html lang> da página. O aceite
+                         envia o evento nm_cookie_consent_accepted, que
+                         é acionador das tags no GTM: não o renomeie sem
+                         ajustar o contêiner
 privacidade.html ....... política de privacidade (link do aviso de cookies)
 privacy.html ........... a mesma política em inglês (rodapé da documentação
                          em inglês); mantenha as duas em sincronia

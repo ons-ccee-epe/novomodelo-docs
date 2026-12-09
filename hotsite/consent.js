@@ -107,9 +107,19 @@
     document.body.appendChild(notice);
   }
 
+  // Evento que o GTM usa como acionador do GA4 e do Hotjar: uma tag bloqueada pelo consentimento no
+  // carregamento não dispara sozinha depois do aceite, e quem aceita e sai da página ficaria fora das contas.
+  // No máximo uma vez por página (mesmo após Recusar e Aceitar de novo), para não contar a visualização em dobro.
+  var ACCEPTED_EVENT = 'nm_cookie_consent_accepted';
+  var pageTracked = choice === 'accepted';
+
   function choose(value) {
     saveChoice(value);
     applyChoice(value);
+    if (value === 'accepted' && !pageTracked) {
+      pageTracked = true;
+      window.dataLayer.push({ event: ACCEPTED_EVENT });
+    }
     var notice = document.getElementById('nm-cookies');
     if (notice) notice.remove();
   }
