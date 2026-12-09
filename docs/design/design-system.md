@@ -3,11 +3,10 @@
 The visual identity of the Novo Modelo hotsite, captured as a design system so
 the documentation site can adopt it.
 
-**Source of truth.** `hotsite/style.css` at `8e2b7af` ("update the hotsite to the
-designer's version 13", 2026-11-13). The hotsite served at
-`https://docs.modelossetoreletrico.org.br/` was compared byte for byte with
-`hotsite/index.html`, `hotsite/style.css` and `hotsite/main.js` on 2026-11-16 and
-is identical. When the designer ships a new version, update this document in the
+**Source of truth.** `hotsite/style.css`: the designer's version with the tests
+progress section (delivered 2026-12-08), with the local fixes its commit lists.
+`build:versions` copies `hotsite/` to the site root unchanged, leaving out only
+`README.txt`. When the designer ships a new version, update this document in the
 same PR.
 
 **Scope.** Sections 1 to 8 record what the hotsite defines today. Section 9 lists
@@ -72,7 +71,9 @@ token or drops it.
 | `rgba(20, 26, 28, .18/.32)` | `.btn--ghost-light` background | `--color-ghost-bg` |
 | `rgba(255, 255, 255, .06)` | Nav hover on graphite | `--color-hover-on-dark` |
 | `rgba(134, 183, 179, .08–.8)` | Accent tints: repo-card hover, focus halo, shadow-run bars | `--color-primary-a*` alphas |
-| `rgba(20, 30, 32, …)`, `rgba(0, 0, 0, .35/.5)` | Shadows | see §5.2 |
+| `#B5453E`, `#568BC2`, `#8A9598` | Tests progress status fills (`--st-rp`, `--st-an`, `--st-ca`, declared on `#andamento-testes`, with `--st-re` = `#B88A2E`) | section-local, keep |
+| `rgba(0, 0, 0, .25)` | Hatch of the cancelled status | section-local, keep |
+| `rgba(20, 30, 32, …)`, `rgba(0, 0, 0, .08/.2/.35/.5)` | Shadows | see §5.2 |
 
 ### 2.3 Contrast
 
@@ -106,6 +107,18 @@ components and graphics.
 | primary on surface | 2.23 | Below 3:1: as a focus ring or the only boundary of a control on white it fails 1.4.11; the hotsite switches the ring to `--color-accent` on light sections (§7) |
 | border-strong on surface | 1.64 | Decorative only; controls bordered with it rely on their label text |
 | border on surface | 1.31 | Decorative only |
+
+**Status cells** (tests progress map, badges): each fill takes the ink with the
+higher ratio, and every label passes 4.5:1.
+
+| Status | Fill | Ink | Ratio |
+| --- | --- | --- | --- |
+| Aprovado | `--color-accent` `#2F6C67` | white | 6.07 |
+| Aprovado com ressalvas | `#B88A2E` | `--color-on-primary` | 5.35 |
+| Reprovado | `#B5453E` | white | 5.40 |
+| Em andamento | `#568BC2` | `--color-on-primary` | 4.68 |
+| Não iniciado | `--color-border-strong` `#C3CCCC` | `--color-on-primary` | 10.23 |
+| Cancelado | `#8A9598` (hatched) | `--color-on-primary` | 5.45 |
 
 **Rules that follow**
 
@@ -248,7 +261,9 @@ buttons (`.btn--primary`, `.btn--outline`, `.btn--ghost-light`), `.pill`,
 and FAQ accordion, `.eyebrow` (13 px uppercase label with a 20 × 2 px accent
 dash), bullet lists with a 6 px accent dot, cards (`.ed-card` with a 32 × 3 px
 accent tab, `.pillar`, `.val-card`, `.path`), timeline, status strip, sticky
-graphite header with submenu, footer.
+graphite header with submenu, footer, and the tests progress dashboard
+(`.tests-kpi`, `.tests-bar`, `.tests-row`, `.tests-cell`, `.tests-table`,
+`.tests-badge`, `.tests-drawer`, `.tests-tip`).
 
 **In the docs** (`src/styles/components.css`, `src/styles/brand.css`, `src/components/entity/entity.css`), Starlight's pieces take these components' rules:
 

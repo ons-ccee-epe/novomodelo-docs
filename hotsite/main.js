@@ -3,7 +3,7 @@
    1. Utilitários          5. Timeline
    2. Menu mobile          6. Governança (tabs com setas)
    3. Submenu "Mais"       7. FAQ (busca, filtros, accordion, deep links)
-   4. Navegação ativa
+   4. Navegação ativa       8. Andamento dos testes
    ========================================================================== */
 (function () {
   'use strict';
@@ -79,7 +79,7 @@
   var sectionToNav = {
     'inicio': '#inicio', 'o-novo-modelo': '#o-novo-modelo', 'o-que-saber': '#o-novo-modelo',
     'implantacao': '#implantacao', 'governanca': '#governanca', 'validacao': '#governanca',
-    'curadoria': '#governanca', 'participe': '#participe', 'perguntas': null, 'contato': null
+    'andamento-testes': '#governanca', 'curadoria': '#governanca', 'participe': '#participe', 'perguntas': null, 'contato': null
   };
   if ('IntersectionObserver' in window && navLinks.length) {
     var setCurrent = function (href) {
@@ -451,4 +451,237 @@
   // Na carga inicial, aguarda o layout (fontes/imagem) e posiciona sem animação
   if (document.readyState === 'complete') openFromHash(true);
   else window.addEventListener('load', function () { openFromHash(true); });
+
+  /* 8. ANDAMENTO DOS TESTES ---------------------------------------------- */
+  // Dados no bloco <script type="application/json" id="testes-dados">.
+  // Filtros combináveis: status (chips/KPIs), tipo (linhas/select) e busca.
+  (function () {
+    var root = $('#andamento-testes');
+    var dataEl = $('#testes-dados');
+    if (!root || !dataEl) return;
+
+    var ST = [
+      { k: 'Aprovado', c: 'var(--st-ap)', g: '✓', dk: false, short: 'Aprovado' },
+      { k: 'Aprovado com ressalvas', c: 'var(--st-re)', g: '!', dk: true, short: 'Com ressalvas' },
+      { k: 'Reprovado', c: 'var(--st-rp)', g: '✕', dk: false, short: 'Reprovado' },
+      { k: 'Em andamento', c: 'var(--st-an)', g: '…', dk: true, short: 'Em andamento' },
+      { k: 'Não iniciado', c: 'var(--st-ni)', g: '○', dk: true, short: 'Não iniciado' },
+      { k: 'Cancelado', c: 'var(--st-ca)', g: '–', dk: true, short: 'Cancelado', hatch: true }
+    ];
+    var SM = {};
+    ST.forEach(function (s) { SM[s.k] = s; });
+    SM.Outro = { k: 'Outro', c: 'var(--color-muted-on-dark)', g: '?', dk: true, short: 'Outro' };
+
+    var state = { items: [], at: null, st: {}, tipo: '', q: '' };
+    var el = function (t, cls, txt) { var e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    var leaf = function () { return state.items.filter(function (i) { return !i.group; }); };
+    var counts = function (arr) { var c = {}; ST.forEach(function (s) { c[s.k] = 0; }); arr.forEach(function (i) { c[i.status] = (c[i.status] || 0) + 1; }); return c; };
+    var pct = function (n, t) { return t ? Math.round(n / t * 100) : 0; };
+    var stOn = function () { return Object.keys(state.st).filter(function (k) { return state.st[k]; }); };
+    var fmtDate = function (d) { return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+
+    function matches(i) {
+      var on = stOn();
+      if (on.length && !state.st[i.status]) return false;
+      if (state.tipo && i.tipo !== state.tipo) return false;
+      if (state.q && normalize(i.label + ' ' + i.id + ' ' + i.desc + ' ' + i.tipo).indexOf(normalize(state.q)) < 0) return false;
+      return true;
+    }
+    function badge(s) {
+      var m = SM[s] || SM.Outro, b = el('span', 'tests-badge'), i = el('span', 'tests-ico' + (m.dk ? ' dk' : ''), m.g);
+      i.style.background = m.c; if (m.hatch) i.classList.add('tests-hatch');
+      b.appendChild(i); b.appendChild(document.createTextNode(m.short)); return b;
+    }
+
+    /* Tooltip */
+    var tipEl = $('#testes-tip');
+    function tip(nodes, ev) {
+      if (!nodes) { tipEl.style.display = 'none'; return; }
+      tipEl.textContent = ''; nodes.forEach(function (p) { tipEl.appendChild(p); });
+      tipEl.style.display = 'block';
+      var x = ev.clientX + 14, y = ev.clientY + 14, w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+      if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+      if (y + h > window.innerHeight - 8) y = ev.clientY - h - 14;
+      tipEl.style.left = Math.max(8, x) + 'px'; tipEl.style.top = Math.max(8, y) + 'px';
+    }
+    var tipNodes = function (title, line) { return [el('b', null, title), el('div', null, line)]; };
+    var hover = function (node, title, line) {
+      node.addEventListener('mousemove', function (e) { e.stopPropagation(); tip(tipNodes(title, line), e); });
+      node.addEventListener('mouseleave', function () { tip(null); });
+    };
+
+    /* Resumo (KPIs) */
+    function renderKpis() {
+      var L = leaf(), c = counts(L), T = L.length, done = c['Aprovado'] + c['Aprovado com ressalvas'];
+      var defs = [
+        { l: 'Total de testes', v: T, s: state.items.length - T ? 'sem contar ' + (state.items.length - T) + ' teste-mãe' : '', f: null },
+        { l: 'Concluídos', v: pct(done, T) + '%', s: done + ' de ' + T + ' aprovados ou com ressalvas', f: ['Aprovado', 'Aprovado com ressalvas'] },
+        { l: 'Aprovados', v: c['Aprovado'], s: pct(c['Aprovado'], T) + '% do total', f: ['Aprovado'], col: 'var(--st-ap)' },
+        { l: 'Aprovados com ressalvas', v: c['Aprovado com ressalvas'], s: pct(c['Aprovado com ressalvas'], T) + '% do total', f: ['Aprovado com ressalvas'], col: 'var(--st-re)' },
+        { l: 'Reprovados', v: c['Reprovado'], s: pct(c['Reprovado'], T) + '% do total', f: ['Reprovado'], col: 'var(--st-rp)' },
+        { l: 'Em andamento', v: c['Em andamento'], s: pct(c['Em andamento'], T) + '% do total', f: ['Em andamento'], col: 'var(--st-an)' },
+        { l: 'Não iniciados', v: c['Não iniciado'], s: pct(c['Não iniciado'], T) + '% do total', f: ['Não iniciado'], col: 'var(--st-ni)' }
+      ];
+      var list = $('#testes-kpis'); list.textContent = '';
+      var on = stOn();
+      defs.forEach(function (d) {
+        var li = el('li'), b = el('button', 'tests-kpi'); b.type = 'button';
+        var l = el('span', 'tests-kpi-l');
+        if (d.col) { var dt = el('span', 'tests-dot'); dt.style.background = d.col; l.appendChild(dt); }
+        l.appendChild(document.createTextNode(d.l));
+        b.appendChild(l); b.appendChild(el('span', 'tests-kpi-v', String(d.v))); b.appendChild(el('span', 'tests-kpi-s', d.s));
+        var active = d.f ? (on.length === d.f.length && d.f.every(function (k) { return state.st[k]; })) : (!on.length && !state.tipo && !state.q);
+        b.setAttribute('aria-pressed', String(active));
+        b.addEventListener('click', function () {
+          state.st = {};
+          if (d.f) d.f.forEach(function (k) { state.st[k] = true; });
+          else { state.tipo = ''; state.q = ''; $('#testes-busca').value = ''; }
+          renderAll();
+        });
+        li.appendChild(b); list.appendChild(li);
+      });
+    }
+
+    /* Barra e legenda */
+    function renderBar() {
+      var L = leaf(), c = counts(L), T = L.length, bar = $('#testes-bar'), lg = $('#testes-legend');
+      bar.textContent = ''; lg.textContent = '';
+      ST.forEach(function (s) {
+        var n = c[s.k] || 0;
+        if (n) {
+          var i = el('i'); i.style.flex = String(n); i.style.background = s.c;
+          if (s.hatch) i.classList.add('tests-hatch');
+          if (stOn().length && !state.st[s.k]) i.classList.add('is-dim');
+          hover(i, s.short, n + ' testes · ' + pct(n, T) + '%');
+          bar.appendChild(i);
+        }
+        var ch = el('button', 'chip'); ch.type = 'button'; ch.setAttribute('aria-pressed', String(!!state.st[s.k]));
+        var dt = el('span', 'tests-dot'); dt.style.background = s.c; if (s.hatch) dt.classList.add('tests-hatch');
+        ch.appendChild(dt); ch.appendChild(document.createTextNode(s.short)); ch.appendChild(el('span', 'chip-count', String(n)));
+        ch.addEventListener('click', function () { state.st[s.k] = !state.st[s.k]; renderAll(); });
+        lg.appendChild(ch);
+      });
+    }
+
+    /* Por tipo */
+    function tipos() {
+      var L = leaf(), o = [];
+      L.forEach(function (i) { if (o.indexOf(i.tipo) < 0) o.push(i.tipo); });
+      var n = function (t) { return L.filter(function (i) { return i.tipo === t; }).length; };
+      return o.sort(function (a, b) { return n(b) - n(a); });
+    }
+    function renderTypes() {
+      var box = $('#testes-tipos'); box.textContent = '';
+      var L = leaf(), max = 0, ts = tipos();
+      ts.forEach(function (t) { max = Math.max(max, L.filter(function (i) { return i.tipo === t; }).length); });
+      ts.forEach(function (t) {
+        var arr = L.filter(function (i) { return i.tipo === t; }), c = counts(arr);
+        var r = el('button', 'tests-row'); r.type = 'button'; r.setAttribute('aria-pressed', String(state.tipo === t));
+        r.appendChild(el('span', 'tests-row-l', t));
+        var s = el('span', 'tests-stk'); s.style.width = (arr.length / max * 100) + '%';
+        ST.forEach(function (st) {
+          var n = c[st.k]; if (!n) return;
+          var i = el('i'); i.style.flex = String(n); i.style.background = st.c; if (st.hatch) i.classList.add('tests-hatch');
+          if (stOn().length && !state.st[st.k]) i.classList.add('is-dim');
+          hover(i, t, st.short + ': ' + n + ' de ' + arr.length);
+          s.appendChild(i);
+        });
+        var w = el('span'); w.appendChild(s); r.appendChild(w); r.appendChild(el('span', 'tests-row-t', String(arr.length)));
+        r.addEventListener('click', function () { state.tipo = state.tipo === t ? '' : t; renderAll(); });
+        box.appendChild(r);
+      });
+    }
+
+    /* Mapa */
+    function renderMap() {
+      var box = $('#testes-mapa'); box.textContent = '';
+      tipos().forEach(function (t) {
+        var arr = state.items.filter(function (i) { return i.tipo === t; });
+        var n = arr.filter(function (i) { return !i.group; }).length;
+        var g = el('div', 'tests-map-g'), gt = el('p', 'tests-map-t', t); gt.appendChild(el('span', null, n + ' testes')); g.appendChild(gt);
+        var cs = el('div', 'tests-cells');
+        arr.forEach(function (i) {
+          var m = SM[i.status] || SM.Outro, b = el('button', 'tests-cell' + (i.group ? ' tests-cell--grp' : '') + (m.dk ? ' tests-cell--dark' : ''), i.label);
+          b.type = 'button';
+          if (!i.group) { b.style.background = m.c; if (m.hatch) b.classList.add('tests-hatch'); }
+          if (!matches(i) || (i.group && stOn().length)) b.classList.add('is-dim');
+          b.setAttribute('aria-label', 'Teste ' + i.label + ': ' + (i.group ? 'teste-mãe' : m.short));
+          hover(b, 'Teste ' + i.label + ' · ' + (i.group ? 'teste-mãe (não contado)' : m.short), i.desc.split('\n')[0].slice(0, 140));
+          b.addEventListener('click', function () { openDrawer(i); });
+          cs.appendChild(b);
+        });
+        g.appendChild(cs); box.appendChild(g);
+      });
+    }
+
+    /* Tabela */
+    function renderTable() {
+      var tb = $('#testes-tbody'); tb.textContent = ''; var n = 0;
+      state.items.forEach(function (i) {
+        if (!matches(i)) return;
+        if (i.group && stOn().length) return;
+        n++;
+        var tr = el('tr', 'r'); tr.tabIndex = 0;
+        tr.appendChild(el('td', 'n', i.label)); tr.appendChild(el('td', 't', i.tipo));
+        var d = el('td', 'd'), ls = i.desc.split('\n').filter(function (x) { return x.trim(); });
+        d.appendChild(el('div', 'h', ls[0] || ''));
+        if (ls.length > 1) d.appendChild(el('div', 'more', '+ ' + (ls.length - 1) + ' itens na descrição'));
+        tr.appendChild(d);
+        var s = el('td'); s.appendChild(i.group ? el('span', 'more', 'teste-mãe') : badge(i.status)); tr.appendChild(s);
+        var open = function () { openDrawer(i); };
+        tr.addEventListener('click', open);
+        tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+        tb.appendChild(tr);
+      });
+      $('#testes-empty').hidden = n > 0;
+      $('#testes-count').textContent = n + ' de ' + state.items.length + ' linhas';
+    }
+
+    /* Painel lateral */
+    var drawer = $('#testes-drawer'), lastFocus = null;
+    function openDrawer(i) {
+      lastFocus = document.activeElement;
+      drawer.textContent = '';
+      var x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Fechar'); x.addEventListener('click', closeDrawer); drawer.appendChild(x);
+      drawer.appendChild(i.group ? el('span', 'more', 'Teste-mãe') : badge(i.status));
+      drawer.appendChild(el('h3', null, 'Teste ' + i.label)); drawer.appendChild(el('p', 'sub', i.tipo));
+      drawer.appendChild(el('p', 'k', 'Descrição')); drawer.appendChild(el('pre', null, i.desc));
+      drawer.classList.add('is-open'); drawer.setAttribute('aria-hidden', 'false'); drawer.tabIndex = -1; drawer.focus({ preventScroll: true }); tip(null);
+    }
+    function closeDrawer() {
+      if (!drawer.classList.contains('is-open')) return;
+      drawer.classList.remove('is-open'); drawer.setAttribute('aria-hidden', 'true');
+      if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+    document.addEventListener('click', function (e) {
+      if (drawer.classList.contains('is-open') && !drawer.contains(e.target) && !e.target.closest('.tests-cell, .tests-table tr.r')) closeDrawer();
+    });
+
+    function renderAll() {
+      renderKpis(); renderBar(); renderTypes(); renderMap(); renderTable();
+      var sel = $('#testes-tipo'), cur = state.tipo; sel.textContent = '';
+      var o = el('option', null, 'Todos os tipos'); o.value = ''; sel.appendChild(o);
+      tipos().forEach(function (t) { var op = el('option', null, t); op.value = t; sel.appendChild(op); });
+      sel.value = cur;
+    }
+    $('#testes-busca').addEventListener('input', function () { state.q = this.value.trim(); renderAll(); });
+    $('#testes-tipo').addEventListener('change', function () { state.tipo = this.value; renderAll(); });
+    $('#testes-limpar').addEventListener('click', function () { state.st = {}; state.tipo = ''; state.q = ''; $('#testes-busca').value = ''; renderAll(); });
+
+    var STATUS_OK = {}; ST.forEach(function (s) { STATUS_OK[s.k] = true; });
+    try {
+      var j = JSON.parse(dataEl.textContent);
+      state.items = (j.testes || []).map(function (i) {
+        return { id: String(i.id || ''), label: String(i.label || i.id || ''), tipo: String(i.tipo || ''),
+          status: STATUS_OK[i.status] ? i.status : 'Outro', desc: String(i.desc || ''), sub: !!i.sub, group: !!i.group };
+      });
+      state.at = j.gerado_em ? new Date(j.gerado_em) : null;
+      $('#testes-src').textContent = state.at ? 'Dados atualizados em ' + fmtDate(state.at) + '.' : '';
+    } catch (e) {
+      $('#testes-src').textContent = 'Não foi possível ler os dados dos testes.';
+      return;
+    }
+    renderAll();
+  })();
 })();
