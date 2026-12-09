@@ -10,7 +10,8 @@ Objetivo: texto técnico natural em português do Brasil, com a terminologia do 
 
 ## Regras de forma (obrigatórias)
 
-1. NÃO alterar: fórmulas LaTeX (`$...$`, `$$...$$`) — copie exatamente; blocos de código, comandos, chaves JSON/TOML/YAML, nomes de campos/colunas, flags de CLI, nomes de arquivos e caminhos (ex.: `hydros.json`, `training/convergence.parquet`), identificadores em `código`, nomes de tipos/enums, URLs, sintaxe MDX/JSX (`<Tabs>`, `<TabItem label="...">` → traduza apenas o valor de `label`), `import`s (copie como estão), atributos `id`, mensagens literais emitidas pelo programa (texto que o software imprime) e títulos de obras na bibliografia. Nada dentro de código inline é traduzido, nem mesmo placeholders (ex.: `@name`, `(plant, stage)`).
+1. NÃO alterar: fórmulas LaTeX (`$...$`, `$$...$$`) — copie exatamente; blocos de código, comandos, chaves JSON/TOML/YAML, nomes de campos/colunas, flags de CLI, nomes de arquivos e caminhos (ex.: `hydros.json`, `training/convergence.parquet`), identificadores em `código`, nomes de tipos/enums, URLs, sintaxe MDX/JSX (`<Tabs>`, `<TabItem label="...">` → traduza apenas o valor de `label`), `import`s (copie como estão), atributos `id` e títulos de obras na bibliografia. Nada dentro de código inline é traduzido, nem mesmo placeholders (ex.: `@name`, `(plant, stage)`). A saída do terminal segue a regra 1a.
+1a. Saída do terminal: páginas em português citam o texto exato do binário compilado com `--features pt-br`; páginas em inglês citam o binário padrão (inglês). Identificadores dentro da saída citada ficam como impressos (comandos, flags, caminhos, chaves JSON, IDs de regra, tipos entre colchetes como `[SchemaViolation]`, rótulos de contadores, valores de `termination_reason`). Transição: enquanto o binário em português não traduzir os diagnósticos de validação e o `--help`, as citações em inglês já existentes em páginas em português permanecem como estão e são recapturadas de uma só vez quando ele traduzir ambos.
 2. Traduzir: texto corrido, títulos/cabeçalhos, tabelas (exceto células que são identificadores/código), `title` e `description` do frontmatter (mantenha as demais chaves do frontmatter, e não traduza valores de `slug`, `template` etc.), textos de admonitions (`:::note[Título]` → traduza o título), textos alternativos, comentários dentro de blocos de código (`# ...`, `// ...`) e rótulos de diagramas D2 (apenas os textos exibidos; mantenha sintaxe, setas, `shape`, `style`, classes e chaves de nó — se a chave do nó for o próprio texto exibido, adicione um rótulo: `forward: "simulação forward"` e mantenha todas as referências ao nó coerentes no bloco).
 3. Links: traduza apenas o texto do link. O destino aponta para a página em português, que o site serve sem prefixo de idioma: tire o `/en` do destino em inglês (ex.: `(/en/math/cut-management)` → `(/math/cut-management)`), e a âncora é o id do título traduzido, escrito **sem acentos, til ou cedilha**: o site gera os ids assim (`scripts/rehype-ascii-heading-ids.mjs`). Ex.: o título "Recusas da biblioteca histórica" tem a âncora `#recusas-da-biblioteca-historica`. O `npm run check:links` acusa uma âncora que não existe. Links externos e `/schemas/` ficam como no original.
 4. Unidades: use vírgula decimal apenas no texto corrido em português quando não for código nem fórmula (ex.: "0,5 hm³"); não altere números dentro de código/fórmulas/tabelas de configuração. Mantenha MW, MWh, hm³, m³/s, R$.
@@ -166,3 +167,74 @@ Objetivo: texto técnico natural em português do Brasil, com a terminologia do 
 Mantenha siglas consagradas: ONS, CCEE, EPE, CEPEL, SIN, ANEEL, CMO, PLD, CVU, UHE, UTE, REE, EARM, ENA, FPHA, CVaR, MPI, HPC.
 
 Página de glossário (`reference/glossary.md`): as tabelas têm colunas "English | Portuguese | Definition". Na versão PT renomeie para "Inglês | Português | Definição", mantenha a coluna em inglês (é útil), atualize a coluna "Português" conforme este guia quando houver conflito (ex.: forward pass → simulação forward; trial point → estados visitados), preencha "-" com o termo deste guia quando houver, e traduza as definições. Os termos do índice alfabético devem continuar em inglês (são as entradas da coluna English).
+
+## Mensagens do terminal
+
+As mensagens do terminal seguem esta seção, não as regras de forma das páginas; o catálogo está em `crates/novomodelo-cli/src/i18n/pt_br.rs`, no repositório novomodelo.
+
+Termos marcados como novos aguardam aprovação da cliente.
+
+### Vocabulário
+
+| Inglês | Português | Observação |
+|---|---|---|
+| `error:` | `erro:` | rótulo de diagnóstico |
+| `warning:` | `aviso:` | rótulo de diagnóstico |
+| `->` | `->` mantido | seta das dicas |
+| rank | processo | processo MPI; "rank 0" vira "processo 0" |
+| rayon thread(s) | thread(s) | "rayon" mantido como nome da biblioteca |
+| training | treinamento | |
+| simulation | simulação | |
+| iteration | iteração | abreviada "iter" no inglês; "iter" na linha de progresso |
+| forward / backward | forward / backward | mantidos, sem itálico |
+| lower bound / upper bound | limite inferior / limite superior | no resumo; a linha "limite inferior (ZINF) / limite superior (ZSUP)" do glossário de referência já permite as siglas |
+| `ZINF` / `ZSUP` | `ZINF` / `ZSUP` | na linha de progresso a abreviatura é obrigatória |
+| gap | gap | mantido; ver "gap de otimalidade" |
+| LP solves | resoluções de PL | |
+| cut(s) | corte(s) | |
+| opening | abertura | |
+| stage | estágio | |
+| hydro | usina hidrelétrica / UHE | UHE em contagens e rótulos curtos |
+| policy | política | |
+| checkpoint | checkpoint | mantido |
+| warm-start | partida a quente (warm-start) | |
+| resume | retomada | |
+| infeasible | inviável | novo |
+| template | modelo de caso | novo |
+| output directory | diretório de saída | |
+| setup | preparação | novo |
+| broadcast | difusão (broadcast) | novo |
+| graceful stop | parada controlada | novo |
+| validation | validação | |
+| schema | esquema | |
+| elapsed / ETA | decorrido / ETA | novo |
+| execution | execução | novo |
+| layout | distribuição | novo; disposição de processos e threads |
+| production | produção | novo; modelo de produção das usinas |
+| evaporation | evaporação | novo |
+| stochastic fit | ajuste estocástico | novo; "ajuste" traduz fit |
+| load (time) | carga de dados | novo; tempo de leitura do caso |
+| provenance | proveniência | novo |
+| estimation path | caminho de estimação | novo |
+| seasonal stats | estatísticas sazonais | novo |
+| correlation | correlação | novo |
+| opening tree | árvore de aberturas | |
+| boundary policy | política de contorno | novo |
+| cuts loaded | cortes carregados | novo |
+| reconciliation | reconciliação | |
+| linearized | linearizada | novo |
+| planes | planos | novo; planos da FPHA |
+| first-try / retried / failed | de primeira / repetidas / falhas | novo |
+| time split | divisão do tempo | novo |
+| scenario | cenário | |
+| deficit | déficit | novo |
+| barrier | barreira | novo; barreira de sincronização MPI |
+
+### Convenções de mensagem
+
+- (i) Rótulos em minúsculas com dois-pontos, com a mesma pontuação do inglês.
+- (ii) Contagens chegam cruas e o português flexiona número e gênero.
+- (iii) Separador decimal `.` e o mesmo formato científico do inglês; difere de propósito da regra 4.
+- (iv) Nunca traduzidos: comandos, flags, caminhos, chaves JSON, IDs de regra, tipos entre colchetes, rótulos de contadores, nomes de solver, níveis de thread MPI, datas ISO, unidades (`ms`, `s`, `%`), a URL de issues, valores de `termination_reason` e de proveniência, texto embutido de solver e serde.
+- (v) Acentos completos em UTF-8 pré-composto.
+- (vi) Voz presente e impessoal; imperativo nas dicas.
