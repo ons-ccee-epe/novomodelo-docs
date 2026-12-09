@@ -200,7 +200,8 @@ Termos marcados como novos aguardam aprovação da cliente.
 | warm-start | partida a quente (warm-start) | |
 | resume | retomada | |
 | infeasible | inviável | novo |
-| template | modelo de caso | novo |
+| template | modelo de caso | novo; templates do `init` |
+| LP template (set) | (conjunto de) modelos de PL | novo; "conjunto de modelos de PL dos estágios", distinto de "modelo de caso" |
 | output directory | diretório de saída | |
 | setup | preparação | novo |
 | broadcast | difusão (broadcast) | novo |
@@ -239,7 +240,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | peer (rank) | processo par | novo |
 | fingerprint | impressão digital (fingerprint) | novo |
 | selection | seleção | novo; seleção de cortes |
-| active / generated | ativos / gerados | novo; contagem de cortes |
+| active / generated | ativos / gerados; ativas / geradas | novo; concorda com o substantivo: "cortes ativos", "linhas da política: 480 ativas / 1200 geradas" |
 | completed / failed | concluídos / falhos | novo |
 | scaling (report) | escalonamento | novo |
 | artifacts | artefatos | novo |
