@@ -338,6 +338,34 @@ test("prefixes a refresh target that follows other meta tags and leaves those al
   );
 });
 
+test("leaves a link to a site-root path unprefixed, with or without query and fragment", () => {
+  const siteRoot = new Set(["/consent.js", "/privacidade.html"]);
+  const html =
+    '<script src="/consent.js"></script><a href="/privacidade.html#cookies">p</a>' +
+    '<a href="/privacidade.html?x=1">q</a><a href="/math/x/">m</a><a href="/consent.js.map">s</a>';
+  assert.equal(
+    prefixRootRelative(html, BASE, siteRoot),
+    '<script src="/consent.js"></script><a href="/privacidade.html#cookies">p</a>' +
+      '<a href="/privacidade.html?x=1">q</a><a href="/v0.16/math/x/">m</a><a href="/v0.16/consent.js.map">s</a>',
+  );
+});
+
+test("prefixSnapshotTree passes the site-root paths down and does not count them", () => {
+  withTmpDir((dir) => {
+    writeTree(dir, {
+      "a/index.html": '<script src="/consent.js"></script><a href="/x/">x</a>',
+    });
+    assert.deepEqual(prefixSnapshotTree(dir, BASE, new Set(["/consent.js"])), {
+      files: 1,
+      rewritten: 1,
+    });
+    assert.equal(
+      readFileSync(join(dir, "a/index.html"), "utf8"),
+      '<script src="/consent.js"></script><a href="/v0.16/x/">x</a>',
+    );
+  });
+});
+
 test("base / leaves a redirect stub untouched", () => {
   assert.equal(prefixRootRelative(STUB, "/"), STUB);
 });

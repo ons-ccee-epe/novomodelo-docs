@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   assembleLanding,
+  hotsiteRootPaths,
   legacyRedirects,
   localeRedirects,
   redirectStubHtml,
@@ -201,5 +202,18 @@ test("assembleLanding refuses a redirect stub that would overwrite a root file",
         publicDir: tree({}),
       }),
     /assets\/index\.html/,
+  );
+});
+
+test("hotsiteRootPaths lists the hotsite's top-level files as root paths, without README.txt or folders", () => {
+  const hotsite = tree({
+    "index.html": "hotsite",
+    "consent.js": "js",
+    "README.txt": "maintainer notes",
+    "assets/images/hero.jpg": "jpg",
+  });
+  assert.deepEqual(
+    [...hotsiteRootPaths(hotsite)].sort(),
+    ["/consent.js", "/index.html"],
   );
 });

@@ -27,7 +27,8 @@
 //
 // Each copied build then has its author-written root-relative href/src links
 // (e.g. a markdown [x](/math/x)) prefixed with its `base`, since astro emits
-// those verbatim.
+// those verbatim, except a link to one of the hotsite's top-level files
+// (such as /consent.js), which is served at the site root.
 //
 // After every version is in place, assembleLanding (scripts/landing-assembly.mjs)
 // fills the dist/ root: the hotsite from hotsite/, the docs 404 page, the files
@@ -48,7 +49,10 @@ import {
   prefixSnapshotTree,
   writeSnapshotVersions,
 } from "./scripts/version-snapshot.mjs";
-import { assembleLanding } from "./scripts/landing-assembly.mjs";
+import {
+  assembleLanding,
+  hotsiteRootPaths,
+} from "./scripts/landing-assembly.mjs";
 
 const versionsText = readFileSync(
   new URL("./versions.json", import.meta.url),
@@ -56,6 +60,7 @@ const versionsText = readFileSync(
 );
 const cfg = JSON.parse(versionsText);
 const builds = [cfg.latest, ...cfg.versions];
+const siteRoot = hotsiteRootPaths("hotsite");
 
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist", { recursive: true });
@@ -137,7 +142,7 @@ for (const v of builds) {
         "public/THIRD-PARTY-NOTICES.txt",
         `${dest}/THIRD-PARTY-NOTICES.txt`,
       );
-      const { files, rewritten } = prefixSnapshotTree(dest, base);
+      const { files, rewritten } = prefixSnapshotTree(dest, base, siteRoot);
       console.log(
         `build:versions: prefixed ${rewritten} root-relative link(s) across ${files} HTML file(s) under ${dest}`,
       );

@@ -130,6 +130,16 @@ function writeStubs(dist, root, label, redirects) {
   }
 }
 
+// The root-relative paths of the hotsite's top-level files ("/consent.js"),
+// which a docs page links at the site root rather than under its base.
+export function hotsiteRootPaths(hotsiteDir) {
+  return new Set(
+    readdirSync(hotsiteDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && !HOTSITE_EXCLUDE.has(entry.name))
+      .map((entry) => `/${entry.name}`),
+  );
+}
+
 function copyEntries(fromDir, dist, exclude, label) {
   for (const name of readdirSync(fromDir)) {
     if (exclude.has(name)) continue;

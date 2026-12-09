@@ -22,7 +22,9 @@
 // *.html file of the copied snapshot. Other attributes are untouched: the
 // picker's <option value="/"> stays pointed at latest, as does the content of
 // any meta that is not a refresh. A stub's <title>, <code> text and canonical
-// <link> keep the latest path.
+// <link> keep the latest path. A path in `siteRoot` (the hotsite's top-level
+// files, served at the site root above every docs base, such as
+// /consent.js) is left unprefixed too.
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,12 +50,15 @@ export function writeSnapshotVersions(worktreeDir, versionsText) {
   return target;
 }
 
-function prefixLinks(html, base) {
+function prefixLinks(html, base, siteRoot) {
   // Base "/" gives an empty prefix: every value already starts with "/".
   const prefix = base.endsWith("/") ? base.slice(0, -1) : base;
   let rewritten = 0;
   const prefixValue = (value) => {
     if (value.startsWith(prefix) && BASE_END.test(value.slice(prefix.length))) {
+      return value;
+    }
+    if (siteRoot.has(value.split(/[?#]/, 1)[0])) {
       return value;
     }
     rewritten++;
@@ -74,22 +79,22 @@ function prefixLinks(html, base) {
   return { html: prefixed, rewritten };
 }
 
-export function prefixRootRelative(html, base) {
-  return prefixLinks(html, base).html;
+export function prefixRootRelative(html, base, siteRoot = new Set()) {
+  return prefixLinks(html, base, siteRoot).html;
 }
 
-export function prefixSnapshotTree(dir, base) {
+export function prefixSnapshotTree(dir, base, siteRoot = new Set()) {
   let files = 0;
   let rewritten = 0;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      const inner = prefixSnapshotTree(path, base);
+      const inner = prefixSnapshotTree(path, base, siteRoot);
       files += inner.files;
       rewritten += inner.rewritten;
     } else if (entry.name.endsWith(".html")) {
       files++;
-      const result = prefixLinks(readFileSync(path, "utf8"), base);
+      const result = prefixLinks(readFileSync(path, "utf8"), base, siteRoot);
       if (result.rewritten > 0) {
         writeFileSync(path, result.html);
         rewritten += result.rewritten;
