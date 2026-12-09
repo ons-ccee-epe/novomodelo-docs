@@ -34,7 +34,7 @@ reads Novomodelo's output parquet files directly.)
 
 A novomodelo-bridge release `X.Y.Z` targets novomodelo `X.Y.Z`: the converted case
 follows that release's input contract. The bridge records its minimum novomodelo
-version (`0.23.1`) in the conversion manifest and uses it to decide whether the
+version (`0.23.2`) in the conversion manifest and uses it to decide whether the
 installed `novomodelo-python` can run `convert --validate`.
 The [Dependencies](#dependencies) section lists the pin that tracks that
 minimum. If the
@@ -123,7 +123,7 @@ found before the failure next to the error, in the conversion notes and in
 the `--json` `diagnostics`.
 
 For the complete flag reference for every command, see the
-[novomodelo-bridge CLI reference](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/cli.md).
+[novomodelo-bridge CLI reference](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/cli.md).
 
 ### Converting a DECOMP Deck
 
@@ -139,6 +139,26 @@ skipped under `--dry-run`, and is skipped — with an informational note, not
 an error — when the deck declares no cut files. Pass **`--no-fcf`** to skip
 the boundary-FCF import for a quicker conversion with no terminal FCF.
 
+The import reads the layout of the cuts from `cortesh.dat` and the boundary
+stage's cuts from the cut file the deck's `FC NEWCUT` record names (without the
+record, a `cortes-*` file of the deck is taken before a `cortes.dat`). It reads
+every cut of the boundary stage, however long that stage's chain of cuts and
+whatever the size of the file, and reads only that stage's records, so its
+memory follows the stage's number of cuts, not the size of the file.
+
+The import reads the cut files before its one-iteration pass, and a cut file it
+cannot read stops `convert decomp` with exit `1` and an error that names the
+file and the field. A cut file whose size is not a whole number of the records
+`cortesh.dat` declares, as a file cut short inside a record is
+(`tamanho_registro_individualizado`), and a chain of cuts that points outside
+the file's records or runs back on itself (`cut record pointer`) stop it with
+the error `source-field-parse`; so do a `cortesh.dat` that gives one
+`codigo_usina` to two plants (`codigo_usina`) and one that declares records too
+short for its plants, submarkets, load blocks and GNL lags
+(`tamanho_registro_individualizado`). A `cortesh.dat` whose PAR(p) order
+(`ordem_maxima_parp`) is not 12 stops it with the error `source-unsupported`:
+the conversion converts boundary cuts with 12 inflow lags per plant only.
+
 :::caution
 An imported boundary loads only under a novomodelo whose version equals that of the
 `novomodelo-python` that converted the deck, patch included (`pip show novomodelo-python`
@@ -148,8 +168,11 @@ version that wrote it, and a boundary of another checkpoint `format_version` is
 refused at read by the format check.
 To run the case under another novomodelo release, install the novomodelo-bridge release
 paired with that novomodelo release, which pins its `novomodelo-python`, and convert the
-deck again. The novomodelo-bridge DECOMP guide covers
-[running a case with an imported boundary](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp.md#running-a-case-with-an-imported-boundary).
+deck again. Each novomodelo-bridge release pins the `novomodelo-python` of its own
+novomodelo release, so novomodelo 0.23.2 refuses a boundary another bridge release
+converted: convert the deck again with novomodelo-bridge 0.23.2. The novomodelo-bridge
+DECOMP guide covers
+[running a case with an imported boundary](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/decomp.md#running-a-case-with-an-imported-boundary).
 :::
 
 ### What Gets Converted
@@ -172,9 +195,9 @@ file, record, and column feeds which output field, and what transformation
 is applied -- see the bridge's own generated data maps. They are produced by
 `scripts/gen-lineage-docs.py`, verified by tests against a real conversion,
 marked "Do not edit by hand," and written in Portuguese:
-[`newave-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/newave-data-map.md)
+[`newave-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/newave-data-map.md)
 and
-[`decomp-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp-data-map.md).
+[`decomp-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/decomp-data-map.md).
 
 ### Output Directory Structure
 
@@ -377,7 +400,7 @@ another directory. It is informational: a difference between the runs never
 changes the exit code. It exits `1` when an output directory is not found or
 lacks its hydro or bus list, and `2` when a directory is not a Novomodelo
 output or one of its files cannot be read. The
-[comparison guide](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/compare-novomodelo.md)
+[comparison guide](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/compare-novomodelo.md)
 covers the alignment, the verdict and the files written.
 
 ---
@@ -509,7 +532,11 @@ the spillage and diversion bounds, and every bound of a run without that file,
 come from the case files. The Plant Explorer also plots each plant's total
 inflow, which the dashboard derives from the run's flows, its realized
 withdrawal, its diverted and pumped flows, and its evaporation, minimum
-turbined-flow and minimum-outflow violations. The Energy Balance tab sums all
+turbined-flow and minimum-outflow violations. Each of these series but the total
+inflow is, at each stage and scenario, the block-hours mean over the blocks that
+hold a value, and its percentiles span the scenarios that hold one: a stage with
+no value in any scenario is a gap in the chart, not a zero, and a series with no
+value at any stage is left out of the plant's charts. The Energy Balance tab sums all
 of these but the total inflow for the SIN and for each submarket.
 
 ### Exporting a DESSEM Cost Function
@@ -650,7 +677,7 @@ applies. The warnings carry `tailrace-*` codes in the `--json` output of
 `check decomp` and `convert decomp`.
 
 For the full list of conversion rules, see the novomodelo-bridge
-[NEWAVE track guide](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/newave.md).
+[NEWAVE track guide](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/newave.md).
 
 ### Study Settings
 
@@ -792,7 +819,7 @@ the constraint the submarket's other plants could serve it.
 
 `convert decomp` translates each LIBS restriction term by term into Novomodelo
 terms and ids, as the DECOMP guide's
-[Electrical constraints](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp.md#electrical-constraints)
+[Electrical constraints](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/decomp.md#electrical-constraints)
 section lists. The load becomes `bus_load_value`, the available power
 `hydro_availability`, a GNL plant's `ger_usit` its `thermal_generation`, and a
 `se` an `if`. An alias, an expression, a `peq_<name>_<subsystem>` series and
@@ -873,11 +900,11 @@ with the date sentinel `-2147483648`, and the `arrival_start_date` and
 
 ## Dependencies
 
-novomodelo-bridge 0.23.1 installs its runtime dependencies with the package. Four
+novomodelo-bridge 0.23.2 installs its runtime dependencies with the package. Four
 pins matter:
 
-- `novomodelo-python==0.23.1`: the pinned version is the bridge's `MIN_NOVOMODELO_VERSION`
-  (`0.23.1`), and a packaging test keeps the pin and that constant in lockstep.
+- `novomodelo-python==0.23.2`: the pinned version is the bridge's `MIN_NOVOMODELO_VERSION`
+  (`0.23.2`), and a packaging test keeps the pin and that constant in lockstep.
 - `inewave>=1.18.0`: the NEWAVE file reader, which reads `micropenalidades.dat`
   and the `dger.dat` line `SAZ. GTMIN E GTMAX`.
 - `idecomp>=1.21.0`: the DECOMP file reader, which reads the `dadger.rvN` fields

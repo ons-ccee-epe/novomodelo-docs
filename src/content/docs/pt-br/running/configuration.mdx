@@ -1059,6 +1059,15 @@ terminal** do estudo atual (o `end_date` do último estágio não negativo) — 
 parâmetro de índice de estágio. `strict` rege uma origem que precifica _mais_ do que este estudo
 modela.
 
+A carga precisa apenas do `manifest.bin` da execução de origem e do arquivo de `cuts/`
+precificado nessa data: `states/` e `basis/` nunca são abertos, e nenhum outro
+arquivo de `cuts/` é decodificado. Todo arquivo em `cuts/` ainda precisa ser um arquivo de
+cortes válido, pois o carregador lê o cabeçalho de cada um para encontrar o conjunto. Um
+diretório, um `manifest.bin` ou um conjunto ausente é recusado com uma mensagem que indica o que
+copiar ([Requisitos de compatibilidade](/running/policy-management/#requisitos-de-compatibilidade)).
+A leitura e a seleção do conjunto ocorrem sempre que `policy.boundary` está definido,
+treine ou não a execução.
+
 | Campo    | Tipo    | Padrão  | Descrição                                                                                                                                                          |
 | -------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `path`   | string  | —       | Caminho do diretório do checkpoint de origem, resolvido em relação a este diretório do caso (um caminho absoluto é usado como está), de modo que o checkpoint de um estudo vizinho é `../<study>/output/policy`. |
@@ -1132,14 +1141,25 @@ Uma execução que treina com `policy.boundary` grava o mesmo `boundary_date` e 
 Aqui, uma posição de compromisso antecipado que a origem precificou (usina `17`, com entrega
 em janeiro de 2028) não é modelada por este estudo; por isso, é descartada e contabilizada
 em `anticipated.dropped_source`; com `strict: true`, esse mesmo descarte faria a
-carga ser rejeitada.
-A política de origem não precifica água em trânsito para a usina `9`; por isso a parcela
+carga ser rejeitada. A política de origem não precifica água em trânsito para a usina `9`; por isso a parcela
 de água em trânsito da usina `9` assume o coeficiente de armazenamento da usina `9` na
 origem (`filled_from_storage`); a
 [referência de campos](/reference/output/metadata/#trainingboundary_reconciliationjson)
 lista todas as resoluções. A origem e o estudo ajustam as mesmas ordens PAR, por isso
 `par_order_differences` está vazio, e `destination_inflow_scheme` indica o esquema de
 amostragem de afluências do treinamento do estudo.
+
+Sem `--json`, `novomodelo validate` exibe, depois da linha `Valid case:`, a data da
+fronteira, os totais de todas as famílias e a posição descartada, com seu id no estudo de
+origem e o intervalo de entrega:
+
+{/* derived from the report above by BoundaryReconciliationReport::summary_line and dropped_source_line (crates/novomodelo-sddp/src/policy/reconcile.rs:840-852 and 881-917) and the novomodelo validate printing in crates/novomodelo-cli/src/commands/validate.rs:374-385 at novomodelo v0.23.2 */}
+
+```text
+boundary policy priced at 2027-12-01
+boundary reconciliation: 88 copied, 4 mapped by date, 1 filled from storage, 0 defaulted to 0.0
+boundary reconciliation: 1 source slot(s) price entities this study does not model (anticipated: 1); source-study ids: anticipated 17 @ [2028-01-01, 2028-02-01)
+```
 
 Veja [Gerenciamento da política — Cortes de fronteira](/running/policy-management/#cortes-de-fronteira)
 para uma explicação completa do fluxo de acoplamento, e
@@ -1256,7 +1276,7 @@ Cada receita é um trecho de `config.json` que se mescla a um caso: uma chave do
 
 Treine com simulação forward enumerada e pare quando o gap exato se fechar. `relative_tolerance` é um percentual: `0.01` para com gap de 0,01%. A entrada `iteration_limit` encerra a execução se o gap não se fechar antes; uma simulação amostrada após o treinamento registra um aviso informativo na preparação ([`simulation.selection`](#simulationselection)). O critério [`gap`](#gap) só é admitido com seleção `enumerated` e a mesma medida de risco em todos os estágios (o padrão `expectation` atende), e todo estágio declara uma única abertura (`num_openings: 1` em `stages.json`), porque a seleção enumerada o exige ([`training.selection`](#trainingselection)).
 
-{/* capture: novomodelo validate case (exit 0); novomodelo run case --output <dir> (exit 0) | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: 1dtoy + config.json training.selection and training.stopping_rules as below, stages[].num_openings: 1 on every stage */}
+{/* capture: novomodelo validate case (exit 0); novomodelo run case --output <dir> (exit 0) | novomodelo   v0.23.2 | binary: novomodelo-cli sha256 e07548b6 | case: 1dtoy + config.json training.selection and training.stopping_rules as below, stages[].num_openings: 1 on every stage */}
 
 ```json
 {
@@ -1274,7 +1294,7 @@ Treine com simulação forward enumerada e pare quando o gap exato se fechar. `r
 
 Limite uma execução pelo tempo de relógio. Com o [`stopping_mode`](#trainingstopping_mode) padrão (`"any"`), o treinamento para no primeiro critério satisfeito; portanto, combine [`time_limit`](#time_limit) com um `iteration_limit` acima do que o tempo permite: o treinamento nunca ultrapassa o maior `iteration_limit` do conjunto.
 
-{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: 1dtoy + config.json training.stopping_rules as below (one iteration_limit entry, replacing the case's 128) */}
+{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.2 | binary: novomodelo-cli sha256 e07548b6 | case: 1dtoy + config.json training.stopping_rules as below (one iteration_limit entry, replacing the case's 128) */}
 
 ```json
 {
@@ -1291,7 +1311,7 @@ Limite uma execução pelo tempo de relógio. Com o [`stopping_mode`](#trainings
 
 Treine com ruído dentro da amostra e simule com afluência fora da amostra. A `simulation.scenario_source.seed` (77) conduz os sorteios fora da amostra da simulação ([Resolução das sementes](#resolucao-das-sementes)). Os campos de `simulation.scenario_source` estão listados em [`simulation.scenario_source`](#simulationscenario_source).
 
-{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: 1dtoy + config.json training.selection, training.stopping_rules, training.scenario_source and simulation as below */}
+{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.2 | binary: novomodelo-cli sha256 e07548b6 | case: 1dtoy + config.json training.selection, training.stopping_rules, training.scenario_source and simulation as below */}
 
 ```json
 {

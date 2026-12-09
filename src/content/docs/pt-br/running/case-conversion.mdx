@@ -34,7 +34,7 @@ usa os bindings: ele lê diretamente os arquivos parquet de saída do Novo Model
 
 Uma versão `X.Y.Z` do novomodelo-bridge corresponde à versão `X.Y.Z` do novomodelo: o
 caso convertido segue o contrato de entrada dessa versão. O bridge registra a versão
-mínima do novomodelo (`0.23.1`) no manifesto de conversão e a usa para decidir se o
+mínima do novomodelo (`0.23.2`) no manifesto de conversão e a usa para decidir se o
 `novomodelo-python` instalado pode executar `convert --validate`.
 A seção [Dependências](#dependencias) lista a fixação de versão que acompanha esse
 mínimo. Se o
@@ -123,7 +123,7 @@ encontrou antes da falha junto ao erro, nas notas da conversão e no
 `diagnostics` do `--json`.
 
 Para a referência completa de flags de todos os comandos, consulte a
-[referência da CLI do novomodelo-bridge](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/cli.md).
+[referência da CLI do novomodelo-bridge](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/cli.md).
 
 ### Convertendo um deck do DECOMP
 
@@ -140,6 +140,28 @@ uma nota informativa, não um erro — quando o deck não declara arquivos de co
 Passe **`--no-fcf`** para pular a importação da FCF de fronteira e obter uma conversão
 mais rápida, sem FCF terminal.
 
+A importação lê o formato dos cortes no `cortesh.dat` e os cortes do estágio de
+fronteira no arquivo de cortes que o registro `FC NEWCUT` do deck nomeia (sem o
+registro, um arquivo `cortes-*` do deck é escolhido antes de um `cortes.dat`). Ela
+lê todos os cortes do estágio de fronteira, qualquer que seja o comprimento da cadeia
+de cortes desse estágio e o tamanho do arquivo, e lê só os registros desse estágio,
+de modo que a memória que ela usa acompanha o número de cortes do estágio, e não o
+tamanho do arquivo.
+
+A importação lê os arquivos de cortes antes da sua passagem de uma iteração, e um
+arquivo de cortes que ela não consegue ler interrompe o `convert decomp` com saída `1`
+e um erro que nomeia o arquivo e o campo. Um arquivo de cortes cujo tamanho não é um
+número inteiro dos registros que o `cortesh.dat` declara, como ocorre com um arquivo
+truncado no meio de um registro (`tamanho_registro_individualizado`), e uma cadeia de
+cortes que aponta para fora dos registros do arquivo ou volta sobre si mesma
+(`cut record pointer`) interrompem a conversão com o erro `source-field-parse`; o mesmo
+vale para um `cortesh.dat` que atribui o mesmo `codigo_usina` a duas usinas
+(`codigo_usina`) e para um que declara registros curtos demais para suas usinas,
+submercados, patamares e defasagens de GNL (`tamanho_registro_individualizado`). Um
+`cortesh.dat` cuja ordem do modelo PAR(p) (`ordem_maxima_parp`) não é 12 interrompe a
+conversão com o erro `source-unsupported`: a conversão só converte cortes de fronteira
+com 12 defasagens de afluência por usina.
+
 :::caution
 Uma fronteira importada só é carregada por um novomodelo cuja versão seja igual à do
 `novomodelo-python` que converteu o deck, incluindo o patch (`pip show novomodelo-python`
@@ -149,8 +171,11 @@ a versão que a gravaram, e uma fronteira de outro `format_version` de checkpoin
 recusada na leitura pela verificação de formato.
 Para executar o caso com outra versão do novomodelo, instale a versão do novomodelo-bridge
 pareada com essa versão do novomodelo, que fixa seu `novomodelo-python`, e converta o
-deck novamente. O guia de DECOMP do novomodelo-bridge trata de
-[executar um caso com uma fronteira importada](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp.md#running-a-case-with-an-imported-boundary).
+deck novamente. Cada versão do novomodelo-bridge fixa o `novomodelo-python` da sua
+própria versão do novomodelo; por isso, o novomodelo 0.23.2 recusa uma fronteira que outra
+versão do bridge converteu: converta o deck novamente com o novomodelo-bridge 0.23.2. O
+guia de DECOMP do novomodelo-bridge trata de
+[executar um caso com uma fronteira importada](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/decomp.md#running-a-case-with-an-imported-boundary).
 :::
 
 ### O que é convertido
@@ -173,9 +198,9 @@ do deck, registro e coluna alimenta qual campo de saída e qual transformação
 é aplicada --, consulte os mapas de dados gerados pelo próprio bridge. Eles são produzidos por
 `scripts/gen-lineage-docs.py`, verificados por testes contra uma conversão real,
 marcados como "Do not edit by hand" e escritos em português:
-[`newave-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/newave-data-map.md)
+[`newave-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/newave-data-map.md)
 e
-[`decomp-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp-data-map.md).
+[`decomp-data-map.md`](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/decomp-data-map.md).
 
 ### Estrutura do diretório de saída
 
@@ -381,7 +406,7 @@ outro diretório. O comando é informativo: uma diferença entre as execuções 
 altera o código de saída. Ele sai com `1` quando um diretório de saída não é
 encontrado ou não tem sua lista de hidrelétricas ou de barramentos, e com `2` quando
 um diretório não é uma saída do Novo Modelo ou um de seus arquivos não pode ser lido.
-O [guia de comparação](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/compare-novomodelo.md)
+O [guia de comparação](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/compare-novomodelo.md)
 trata do alinhamento, do veredito e dos arquivos gravados.
 
 ---
@@ -513,7 +538,11 @@ os limites de vertimento e de desvio, e todos os limites de uma execução sem e
 vêm dos arquivos do caso. O Plant Explorer também traça a afluência total de cada usina,
 que o painel deriva das vazões da execução, sua retirada realizada, suas vazões desviadas e
 bombeadas e suas violações de evaporação, de vazão turbinada mínima e de vazão defluente
-mínima. A aba Energy Balance soma todas essas séries, exceto a afluência total, para o SIN
+mínima. Cada uma dessas séries, exceto a afluência total, é, em cada estágio e cenário, a
+média ponderada pelas horas dos patamares que têm valor, e seus percentis abrangem os
+cenários que têm valor: um estágio sem valor em nenhum cenário é uma lacuna no gráfico,
+e não um zero, e uma série sem valor em nenhum estágio fica de fora dos gráficos da
+usina. A aba Energy Balance soma todas essas séries, exceto a afluência total, para o SIN
 e para cada submercado.
 
 ### Exportando uma função de custo para o DESSEM
@@ -651,7 +680,7 @@ apenas onde nenhuma curva `polinjus` se aplica. Os avisos trazem códigos
 `tailrace-*` na saída `--json` de `check decomp` e `convert decomp`.
 
 Para a lista completa de regras de conversão, consulte o
-[guia do fluxo NEWAVE](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/newave.md) do novomodelo-bridge.
+[guia do fluxo NEWAVE](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/newave.md) do novomodelo-bridge.
 
 ### Configurações do estudo
 
@@ -790,7 +819,7 @@ usinas do submercado poderiam atendê-la.
 
 O `convert decomp` traduz cada restrição LIBS termo a termo para os termos e ids do
 Novo Modelo, como lista a seção
-[Restrições elétricas](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.1/docs/decomp.md#electrical-constraints)
+[Restrições elétricas](https://github.com/ons-ccee-epe/novomodelo-bridge/blob/v0.23.2/docs/decomp.md#electrical-constraints)
 do guia de DECOMP. A carga passa a ser `bus_load_value`, a potência disponível
 `hydro_availability`, o `ger_usit` de uma usina GNL a sua `thermal_generation`, e um
 `se` um `if`. Um alias, uma expressão, uma série `peq_<name>_<subsystem>` e a carga da
@@ -870,11 +899,11 @@ e o `arrival_end_date` de `simulation/in_transit/`, que ele grava como nulos.
 
 ## Dependências
 
-O novomodelo-bridge 0.23.1 instala suas dependências de execução junto com o pacote. Quatro
+O novomodelo-bridge 0.23.2 instala suas dependências de execução junto com o pacote. Quatro
 fixações de versão são relevantes:
 
-- `novomodelo-python==0.23.1`: a versão fixada é a `MIN_NOVOMODELO_VERSION` do bridge
-  (`0.23.1`), e um teste de empacotamento mantém a fixação e essa constante sincronizadas.
+- `novomodelo-python==0.23.2`: a versão fixada é a `MIN_NOVOMODELO_VERSION` do bridge
+  (`0.23.2`), e um teste de empacotamento mantém a fixação e essa constante sincronizadas.
 - `inewave>=1.18.0`: o leitor de arquivos do NEWAVE, que lê o `micropenalidades.dat` e a
   linha `SAZ. GTMIN E GTMAX` do `dger.dat`.
 - `idecomp>=1.21.0`: o leitor de arquivos do DECOMP, que lê os campos do `dadger.rvN`

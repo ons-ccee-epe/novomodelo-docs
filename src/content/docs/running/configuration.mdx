@@ -1053,6 +1053,15 @@ boundary date** (the last non-negative stage's `end_date`) — there is no
 stage-index knob. `strict` governs a source that prices _more_ than this study
 models.
 
+The load needs only the source run's `manifest.bin` and the `cuts/` file
+priced at that date: `states/` and `basis/` are never opened, and no other
+`cuts/` file is decoded. Every file in `cuts/` must still be a valid cuts
+file, since the loader reads each one's header to find the pool. A missing
+directory, `manifest.bin` or pool is refused with a message that names what to
+copy ([Compatibility requirements](/en/running/policy-management/#compatibility-requirements)).
+The read and the pool selection run whenever `policy.boundary` is set,
+whether or not the run trains.
+
 | Field    | Type    | Default | Description                                                                                                                                                        |
 | -------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `path`   | string  | —       | Path to the source checkpoint directory, resolved against this case directory (an absolute path is used as is), so a sibling study's checkpoint is `../<study>/output/policy`. |
@@ -1126,13 +1135,24 @@ to
 Here one anticipated-commitment slot the source priced (plant `17`, delivering
 in January 2028) is not modelled by this study, so it is dropped and counted
 under `anticipated.dropped_source`; with `strict: true` that same drop would
-reject the load instead.
-The source policy prices no in-transit water for plant `9`, so plant `9`'s in-transit
+reject the load instead. The source policy prices no in-transit water for plant `9`, so plant `9`'s in-transit
 bucket takes the source's storage coefficient of plant `9` (`filled_from_storage`); the
 [field reference](/en/reference/output/metadata/#trainingboundary_reconciliationjson)
 lists every resolution. The source and the study fit the same PAR orders, so
 `par_order_differences` is empty, and `destination_inflow_scheme` names the
 study's training inflow sampling scheme.
+
+Without `--json`, `novomodelo validate` prints, after its `Valid case:` line, the
+boundary date, the totals over every family and the dropped slot with its
+source-study id and delivery span:
+
+{/* derived from the report above by BoundaryReconciliationReport::summary_line and dropped_source_line (crates/novomodelo-sddp/src/policy/reconcile.rs:840-852 and 881-917) and the novomodelo validate printing in crates/novomodelo-cli/src/commands/validate.rs:374-385 at novomodelo v0.23.2 */}
+
+```text
+boundary policy priced at 2027-12-01
+boundary reconciliation: 88 copied, 4 mapped by date, 1 filled from storage, 0 defaulted to 0.0
+boundary reconciliation: 1 source slot(s) price entities this study does not model (anticipated: 1); source-study ids: anticipated 17 @ [2028-01-01, 2028-02-01)
+```
 
 See [Policy Management — Boundary Cuts](/en/running/policy-management/#boundary-cuts)
 for a full explanation of the coupling workflow, and
@@ -1249,7 +1269,7 @@ Each recipe is a `config.json` excerpt that merges into a case: a key in the exc
 
 Train with an enumerated forward pass and stop when the exact gap closes. `relative_tolerance` is a percent: `0.01` stops at a 0.01% gap. The `iteration_limit` entry ends the run if the gap does not close first; a sampled simulation after it logs an advisory setup warning ([`simulation.selection`](#simulationselection)). The [`gap`](#gap) rule is admitted only under `enumerated` selection with the same risk measure at every stage (the default `expectation` qualifies), and every stage declares a single opening (`num_openings: 1` in `stages.json`), because enumerated selection requires it ([`training.selection`](#trainingselection)).
 
-{/* capture: novomodelo validate case (exit 0); novomodelo run case --output <dir> (exit 0) | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: 1dtoy + config.json training.selection and training.stopping_rules as below, stages[].num_openings: 1 on every stage */}
+{/* capture: novomodelo validate case (exit 0); novomodelo run case --output <dir> (exit 0) | novomodelo   v0.23.2 | binary: novomodelo-cli sha256 e07548b6 | case: 1dtoy + config.json training.selection and training.stopping_rules as below, stages[].num_openings: 1 on every stage */}
 
 ```json
 {
@@ -1267,7 +1287,7 @@ Train with an enumerated forward pass and stop when the exact gap closes. `relat
 
 Bound a run by wall-clock time. Under the default [`stopping_mode`](#trainingstopping_mode) (`"any"`), training stops at the first rule that is satisfied, so pair [`time_limit`](#time_limit) with an `iteration_limit` above what the time allows: training never runs past the largest `iteration_limit` in the set.
 
-{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: 1dtoy + config.json training.stopping_rules as below (one iteration_limit entry, replacing the case's 128) */}
+{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.2 | binary: novomodelo-cli sha256 e07548b6 | case: 1dtoy + config.json training.stopping_rules as below (one iteration_limit entry, replacing the case's 128) */}
 
 ```json
 {
@@ -1284,7 +1304,7 @@ Bound a run by wall-clock time. Under the default [`stopping_mode`](#trainingsto
 
 Train with in-sample noise and simulate with out-of-sample inflow. The `simulation.scenario_source.seed` (77) drives the simulation's out-of-sample draws ([Seed resolution](#seed-resolution)). The `simulation.scenario_source` fields are listed under [`simulation.scenario_source`](#simulationscenario_source).
 
-{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: 1dtoy + config.json training.selection, training.stopping_rules, training.scenario_source and simulation as below */}
+{/* capture: novomodelo validate case (exit 0) | novomodelo   v0.23.2 | binary: novomodelo-cli sha256 e07548b6 | case: 1dtoy + config.json training.selection, training.stopping_rules, training.scenario_source and simulation as below */}
 
 ```json
 {
