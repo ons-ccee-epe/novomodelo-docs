@@ -233,7 +233,7 @@ Por exemplo, um armazenamento inicial abaixo do armazenamento mínimo que
 `constraints/hydro_bounds.parquet` define para o final do primeiro estágio
 de operação da UHE imprime:
 
-{/* quoted from source: check_initial_storage_first_stage_bounds in crates/novomodelo-io/src/validation/semantic/hydro.rs at novomodelo v0.23.1 — a 1dtoy case whose hydro_bounds.parquet sets min_storage_hm3 200 for hydro 0 at stage 0 | pt-br text: crates/novomodelo-cli/src/i18n/pt_br.rs HydroDiagnostic::InitialStorageBelowFirstStageMinimum, initial_storage_label, validate_valid_case */}
+{/* quoted from source: check_initial_storage_first_stage_bounds in crates/novomodelo-io/src/validation/semantic/hydro.rs at novomodelo v0.23.2 — a 1dtoy case whose hydro_bounds.parquet sets min_storage_hm3 200 for hydro 0 at stage 0 | pt-br text: crates/novomodelo-cli/src/i18n/pt_br.rs HydroDiagnostic::InitialStorageBelowFirstStageMinimum, initial_storage_label, validate_valid_case */}
 
 ```
 Caso válido: 1 barramento, 1 UHE, 2 UTE, 0 linhas
@@ -245,8 +245,11 @@ aviso: boundary_conditions.json (Hydro 0): Hydro 0: armazenamento inicial (stora
 avisos de armazenamento inicial.
 Quando `config.json` configura uma política de fronteira e a execução treina, seguem-se uma
 linha `política de fronteira precificada em <date>` e um resumo de uma linha da
-reconciliação e, quando a origem da fronteira e o estudo divergem numa ordem PAR, a
-contagem desses pares UHE–período sazonal e uma amostra deles
+reconciliação; depois, quando a carga descarta posições da origem, uma linha
+`reconciliação da política de fronteira:` as identifica por família e pelo id no estudo de origem e, quando a
+origem da fronteira e o estudo divergem numa ordem PAR e o esquema de afluências do
+treinamento do estudo não é `external`, seguem-se a contagem desses pares UHE–período sazonal
+e uma amostra deles
 ([Requisitos de compatibilidade](/running/policy-management/#requisitos-de-compatibilidade)).
 
 Em caso de falha, o novomodelo imprime um resumo `Validação: N erros, 0 avisos em <dir>`
@@ -256,10 +259,12 @@ seguido de cada erro em uma linha com o prefixo `erro:` e termina com o código 
 caso em que também imprime o erro de E/S em stderr. Um diretório de caso
 inexistente é reportado em stderr sem o resumo.
 
-Quando `config.json` configura `policy.boundary` e a execução treina, `novomodelo validate` carrega e
-reconcilia essa política de fronteira, como faz `novomodelo run`, incluindo o
+Quando `config.json` configura `policy.boundary`, `novomodelo validate` lê o checkpoint e
+seleciona o conjunto precificado na data da fronteira durante a montagem do estudo, treine ou
+não a execução. Quando a execução treina, ele também carrega e
+reconcilia esse conjunto, como faz `novomodelo run`, incluindo o
 [controle de versão](/running/policy-management/#verificacao-de-versao). Uma recusa termina com código `1`,
-assim como um checkpoint de fronteira que não pode ser lido. Com `--json`, uma recusa
+assim como um checkpoint de fronteira que não pode ser encontrado ou lido. Com `--json`, uma recusa
 e um checkpoint ilegível reportam ambos a fase `BoundaryReconciliationError`;
 consulte
 [Erros de carregamento da política](/reference/error-codes/#erros-de-carga-da-politica).
