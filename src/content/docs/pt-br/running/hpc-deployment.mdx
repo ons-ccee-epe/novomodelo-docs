@@ -120,7 +120,7 @@ das compilações oficiais.
 :::note[Metadados do job SLURM]
 Uma execução MPI dentro de um job SLURM lê os metadados do job (ID do job, lista de
 nós, CPUs por tarefa) para a sua topologia de execução, em toda compilação com o recurso
-`mpi`, incluindo o arquivo pré-compilado `novomodelo-mpi`: o bloco `Execution` do
+`mpi`, incluindo o arquivo pré-compilado `novomodelo-mpi`: o bloco `Execução` do
 cabeçalho da execução exibe uma linha `SLURM:`, e `distribution.slurm_job_id` em
 `training/metadata.json` / `simulation/metadata.json` é preenchido. O recurso `numa`
 do crate `novomodelo-comm` é um alias de `mpi` (`numa = ["mpi"]`), de modo que
@@ -413,7 +413,7 @@ medições e os fatos que as fundamentam.
    de aberturas, do conjunto de cortes e dos modelos-base dos estágios, vezes os ranks do nó. Cada
    rank mantém sua própria cópia, de modo que dois ranks por nó precisam do dobro da memória de um,
    e o conjunto de cortes cresce com o orçamento de iterações e com o número de simulações forward.
-5. Antes de acrescentar ranks ou threads, leia o `Time split` impresso e a tabela de
+5. Antes de acrescentar ranks ou threads, leia a `Divisão do tempo` impressa e a tabela de
    [Desempenho e ajuste — Diagnóstico de desempenho](/running/performance/#diagnostico-de-desempenho).
    A avaliação do limite inferior é executada serialmente no rank 0 e, com uma simulação forward
    amostrada, todos os ranks aguardam a troca de cortes por estágio, de modo que nenhuma das duas
@@ -530,10 +530,10 @@ lançado por um lançador reconhecido. Force o backend com
 `--comm-backend mpi`; em um binário sem MPI, ele falha com uma mensagem clara, em vez
 de executar silenciosamente em processo único.
 
-**Todos os ranks informam `Layout: 1 rank`, e a execução se repete uma vez por nó.**
-Sintomas: o cabeçalho `Execution` aparece uma vez por rank, e não uma vez no total, e
-cada cópia exibe `Layout: 1 rank on <host>`. A simulação informa
-`... across 1 ranks`, e as cópias separadas colidem no diretório de saída compartilhado,
+**Todos os ranks informam `Distribuição: 1 processo`, e a execução se repete uma vez por nó.**
+Sintomas: o cabeçalho `Execução` aparece uma vez por rank, e não uma vez no total, e
+cada cópia exibe `Distribuição: 1 processo em <host>`. A simulação informa
+`... em 1 processo`, e as cópias separadas colidem no diretório de saída compartilhado,
 com erros de gravação. O `MPI_Init` recaiu em um singleton: cada
 processo lançado pelo `srun` tornou-se seu próprio `MPI_COMM_WORLD` de um único rank.
 
@@ -598,18 +598,18 @@ Verifique sua configuração com as etapas abaixo. Cada etapa detecta uma falha 
        <shared-path>/novomodelo-mpi run <case-dir> --threads 2
    ```
 
-   Apenas o rank 0 exibe o cabeçalho `Execution`, de modo que ele deve aparecer **uma vez**. Suas
-   linhas `Backend` e `Layout`, em um job com vários nós, têm este formato, seguidas de
-   uma linha de host por nó (`{rank_word}` é `rank` ou `ranks`; `{range}` lista os
+   Apenas o rank 0 exibe o cabeçalho `Execução`, de modo que ele deve aparecer **uma vez**. Suas
+   linhas `Backend` e `Distribuição`, em um job com vários nós, têm este formato, seguidas de
+   uma linha de host por nó (`{rank_word}` é `processo` ou `processos`; `{range}` lista os
    ranks do host, como `0–1`):
 
    ```text
-     Backend:   MPI ({library_version}, {standard_version})
-     Layout:    {world_size} {rank_word} across {num_hosts} nodes
-       {hostname}: ranks {range}  ({count} {rank_count_word})
+     Backend:      MPI ({library_version}, {standard_version})
+     Distribuição: {world_size} {rank_word} em {num_hosts} nós
+       {hostname}: {rank_word} {range}  ({count} {rank_word})
    ```
 
-   Se o cabeçalho aparecer duas vezes, com cada cópia exibindo `Layout: 1 rank on <host>`,
+   Se o cabeçalho aparecer duas vezes, com cada cópia exibindo `Distribuição: 1 processo em <host>`,
    os ranks recaíram em singletons. Veja
    [Solução de problemas](#solucao-de-problemas).
 

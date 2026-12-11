@@ -29,10 +29,10 @@ para desenvolvedores do novomodelo — veja [Veja também](#veja-tambem).
 ## Para onde vai o tempo
 
 O treinamento divide seu tempo em três parcelas de tempo de relógio, que o resumo do
-treinamento imprime no bloco `Time split`: a simulação forward, a simulação backward
+treinamento imprime no bloco `Divisão do tempo`: a simulação forward, a simulação backward
 e o trabalho serial entre elas (o limite inferior, a seleção de cortes e, em execuções
 MPI, as operações coletivas).
-[Leitura do detalhamento `Time split`](/running/interpreting-results/#leitura-do-detalhamento-time-split)
+[Leitura do detalhamento `Divisão do tempo`](/running/interpreting-results/#leitura-do-detalhamento-divisao-do-tempo)
 explica o bloco, e
 [`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet)
 traz a mesma divisão por iteração.
@@ -54,11 +54,11 @@ do tempo de treinamento em um nó, com 192 workers, e durante 39% em dois, com 3
 
 ## Diagnóstico de desempenho
 
-As tabelas de tempo e o `Time split` impresso refletem a visão do processo (rank) 0, de modo que o
+As tabelas de tempo e a `Divisão do tempo` impressa refletem a visão do processo (rank) 0, de modo que o
 desbalanceamento de outro rank aparece como tempo do rank 0 em `cut_sync_ms`, `state_exchange_ms`
 e `mpi_allreduce_ms`. A espera da simulação backward é a exceção: `bwd_load_imbalance_ms`
 e a espera `Backward` impressa abrangem os workers de todos os ranks, de modo que incluem
-o tempo em que um rank aguarda que pares mais lentos concluam as resoluções de um estágio. [Leitura da decomposição `Time split`](/running/interpreting-results/#leitura-do-detalhamento-time-split)
+o tempo em que um rank aguarda que pares mais lentos concluam as resoluções de um estágio. [Leitura da decomposição `Divisão do tempo`](/running/interpreting-results/#leitura-do-detalhamento-divisao-do-tempo)
 explica como ler o bloco impresso. Uma simulação backward enumerada registra zero em
 `cut_sync_ms`, `state_exchange_ms` e `bwd_load_imbalance_ms`.
 
@@ -66,10 +66,10 @@ explica como ler o bloco impresso. Uma simulação backward enumerada registra z
 | --- | --- | --- |
 | O tempo da simulação backward cresce a cada iteração | `time_backward_ms` e `cuts_active` em [`training/convergence.parquet`](/reference/output/training/#trainingconvergenceparquet); `cuts_active_after` e `active_after_budget` em [`training/cut_selection/iterations.parquet`](/reference/output/training/#trainingcut_selectioniterationsparquet) | **Parâmetro do estudo:** [`training.cut_selection.selection`](/running/configuration/#trainingcut_selection) e [`training.cut_selection.max_active_per_stage`](/running/configuration/#trainingcut_selection) |
 | As resoluções com seleção preguiçosa carregam muitas linhas | `mean_rows_in_lp` em `training/convergence.parquet` (0 quando não houve seleção preguiçosa); `lazy_scoring_ms` em [`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet) | **Parâmetro do estudo:** os parâmetros do método `dynamic` em [`training.cut_selection.selection`](/running/configuration/#trainingcut_selection) |
-| Cada PL é resolvido mais devagar do que em outro layout do mesmo caso | `solve_time_ms` dividido por `lp_solves` em uma `phase` de [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet) | **Layout:** um rank por domínio NUMA, associado aos núcleos do domínio; veja [Ranks por nó e posicionamento NUMA](#ranks-por-no-e-posicionamento-numa) |
-| Workers aguardam dentro de uma fase | `fwd_load_imbalance_ms` e `bwd_load_imbalance_ms` em `training/timing/iterations.parquet`; a parcela de espera de cada fase no time split impresso | **Layout:** o número de workers comparado às unidades de trabalho da fase; veja [Workers e trajetórias](#workers-e-trajetorias). **Parâmetro do estudo:** na simulação backward, `by_node` com `block_size` em [`training.parallelism.backward_scheduler`](/running/configuration/#trainingparallelism), veja [Escalonamento por nó](#escalonamento-por-no) (sem efeito enquanto a seleção preguiçosa estiver ativa); na simulação forward, [`training.selection.forward_passes`](/running/configuration/#trainingselection) comparado ao número de workers (ranks vezes `--threads`) |
-| Workers ociosos por falta de trajetórias | `forward_passes` em `training/convergence.parquet` comparado a `distribution.world_size` e `distribution.threads_per_rank` em [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson) | **Layout:** menos ranks ou menos threads por rank. **Parâmetro do estudo:** [`training.selection.forward_passes`](/running/configuration/#trainingselection); veja [Partição do trabalho](#particao-do-trabalho) |
-| Tempo de operações coletivas em execuções com vários ranks | `cut_sync_ms`, `state_exchange_ms` e `mpi_allreduce_ms` em `training/timing/iterations.parquet` | **Layout:** balanceie o trabalho como nas duas linhas acima; veja [Interconexão](#interconexao) e [Comunicação e threads](#comunicacao-e-threads) |
+| Cada PL é resolvido mais devagar do que em outro layout do mesmo caso | `solve_time_ms` dividido por `lp_solves` em uma `phase` de [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet) | **Layout de execução:** um rank por domínio NUMA, associado aos núcleos do domínio; veja [Ranks por nó e posicionamento NUMA](#ranks-por-no-e-posicionamento-numa) |
+| Workers aguardam dentro de uma fase | `fwd_load_imbalance_ms` e `bwd_load_imbalance_ms` em `training/timing/iterations.parquet`; a parcela de espera de cada fase na divisão do tempo impressa | **Layout de execução:** o número de workers comparado às unidades de trabalho da fase; veja [Workers e trajetórias](#workers-e-trajetorias). **Parâmetro do estudo:** na simulação backward, `by_node` com `block_size` em [`training.parallelism.backward_scheduler`](/running/configuration/#trainingparallelism), veja [Escalonamento por nó](#escalonamento-por-no) (sem efeito enquanto a seleção preguiçosa estiver ativa); na simulação forward, [`training.selection.forward_passes`](/running/configuration/#trainingselection) comparado ao número de workers (ranks vezes `--threads`) |
+| Workers ociosos por falta de trajetórias | `forward_passes` em `training/convergence.parquet` comparado a `distribution.world_size` e `distribution.threads_per_rank` em [`training/metadata.json`](/reference/output/metadata/#trainingmetadatajson) | **Layout de execução:** menos ranks ou menos threads por rank. **Parâmetro do estudo:** [`training.selection.forward_passes`](/running/configuration/#trainingselection); veja [Partição do trabalho](#particao-do-trabalho) |
+| Tempo de operações coletivas em execuções com vários ranks | `cut_sync_ms`, `state_exchange_ms` e `mpi_allreduce_ms` em `training/timing/iterations.parquet` | **Layout de execução:** balanceie o trabalho como nas duas linhas acima; veja [Interconexão](#interconexao) e [Comunicação e threads](#comunicacao-e-threads) |
 | A avaliação do limite inferior ocupa uma parcela crescente do tempo da iteração | `lower_bound_ms` em `training/timing/iterations.parquet` | Nenhuma: a avaliação é serial no rank 0, com uma resolução de PL por abertura do estágio 0; veja [Avaliação do limite inferior](#avaliacao-do-limite-inferior) |
 | As resoluções são repetidas | `lp_retries` e `retry_attempts` em [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet); `retry_level` em [`training/solver/retry_histogram.parquet`](/reference/output/training/#trainingsolverretry_histogramparquet); os diagnósticos de pré-escalonamento do PL em [`training/scaling_report.json`](/reference/output/training/#trainingscaling_reportjson) | **Parâmetro do estudo:** os perfis de solver por fase [`training.solver.backward`](/running/configuration/#trainingsolver), [`training.solver.forward`](/running/configuration/#trainingsolver) e [`simulation.solver`](/running/configuration/#campos-do-perfil-do-solver); [`modeling.cost_scale_factor`](/running/configuration/#modelingcost_scale_factor) |
 | Os balanços recalculados a partir das saídas não fecham | `lp_row_violations` em [`training/solver/iterations.parquet`](/reference/output/training/#trainingsolveriterationsparquet) e [`simulation/solver/iterations.parquet`](/reference/output/simulation/#simulationsolveriterationsparquet) | Nenhuma: reporte o caso com as contagens |
@@ -134,7 +134,7 @@ que outros.
 
 A espera aparece em `bwd_load_imbalance_ms` e `fwd_load_imbalance_ms` de
 [`training/timing/iterations.parquet`](/reference/output/training/#trainingtimingiterationsparquet),
-e como o `wait` do tempo de relógio de cada fase no `Time split` impresso.
+e como o `wait` do tempo de relógio de cada fase na `Divisão do tempo` impressa.
 
 ### Interconexão
 
@@ -312,22 +312,22 @@ rank. `--threads` define o número de threads de trabalho por rank (padrão `1`,
 mínimo `1`); o lançador define o número de ranks (veja
 [Implantação em HPC e clusters](/running/hpc-deployment/)).
 
-O bloco `Execution` do cabeçalho da execução informa os dois níveis. O trecho abaixo
+O bloco `Execução` do cabeçalho da execução informa os dois níveis. O trecho abaixo
 mostra um exemplo de execução com dois ranks e duas threads por rank em um único host; ele omite a
 linha `Solver` e escreve o nome do host como `<host>`:
 
-{/* quoted from source: crates/novomodelo-cli/src/summary.rs:99-101 and 121-156 at novomodelo v0.23.1 | format only; the values are an example (never run under mpiexec, D9) */}
+{/* quoted from source: crates/novomodelo-cli/src/summary.rs:99-101 and 121-156 at novomodelo v0.23.1 | format only; the values are an example (never run under mpiexec, D9) | pt-br text: crates/novomodelo-cli/src/i18n/pt_br.rs EXECUTION_BACKEND_LABEL EXECUTION_THREADS_LABEL EXECUTION_LAYOUT_LABEL execution_mpi execution_threads_per_rank execution_layout_single_host */}
 
 ```text
-Execution
-  Backend:   MPI (MPICH 4.3.2, MPI 4.1)
-  Threads:   Funneled, 2 rayon threads per rank
-  Layout:    2 ranks on <host>
+Execução
+  Backend:      MPI (MPICH 4.3.2, MPI 4.1)
+  Threads:      Funneled, 2 threads rayon por processo
+  Distribuição: 2 processos em <host>
 ```
 
 A linha `Threads:` informa o nível de thread do MPI e as threads de trabalho por rank;
-a linha `Layout:` informa o número de ranks e o host. Uma execução em vários hosts
-mostra ali `across N nodes`, com os ranks de cada host listados abaixo.
+a linha `Distribuição:` informa o número de processos (ranks) e o host. Uma execução em vários hosts
+mostra ali `em N nós`, com os ranks de cada host listados abaixo.
 
 ### Partição do trabalho
 
@@ -446,7 +446,7 @@ de modo que essa etapa não é paralelizada.
 
 Os ranks trocam dados por meio de operações coletivas MPI bloqueantes, de modo que a comunicação
 não se sobrepõe à computação. O MPI é inicializado no nível de thread `Funneled`,
-indicado na linha `Threads:` do bloco `Execution`: apenas uma thread de um
+indicado na linha `Threads:` do bloco `Execução`: apenas uma thread de um
 rank faz chamadas MPI. Um allgatherv entrega a cada rank os dados de todos os ranks, um
 allreduce combina um valor sobre todos os ranks e um broadcast envia um valor do
 rank 0 para os demais. Em toda execução, as principais operações coletivas são:
@@ -477,8 +477,8 @@ threads padrão, de modo que, durante a simulação forward, a simulação backw
 simulação final, o número de PLs que um rank resolve simultaneamente é o seu `--threads`.
 A simulação backward enumerada é executada em uma thread de trabalho por rank.
 
-O rank 0 grava as saídas do treinamento. As tabelas de tempo e o
-`Time split` impresso mostram a visão do rank 0: o tempo de relógio das fases, a espera da simulação forward e os valores seriais
+O rank 0 grava as saídas do treinamento. As tabelas de tempo e a
+`Divisão do tempo` impressa mostram a visão do rank 0: o tempo de relógio das fases, a espera da simulação forward e os valores seriais
 são os do próprio rank 0, e não um agregado sobre os ranks. A espera da simulação backward
 (`bwd_load_imbalance_ms`) é tomada sobre os workers de todos os ranks. As contagens de
 resoluções impressas são somas sobre todos os ranks, e o tempo `solve` impresso é a média
@@ -505,7 +505,7 @@ checkpoint da política em todos os ranks, a partir do diretório de saída.
 ## Veja também
 
 - [Implantação em HPC e clusters](/running/hpc-deployment/) — o lançamento de cada layout de execução sob SLURM
-- [Convergência e diagnóstico](/running/interpreting-results/#leitura-do-detalhamento-time-split) — a leitura do bloco `Time split` impresso
+- [Convergência e diagnóstico](/running/interpreting-results/#leitura-do-detalhamento-divisao-do-tempo) — a leitura do bloco `Divisão do tempo` impresso
 - [Determinismo e rastreabilidade](/math/determinism-guarantees/) — a garantia de reprodutibilidade entre ranks e threads
 - [Configuração](/running/configuration/#trainingcut_selection) — configuração da seleção e do gerenciamento de linhas
 - [Formato de saída](/reference/output/) — esquemas de saída de tempos, estatísticas do solver e seleção de linhas
