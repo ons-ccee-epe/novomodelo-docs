@@ -264,6 +264,171 @@ Termos marcados como novos aguardam aprovação da cliente.
 | Valid case | Caso válido | novo; resumo de `validate` |
 | filled from storage / defaulted to 0.0 | preenchidos a partir do armazenamento / definidos como 0.0 por padrão | novo |
 
+#### Ajuda e erros da linha de comando
+
+| Inglês | Português | Observação |
+|---|---|---|
+| (warm-start, resume or simulation-only) load | carregamento | novo; carregamento de uma política ou de um caso; "carga de dados" fica para o tempo de leitura do caso |
+| a similar argument exists / some similar arguments exist | existe um argumento semelhante / existem alguns argumentos semelhantes | novo |
+| a similar subcommand exists / some similar subcommands exist | existe um subcomando semelhante / existem alguns subcomandos semelhantes | novo |
+| a similar value exists / some similar values exist | existe um valor semelhante / existem alguns valores semelhantes | novo |
+| a value is required but none was supplied | é necessário um valor para X, mas nenhum foi informado | novo |
+| ANSI color escapes | sequências de escape de cor ANSI | novo |
+| argument | argumento | novo |
+| Arguments (heading) | Argumentos | novo; título da seção |
+| auto-detect | detecção automática | novo |
+| available templates | modelos de caso disponíveis | novo |
+| banner | banner | novo; mantido; ver "Power systems in Rust" |
+| boundary reconciliation (help text, write failure) | reconciliação da fronteira | novo; forma curta, usada no `--help` do `validate` e na falha de gravação; o prefixo das linhas do `validate` segue "reconciliação da política de fronteira" acima |
+| built with the `mpi` feature | compilado com a feature `mpi` | novo |
+| color output | saída colorida | novo |
+| Commands (heading) | Comandos | novo; título da seção |
+| communication backend | backend de comunicação | novo |
+| default (label) | [padrão: X] | novo; forma entre colchetes, usada nas listas de valores; entre parênteses, "(padrão: X)" |
+| defaults to X | O padrão é X | novo; em frase; entre parênteses, "(padrão: X)" |
+| e.g. | por exemplo | novo |
+| embedded (template) | embutido | novo |
+| errors still go to stderr | os erros continuam indo para o stderr | novo |
+| export (JSON Schema files) | Exporta os arquivos JSON Schema | novo; "JSON Schema" mantido |
+| For more information, try '--help'. | Para mais informações, tente '--help'. | novo |
+| generated, not hand-edited | gerados, não editados à mão | novo |
+| given (subcommand(s)) | informado(s) | novo |
+| help | ajuda | novo |
+| human-readable (report) | legível por humanos | novo |
+| input types | tipos de entrada | novo |
+| invalid value | valor '..' inválido para '..' | novo; adjetivo depois do substantivo |
+| launched under (a launcher) | iniciado sob | novo |
+| list ... and exit | Lista ... e encerra | novo |
+| local backend / MPI backend | backend local / backend MPI | novo |
+| manage (files) | gerenciar | novo; na ajuda, terceira pessoa: "Gerencia" |
+| MPI launcher | lançador MPI | novo; `mpiexec`, `mpirun` e `srun` ficam como estão |
+| Options (heading) | Opções | novo; título da seção |
+| outcome | resultado | novo |
+| overwrite | sobrescrever | novo; na ajuda, terceira pessoa: "Sobrescreve" |
+| parallel scenario processing | processamento paralelo de cenários | novo |
+| possible values | valores possíveis | novo; `[valores possíveis: a, b, c]`; título do bloco "Valores possíveis:" |
+| Power system optimization | Otimização de sistemas elétricos | novo; descrição curta do `--help`; ver "Power systems in Rust" |
+| print (output) | imprimir | novo; na ajuda, terceira pessoa: "Imprime" |
+| Print help | Imprime a ajuda | novo |
+| Print this message | Imprime esta mensagem | novo |
+| progress bars | barras de progresso | novo |
+| scaffold (a case directory or template) | criar a estrutura | novo; estrutura de um diretório do caso ou de um modelo de caso |
+| schema files | arquivos de esquema | novo |
+| see a summary with `-h` | veja um resumo com '-h' | novo; aspas simples, como no catálogo |
+| see more with `--help` | veja mais com '--help' | novo; aspas simples, como no catálogo |
+| single-process | processo único | novo |
+| stream (stdout/stderr, non-TTY) | fluxo | novo |
+| subcommand(s) | subcomando(s) | novo |
+| suppress | suprimir | novo; na ajuda, terceira pessoa: "Suprime" |
+| target directory | diretório de destino | novo |
+| the argument X cannot be used multiple times | o argumento X não pode ser usado mais de uma vez | novo |
+| the argument X cannot be used with Y | o argumento X não pode ser usado com Y | novo |
+| the following required arguments were not provided: | os seguintes argumentos obrigatórios não foram informados: | novo |
+| tip | dica: | novo; rótulo; o imperativo nas dicas segue a convenção (vi) |
+| to pass X as a value, use Y | para passar X como valor, use Y | novo |
+| unexpected argument X found | argumento X inesperado | novo |
+| unrecognized subcommand X | subcomando X não reconhecido | novo |
+| Usage (heading) | Uso | novo; título da seção; o modelo acrescenta ":" |
+| without prompting | sem pedir confirmação | novo |
+| worker threads | threads de trabalho | novo |
+
+#### Diagnósticos e mensagens da biblioteca
+
+| Inglês | Português | Observação |
+|---|---|---|
+| advisory range | faixa recomendada | novo |
+| affected hydro(s) | UHE afetada(s) | novo |
+| anchor (a lead to a calendar) | ancorar | novo |
+| anticipated thermal | usina termelétrica com despacho antecipado | novo; ver "anticipated dispatch" do glossário de referência |
+| as drawn | como sorteadas | novo |
+| boundary conditions | condições de contorno | novo; "contorno" fica para "condições de contorno"; ver "boundary policy" |
+| buffer | buffer | novo; mantido como estrangeirismo |
+| child node | nó filho | novo |
+| chronological blocks mode | modo de patamares cronológicos | novo |
+| clamped | limitada | novo |
+| collective operation (MPI) | operação coletiva | novo |
+| column | coluna | novo |
+| commissioning window | janela de entrada em operação | novo; ver "commissioning" do glossário de referência |
+| commitment window | janela de compromisso | novo; ver "commitment" do glossário de referência |
+| communicator (MPI) | comunicador | novo |
+| conditioning window / pre-study period / ongoing period | janela de condicionamento / período pré-estudo / período em andamento | novo |
+| constraint violation | violação de restrição | novo; prefixo do erro de restrição de carga |
+| convex hull | envoltória convexa | novo |
+| correlation schedule / profile | cronograma de correlação / perfil | novo |
+| cumulative capacity at the minimum rate | capacidade acumulada à taxa mínima | novo |
+| data term | termo de dados | novo |
+| decision reach | alcance de decisão | novo |
+| delivery stage | estágio de entrega | novo |
+| deprecated | obsoleto | novo |
+| eigenvalue | autovalor | novo |
+| element (of a buffer) | elemento | novo |
+| endpoint (of a bound) | extremo | novo |
+| enumerated / sampled selection | seleção enumerada / amostrada | novo |
+| external classes occupying a slot | classes externas que ocupam slot | novo |
+| external library | biblioteca externa | novo |
+| fallback | comportamento alternativo | novo |
+| field | campo | novo |
+| filling schedule | cronograma de enchimento | novo; ver "filling" do glossário de referência |
+| fishing equality | igualdade de fishing | novo; "fishing" fica em inglês, como termo técnico |
+| forward commitment | compromisso antecipado | novo; distinto de "commitment" (compromisso de despacho) |
+| FPHA hyperplanes | hiperplanos da FPHA | novo |
+| fused terminal slice | fatia terminal fundida | novo |
+| historical window | janela histórica | novo |
+| hydro geometry rows | linhas de geometria do reservatório | novo |
+| I/O error reading / accessing a file | erro de E/S ao ler / ao acessar | novo; ver "I/O error" acima; o catálogo usa "erro de E/S ao ler o arquivo" |
+| inflow non-negativity method | método de não negatividade da afluência | novo |
+| interior boundary | fronteira interior | novo; ver "right boundary" (fronteira direita) do glossário de referência |
+| inverted interval | intervalo invertido | novo |
+| lag slot | slot de defasagem | novo; "tendência hidrológica" traduz "inflow-lag seed"; "slot" mantido, como nas páginas |
+| LP delivery equality | igualdade de entrega do PL | novo |
+| manifest error | erro de manifesto | novo |
+| matures / matured (column) | chega à maturação / coluna de geração maturada | novo; "maturada" é novo |
+| noise group | grupo de ruído | novo |
+| numerical floor | piso numérico | novo |
+| Operating / Filling (lifecycle phases) | em operação / em enchimento | novo |
+| outflow window | janela de defluência | novo |
+| override (floor, warning) | sobrescrita | novo; em avisos de piso de usina; ver "override" a seguir |
+| override (row of a bound file) | substituição | novo; o catálogo usa "substituição" para linhas de `hydro_bounds` e de curva de déficit, e "sobrescrita" em outro aviso (ver "override" acima) |
+| padded (calendar) | completado | novo |
+| PAR stationarity check | verificação de estacionariedade do PAR | novo |
+| parallel (stage) | paralelo | novo; "o estágio N é paralelo" |
+| parse error | erro de análise sintática | novo |
+| penalty ordering | ordenação de penalidades | novo |
+| periodic autocorrelation / singular closure | autocorrelação periódica / fechamento singular | novo |
+| post-study calendar | calendário pós-estudo | novo |
+| predicate-eligible | elegível pelo predicado | novo |
+| prefix coherence | coerência de prefixo | novo |
+| raw column count | contagem bruta de colunas | novo |
+| raw scenarios | cenários brutos | novo |
+| realizations axis | eixo de realizações | novo |
+| refusing to write a checkpoint | gravação do checkpoint recusada | novo; `manifest.bin`, `metadata.json`, `cuts/`, `basis/` e `states/` ficam como estão |
+| reported | informados | novo |
+| resolved generation box | faixa de geração resolvida | novo |
+| schema error | erro de esquema | novo |
+| season | período sazonal | novo; ver "seasonal stats" acima |
+| seasonal cycle | ciclo sazonal | novo; os valores `Monthly`, `Weekly` e `Custom` ficam como estão |
+| serialization error for entity | erro de serialização da entidade | novo |
+| short-circuit | curto-circuito | novo |
+| spectral decomposition | decomposição espectral | novo |
+| spectral radius of the periodic monodromy | raio espectral da monodromia periódica | novo |
+| split plant / bus selector | usina dividida entre barramentos / seletor de barramento | novo |
+| stage volume (term) | termo de volume do estágio | novo |
+| stage-level / stage-wide | no nível do estágio | novo |
+| standardized variance | variância padronizada | novo |
+| std ratio | razão de desvio padrão | novo |
+| stub entity | entidade fictícia (stub) | novo |
+| sub-stage lead | antecedência de subestágio | novo |
+| supply the value from exactly one source | forneça o valor em apenas uma das fontes | novo; imperativo, como nas dicas |
+| sweeps (Jacobi method) | varreduras | novo |
+| terminal leaf | folha terminal | novo |
+| tile (stages) | ladrilhar | novo; "ladrilham" na terceira pessoa do plural, como em `error-codes.mdx` |
+| travel-time arc | arco com tempo de viagem | novo; ver "travel time" do glossário de referência |
+| turbine capacity | capacidade de turbinamento | novo |
+| unit group | grupo de unidades geradoras | novo; mesmo termo de "hydro unit group" do glossário de referência |
+| uprate / post-uprate | repotenciação / pós-repotenciação | novo |
+| water calendar | calendário da água | novo |
+| water withdrawal | retirada de água | novo |
+
 ### Convenções de mensagem
 
 - (i) Rótulos em minúsculas com dois-pontos, com a mesma pontuação do inglês.
