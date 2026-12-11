@@ -236,7 +236,8 @@ Termos marcados como novos aguardam aprovação da cliente.
 | lockstep | em sincronia | novo; "falha em todos os processos em sincronia" |
 | backend | backend | mantido; nome do backend de comunicação, como identificador |
 | priced (at) | precificada (em) | novo; data de precificação da política de fronteira |
-| copied / fanned out / dropped | copiados / replicados / descartados | novo |
+| copied / mapped by date / dropped | copiados / mapeados por data / descartados | novo; contagens de estados da reconciliação da política de fronteira ("mapped by date" substitui "fanned out" → "replicados"); "Descartados:" também rotula a linha dos estados de origem descartados. Fora desse contexto, "mapped" e "dropped" seguem o sentido local (por exemplo "associado", "removido", "ignorado") |
+| boundary reconciliation | reconciliação da política de fronteira | novo; prefixo das linhas de reconciliação do `validate` |
 | peer (rank) | processo par | novo |
 | fingerprint | impressão digital (fingerprint) | novo |
 | selection | seleção | novo; seleção de cortes |
