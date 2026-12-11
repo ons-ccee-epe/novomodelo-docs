@@ -2628,10 +2628,12 @@ training.cut_selection.max_active_per_stage is inadmissible under enumerated for
 ```
 
 Um limite abaixo de `training.selection.forward_passes` é aceito com um aviso, que `novomodelo validate` e
-`novomodelo run` registram no stderr como uma linha `WARN`, separada do relatório no stdout:
+`novomodelo run` registram no stderr como uma linha `AVISO`, separada do relatório no stdout:
+
+{/* capture: novomodelo validate cap1 | novomodelo   v0.23.2 | binary: novomodelo-cli --features pt-br sha256 f5419263 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy cap1; config.json training.selection.forward_passes set to 4 and training.cut_selection set to max_active_per_stage 1 with the level1 method; run with NO_COLOR=1, exit code 0; the Caso válido line is not quoted) */}
 
 ```text
-WARN max_active_per_stage (1) é menor que forward_passes (4): em um estágio cujo conjunto de linhas recebe 4 linhas por iteração, o limite elimina a cada iteração todas as linhas que esta execução adicionou em uma iteração anterior; as linhas carregadas de uma política não são afetadas
+AVISO max_active_per_stage (1) é menor que forward_passes (4): em um estágio cujo conjunto de linhas recebe 4 linhas por iteração, o limite elimina a cada iteração todas as linhas que esta execução adicionou em uma iteração anterior; as linhas carregadas de uma política não são afetadas
 ```
 
 ---
@@ -3387,7 +3389,7 @@ Um panic, uma falha interna, imprime sua mensagem no stderr e encerra com códig
 
 ### Falhas do solver
 
-Uma falha dentro de uma iteração de treinamento encerra o treinamento e sai com o código do seu erro: `3` para uma falha de PL ou do solver, `4` para uma falha de comunicação, `1` para uma recusa, como um [valor não finito de restrição genérica](#valores-nao-finitos-de-restricoes-genericas). Uma execução sem `--quiet` imprime antes `O treinamento falhou após {n} iterações. Arquivos de saída parciais gravados em {dir}; a política parcial está em {policy}.` no stderr, em que `{policy}` é o diretório da política acrescido de `.partial`: uma execução que falha grava sua política parcial ao lado de `policy.path` e nunca substitui um checkpoint em `policy.path`. A execução também registra `ERROR treinamento falhou após {n} iterações: {error}` no stderr, inclusive com `--quiet`. Com `{n}` igual a 1, as duas mensagens dizem `1 iteração`. Sob MPI, um processo que falha primeiro pode abortar o job antes que o processo raiz imprima essas linhas. As mesmas falhas de PL na simulação encerram com código `3`; veja [Falhas da simulação](#falhas-da-simulacao).
+Uma falha dentro de uma iteração de treinamento encerra o treinamento e sai com o código do seu erro: `3` para uma falha de PL ou do solver, `4` para uma falha de comunicação, `1` para uma recusa, como um [valor não finito de restrição genérica](#valores-nao-finitos-de-restricoes-genericas). Uma execução sem `--quiet` imprime antes `O treinamento falhou após {n} iterações. Arquivos de saída parciais gravados em {dir}; a política parcial está em {policy}.` no stderr, em que `{policy}` é o diretório da política acrescido de `.partial`: uma execução que falha grava sua política parcial ao lado de `policy.path` e nunca substitui um checkpoint em `policy.path`. A execução também registra `ERRO treinamento falhou após {n} iterações: {error}` no stderr, inclusive com `--quiet`. Com `{n}` igual a 1, as duas mensagens dizem `1 iteração`. Sob MPI, um processo que falha primeiro pode abortar o job antes que o processo raiz imprima essas linhas. As mesmas falhas de PL na simulação encerram com código `3`; veja [Falhas da simulação](#falhas-da-simulacao).
 
 {/* quoted from source: crates/novomodelo-cli/src/commands/run/mod.rs:304-321, crates/novomodelo-sddp/src/policy/orchestration.rs:475-483, crates/novomodelo-cli/src/commands/run/training.rs:70-75, crates/novomodelo-cli/src/commands/run/simulation.rs:52-59, crates/novomodelo-cli/src/error.rs:326-333, crates/novomodelo-sddp/src/error.rs:31-35 and 49-75, crates/novomodelo-sddp/src/solve/stage_solve.rs:222-241, crates/novomodelo-sddp/src/training/backward_pass_state.rs:758-781 and crates/novomodelo-solver/src/types.rs:460-499 at novomodelo v0.23.2; text taken from the pt-BR catalogue, not run | pt-br text: crates/novomodelo-cli/src/i18n/pt_br.rs lp_infeasible, solver_init_failed, simulation_pool_init_failed | pt-br build: printed in English (solver messages and the free-form detail of the thread-count refusal) */}
 
@@ -3406,10 +3408,10 @@ Uma falha dentro de uma iteração de treinamento encerra o treinamento e sai co
 
 Um PL de estágio inviável na primeira iteração de treinamento de uma execução com um único processo, em um caso que `novomodelo validate` aceita, imprime:
 
-{/* capture: novomodelo run case --output ./out | novomodelo   v0.23.2 | binary: novomodelo-cli --features pt-br sha256 3f9768e0 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy case; config.json re-written with 2-space indentation, training.stopping_rules reduced to one iteration_limit rule with limit 3 and simulation disabled; constraints/generic_constraints.json added holding one constraint, id 0, name cap, expression hydro_storage(0), slack enabled false; constraints/generic_constraint_bounds.parquet added with compression zstd and one row, constraint 0, stage 0, block_id null, bound_lower 5000.0, bound_upper 1e9; novomodelo validate exits 0 on the case; run with NO_COLOR=1, exit code 3; the banner, the Execution block, the setup and progress lines (among them the ERROR line naming the generic constraints without slack, quoted below), the training summary and the two output lines before the first quoted line are not quoted) */}
+{/* capture: novomodelo run case --output ./out | novomodelo   v0.23.2 | binary: novomodelo-cli --features pt-br sha256 f5419263 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy case; config.json re-written with 2-space indentation, training.stopping_rules reduced to one iteration_limit rule with limit 3 and simulation disabled; constraints/generic_constraints.json added holding one constraint, id 0, name cap, expression hydro_storage(0), slack enabled false; constraints/generic_constraint_bounds.parquet added with compression zstd and one row, constraint 0, stage 0, block_id null, bound_lower 5000.0, bound_upper 1e9; novomodelo validate exits 0 on the case; run with NO_COLOR=1, exit code 3; the banner, the Execution block, the setup and progress lines (among them the ERRO line naming the generic constraints without slack, quoted below), the training summary and the two output lines before the first quoted line are not quoted) */}
 
 ```text
-ERROR treinamento falhou após 0 iterações: subproblema inviável no estágio 0, iteração 1, cenário 0
+ ERRO treinamento falhou após 0 iterações: subproblema inviável no estágio 0, iteração 1, cenário 0
 O treinamento falhou após 0 iterações. Arquivos de saída parciais gravados em ./out; a política parcial está em ./out/policy.partial.
 erro: PL inviável no estágio 0, iteração 1, cenário 0
   -> verifique os limites das restrições (usinas hidrelétricas podem ter armazenamento mínimo e máximo conflitantes)
@@ -3418,14 +3420,14 @@ erro: PL inviável no estágio 0, iteração 1, cenário 0
 
 Quando um PL de estágio inviável, no treinamento ou na simulação, contém restrições
 genéricas com a folga desativada, como nesse caso, a execução também registra uma linha
-`ERROR` no momento em que a resolução falha, antes das linhas acima. Ela indica todas as
+`ERRO` no momento em que a resolução falha, antes das linhas acima. Ela indica todas as
 restrições desse tipo do estágio, em ordem crescente de id: o solver não isola a linha
 responsável, de modo que cada uma é candidata. Para a restrição `0` no estágio `0`:
 
 {/* quoted from source: report_hard_generic_constraints in crates/novomodelo-sddp/src/solve/stage_solve.rs at novomodelo v0.23.2; the printed line confirmed with the pt-BR binary on the run capture above | pt-br text: crates/novomodelo-cli/src/i18n/pt_br.rs code sddp.solve.stage_lp_hard_generic_constraints */}
 
 ```text
-ERROR o PL do estágio inviável contém restrições genéricas sem folga: [0] stage=0 scenario=0 iteration=1 constraints=[0]
+ ERRO o PL do estágio inviável contém restrições genéricas sem folga: [0] stage=0 scenario=0 iteration=1 constraints=[0]
 ```
 
 ### Falhas da simulação
@@ -3517,7 +3519,7 @@ Uma falha do sistema de arquivos ao gravar o checkpoint da política ou os resul
 | `falha ao gravar a reconciliação da fronteira: {e}`                                                                                | `4`       | `training/boundary_reconciliation.json` não pode ser gravado depois que a política de fronteira é reconciliada, antes do início do treinamento; `{e}` é a mensagem do gravador. As bindings Python levantam `CaseIoError` com a mensagem `output write error: failed to write boundary reconciliation: {e}`. | Aponte `--output` para um diretório que o processo possa criar e no qual possa gravar.            |
 | `erro de serialização da entidade {entity}: {message}`                                                                          | `4`       | A codificação de uma tabela de saída falha para a coleção de entidades indicada, ou a gravação de um checkpoint da política recusa seus conteúdos antes de gravar qualquer coisa: `{entity}` é então `policy_checkpoint_structure`, `policy_checkpoint_dates` ou `policy_checkpoint_size`, e `{message}` nomeia o arquivo e a regra violada ([Conteúdo do diretório de checkpoint](/running/policy-management/#conteudo-do-diretorio-de-checkpoint)). | Reporte o caso com a mensagem.                                                                    |
 | `erro de manifesto para {manifest_type}: {message}`                                                                               | `4`       | A construção de um manifesto de saída falha.                                                                                                                                                                         | Reporte o caso com a mensagem.                                                                    |
-| `ERROR erro de gravação da simulação: {e}`                                                                                           | `0`       | Os resultados de um cenário da simulação não podem ser gravados. A execução continua e encerra com código `0`, e `scenarios.failed` em `simulation/metadata.json` conta os cenários que falharam.                   | Corrija a causa indicada em `{e}`, execute novamente a simulação e verifique `scenarios.failed` após cada execução. |
+| `ERRO erro de gravação da simulação: {e}`                                                                                            | `0`       | Os resultados de um cenário da simulação não podem ser gravados. A execução continua e encerra com código `0`, e `scenarios.failed` em `simulation/metadata.json` conta os cenários que falharam.                   | Corrija a causa indicada em `{e}`, execute novamente a simulação e verifique `scenarios.failed` após cada execução. |
 
 ### Falhas estocásticas durante uma execução
 

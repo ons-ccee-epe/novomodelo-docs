@@ -180,6 +180,8 @@ Termos marcados como novos aguardam aprovação da cliente.
 |---|---|---|
 | `error:` | `erro:` | rótulo de diagnóstico |
 | `warning:` | `aviso:` | rótulo de diagnóstico |
+| `WARN` | `AVISO` | novo; rótulo de nível dos avisos registrados no stderr |
+| `ERROR` | ` ERRO` | novo; rótulo de nível dos erros registrados no stderr, alinhado à direita na largura de 5 caracteres dos rótulos |
 | `->` | `->` mantido | seta das dicas |
 | rank | processo | processo MPI; "rank 0" vira "processo 0" |
 | rayon thread(s) | thread(s) | "rayon" mantido como nome da biblioteca |
@@ -269,6 +271,12 @@ Termos marcados como novos aguardam aprovação da cliente.
 | Inglês | Português | Observação |
 |---|---|---|
 | (warm-start, resume or simulation-only) load | carregamento | novo; carregamento de uma política ou de um caso; "carga de dados" fica para o tempo de leitura do caso |
+| --threads: above the maximum | `{value} é maior que o máximo, {max}` | novo |
+| --threads: below the minimum | `{value} é menor que o mínimo, {min}` | novo |
+| --threads: empty value | `o valor está vazio` | novo |
+| --threads: not an integer | `não é um número inteiro` | novo |
+| --threads: number too large | `número grande demais` | novo |
+| --threads: number too small | `número pequeno demais` | novo |
 | a similar argument exists / some similar arguments exist | existe um argumento semelhante / existem alguns argumentos semelhantes | novo |
 | a similar subcommand exists / some similar subcommands exist | existe um subcomando semelhante / existem alguns subcomandos semelhantes | novo |
 | a similar value exists / some similar values exist | existe um valor semelhante / existem alguns valores semelhantes | novo |
@@ -296,6 +304,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | help | ajuda | novo |
 | human-readable (report) | legível por humanos | novo |
 | input types | tipos de entrada | novo |
+| invalid UTF-8 was detected in one or more arguments | `foi detectado UTF-8 inválido em um ou mais argumentos` | novo |
 | invalid value | valor '..' inválido para '..' | novo; adjetivo depois do substantivo |
 | launched under (a launcher) | iniciado sob | novo |
 | list ... and exit | Lista ... e encerra | novo |
@@ -319,18 +328,24 @@ Termos marcados como novos aguardam aprovação da cliente.
 | single-process | processo único | novo |
 | stream (stdout/stderr, non-TTY) | fluxo | novo |
 | subcommand(s) | subcomando(s) | novo |
+| subcommands (possible values) | `[subcomandos: {list}]` | novo; forma entre colchetes |
 | suppress | suprimir | novo; na ajuda, terceira pessoa: "Suprime" |
 | target directory | diretório de destino | novo |
 | the argument X cannot be used multiple times | o argumento X não pode ser usado mais de uma vez | novo |
 | the argument X cannot be used with Y | o argumento X não pode ser usado com Y | novo |
+| the argument X cannot be used with: | `o argumento {arg} não pode ser usado com:` | novo; seguido da lista de argumentos |
 | the following required arguments were not provided: | os seguintes argumentos obrigatórios não foram informados: | novo |
 | tip | dica: | novo; rótulo; o imperativo nas dicas segue a convenção (vi) |
+| tip: remove the double dash | `o subcomando {subcommand} existe; para usá-lo, remova o {dashes} antes dele` | novo; dica |
+| tip: subcommand-only argument | `{usage} existe` | novo; dica |
 | to pass X as a value, use Y | para passar X como valor, use Y | novo |
 | unexpected argument X found | argumento X inesperado | novo |
+| unexpected value X for Y; no more were expected | `valor {value} inesperado para {arg}; nenhum outro era esperado` | novo |
 | unrecognized subcommand X | subcomando X não reconhecido | novo |
 | Usage (heading) | Uso | novo; título da seção; o modelo acrescenta ":" |
 | without prompting | sem pedir confirmação | novo |
 | worker threads | threads de trabalho | novo |
+| X requires a subcommand but one was not provided | `{name} requer um subcomando, mas nenhum foi informado` | novo |
 
 #### Diagnósticos e mensagens da biblioteca
 
