@@ -138,39 +138,41 @@ lançador MPI), o progresso é uma linha acrescentada por iteração e por atual
 em stdout.
 
 `novomodelo run` imprime este resumo em stdout quando o treinamento termina. Ele contém
-as linhas de convergência, de linhas da política e de resoluções de PL, além de um bloco `Time split`
+as linhas de convergência, de linhas da política e de resoluções de PL, além de um bloco `Divisão do tempo`
 que decompõe o tempo de relógio total do treinamento nas fases `Forward` / `Backward` /
 `Serial` (ver as notas sobre a aritmética abaixo).
 
+{/* pt-br text: crates/novomodelo-cli/src/i18n/pt_br.rs run summary labels */}
+
 ```
-Training complete in 4m 12s (42 iterations, converged at iter 38)
-  Lower bound:  4.85000e4 $/stage
-  Upper bound:  4.90000e4 +/- 2.50000e2 $/stage
-  Gap:          1.03093% (started at 38.41250%)
-  Policy rows:  980000 active / 1250000 generated
-  LP solves:    84000 (81900 first-try, 2000 retried, 100 failed)
-  Avg iter:     6000ms
-  Time split:   Forward  2m 51s (68%)   solve 2m 40s · wait 14.0s (8% of phase)
-                Backward 1m 9s (27%)   solve 58.0s · wait 7.0s (10% of phase)
-                Serial   12.0s (5%)   bound 4.0s · selection 2.0s · allreduce 1.0s · sync 500ms · other 4.5s
+Treinamento concluído em 4m 12s (42 iterações, convergiu na iteração 38)
+  Limite inferior:     4.85000e4 $/estágio
+  Limite superior:     4.90000e4 +/- 2.50000e2 $/estágio
+  Gap:                 1.03093% (iniciou em 38.41250%)
+  Linhas da política:  980000 ativas / 1250000 geradas
+  Resoluções de PL:    84000 (81900 de primeira, 2000 repetidas, 100 falhas)
+  Média/iteração:      6000ms
+  Divisão do tempo:    Forward  2m 51s (68%)   resolução 2m 40s · espera 14.0s (8% da fase)
+                       Backward 1m 9s (27%)   resolução 58.0s · espera 7.0s (10% da fase)
+                       Serial   12.0s (5%)   limite 4.0s · seleção 2.0s · allreduce 1.0s · sincronização 500ms · outros 4.5s
 ```
 
 A linha `Gap` acrescenta, entre parênteses, o gap da primeira iteração quando seu
-limite inferior é positivo. Os três tempos de relógio do bloco `Time split` somam o tempo total do treinamento
+limite inferior é positivo. Os três tempos de relógio do bloco `Divisão do tempo` somam o tempo total do treinamento
 (`Serial = total − Forward − Backward`, truncado em zero). Para `Forward`/
-`Backward`, `solve` é o tempo de relógio médio por worker gasto resolvendo PLs naquela fase
+`Backward`, `resolução` é o tempo de relógio médio por worker gasto resolvendo PLs naquela fase
 (tempo acumulado de resolução de todos os workers dividido pelo paralelismo, limitado ao
-tempo de relógio da fase); `wait` é a espera dos workers daquela fase devida ao desbalanceamento de carga,
+tempo de relógio da fase); `espera` é a espera dos workers daquela fase devida ao desbalanceamento de carga,
 mostrada como percentual do tempo de relógio da fase. A espera de `Backward` é o tempo do worker
 mais lento menos o tempo médio dos workers, considerando os workers de todos os ranks; assim,
 sob MPI, inclui o tempo em que um rank espera pelos demais; é a soma, ao longo
 das iterações, da coluna `bwd_load_imbalance_ms` de
-`training/timing/iterations.parquet`. Na linha `Serial`, `bound` é o tempo de
-avaliação do limite inferior e `selection` é o tempo de seleção de linhas;
-`allreduce` (sincronização MPI do limite da simulação forward) e `sync` (`allgatherv` de
+`training/timing/iterations.parquet`. Na linha `Serial`, `limite` é o tempo de
+avaliação do limite inferior e `seleção` é o tempo de seleção de linhas;
+`allreduce` (sincronização MPI do limite da simulação forward) e `sincronização` (`allgatherv` de
 sincronização de linhas por estágio) aparecem **somente** em execuções MPI, inseridos apenas quando
-não nulos; `other` absorve o overhead de escalonamento do rayon mais qualquer resíduo
-não contabilizado. Todo o bloco `Time split` é **omitido** quando a medição do tempo de relógio
+não nulos; `outros` absorve o overhead de escalonamento do rayon mais qualquer resíduo
+não contabilizado. Todo o bloco `Divisão do tempo` é **omitido** quando a medição do tempo de relógio
 por fase em cada iteração não está disponível.
 
 Essa saída impressa destina-se à leitura, não ao processamento automático. O registro legível por máquina da
@@ -211,36 +213,38 @@ treinamento, sem resolver. Imprime um relatório de diagnóstico em stdout.
 
 Em caso de sucesso, imprime uma única linha com a contagem de entidades:
 
+{/* pt-br text: crates/novomodelo-cli/src/i18n/pt_br.rs validate summary */}
+
 ```
-Valid case: 3 buses, 12 hydros, 8 thermals, 4 lines
+Caso válido: 3 barramentos, 12 UHE, 8 UTE, 4 linhas
 ```
 
 Um caso sem avisos não imprime mais nada. Quando o pipeline emite avisos, um
-resumo `Validation: 0 errors, N warnings in <dir>` segue a linha `Valid case:`
-(com `<dir>` exatamente como informado na linha de comando) e, depois, uma linha `warning:`
-por ocorrência, incluindo as do carregamento da política (`warning: <output dir>/<policy.path>: …`).
+resumo `Validação: 0 erros, N avisos em <dir>` segue a linha `Caso válido:`
+(com `<dir>` exatamente como informado na linha de comando) e, depois, uma linha `aviso:`
+por ocorrência, incluindo as do carregamento da política (`aviso: <output dir>/<policy.path>: …`).
 Por exemplo, um armazenamento inicial abaixo do armazenamento mínimo que
 `constraints/hydro_bounds.parquet` define para o final do primeiro estágio
 de operação da UHE imprime:
 
-{/* quoted from source: check_initial_storage_first_stage_bounds in crates/novomodelo-io/src/validation/semantic/hydro.rs at novomodelo v0.23.1 — a 1dtoy case whose hydro_bounds.parquet sets min_storage_hm3 200 for hydro 0 at stage 0 */}
+{/* quoted from source: check_initial_storage_first_stage_bounds in crates/novomodelo-io/src/validation/semantic/hydro.rs at novomodelo v0.23.1 — a 1dtoy case whose hydro_bounds.parquet sets min_storage_hm3 200 for hydro 0 at stage 0 | pt-br text: crates/novomodelo-cli/src/i18n/pt_br.rs HydroDiagnostic::InitialStorageBelowFirstStageMinimum, initial_storage_label, validate_valid_case */}
 
 ```
-Valid case: 1 buses, 1 hydros, 2 thermals, 0 lines
-Validation: 0 errors, 1 warnings in my_study
-warning: boundary_conditions.json (Hydro 0): Hydro 0: initial storage (storage_hm3 = 83.222) lies below the minimum storage (200) at the end of stage 0, its first operating stage; that stage must reach it from its own inflow
+Caso válido: 1 barramento, 1 UHE, 2 UTE, 0 linhas
+Validação: 0 erros, 1 aviso em my_study
+aviso: boundary_conditions.json (Hydro 0): Hydro 0: armazenamento inicial (storage_hm3 = 83.222) está abaixo do armazenamento mínimo (200) ao fim do estágio 0, seu primeiro estágio em operação; esse estágio deve atingi-lo com a própria afluência
 ```
 
 [`ModelQuality`](/reference/error-codes/#modelquality) lista os
 avisos de armazenamento inicial.
 Quando `config.json` configura uma política de fronteira e a execução treina, seguem-se uma
-linha `boundary policy priced at <date>` e um resumo de uma linha da
+linha `política de fronteira precificada em <date>` e um resumo de uma linha da
 reconciliação e, quando a origem da fronteira e o estudo divergem numa ordem PAR, a
 contagem desses pares UHE–período sazonal e uma amostra deles
 ([Requisitos de compatibilidade](/running/policy-management/#requisitos-de-compatibilidade)).
 
-Em caso de falha, o novomodelo imprime um resumo `Validation: N errors, 0 warnings in <dir>`
-seguido de cada erro em uma linha com o prefixo `error:` e termina com o código indicado em
+Em caso de falha, o novomodelo imprime um resumo `Validação: N erros, 0 avisos em <dir>`
+seguido de cada erro em uma linha com o prefixo `erro:` e termina com o código indicado em
 [Códigos de saída](#codigos-de-saida): `1` para um caso ou uma política recusados,
 `2` para um checkpoint de política que o sistema operacional se recusa a ler ou para uma entrada estocástica que não pode ser lida,
 caso em que também imprime o erro de E/S em stderr. Um diretório de caso
@@ -323,25 +327,25 @@ que um arquivo Parquet de entrada pode usar, a arquitetura da máquina e o perfi
 
 ### Linhas da saída
 
-{/* capture: novomodelo version | novomodelo   v0.23.1 | binary: novomodelo-cli sha256 932cf85e | case: none */}
+{/* capture: novomodelo version | novomodelo   v0.23.2 | binary: novomodelo-cli --features pt-br sha256 3f9768e0 | case: none */}
 
 ```
-novomodelo   v0.23.1
-solver: HiGHS 1.13.1
-comm:   local
-codecs: zstd, snappy, gzip, lz4
-arch:   x86_64-linux
-build:  release (lto=thin)
+novomodelo   v0.23.2
+solver:      HiGHS 1.13.1
+comunicação: local
+codecs:      zstd, snappy, gzip, lz4
+arquitetura: x86_64-linux
+compilação:  release (lto=thin)
 ```
 
 | Linha                               | Descrição                                                             |
 | ---------------------------------- | ----------------------------------------------------------------------- |
 | `novomodelo v{version}`                 | A versão de release do novomodelo                                               |
 | `solver: {name} {version}`         | Backend de solver de PL ativo e a versão de sua biblioteca — `HiGHS 1.13.1` nos builds padrão; um build com CLP reporta `CLP <version>` |
-| `comm: local` ou `comm: mpi`       | Backend de comunicação (`mpi` somente quando compilado com a feature `mpi`) |
+| `comunicação: local` ou `comunicação: mpi` | Backend de comunicação (`mpi` somente quando compilado com a feature `mpi`) |
 | `codecs: {codec}, …`              | Codecs de compressão que um arquivo Parquet de entrada pode usar (`zstd, snappy, gzip, lz4`); um arquivo sem compressão também é lido |
-| `arch: {arch}-{os}`                | Arquitetura da CPU e sistema operacional da máquina                              |
-| `build: release (lto=thin)` ou `build: debug` | Perfil de build                                                |
+| `arquitetura: {arch}-{os}`        | Arquitetura da CPU e sistema operacional da máquina                              |
+| `compilação: release (lto=thin)` ou `compilação: debug` | Perfil de build                                                |
 
 ### Argumentos
 
@@ -368,7 +372,7 @@ Nenhuma.
 Uma referência pendente (um ID de entidade que aponta para uma entidade inexistente) aparece
 como uma linha `InvalidReference` dentro de uma violação de restrição semântica (código de saída 1).
 
-As mensagens de erro são impressas em stderr com o prefixo `error:` e linhas de dica. Consulte
+As mensagens de erro são impressas em stderr com o prefixo `erro:` e linhas de dica. Consulte
 [Códigos de erro](/reference/error-codes/) para um catálogo detalhado, incluindo
 [Erros de carregamento da política](/reference/error-codes/#erros-de-carga-da-politica). Para a causa e a correção das falhas que um estudo costuma encontrar, consulte [Solução de problemas](/running/troubleshooting/).
 
