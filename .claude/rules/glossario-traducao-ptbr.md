@@ -41,8 +41,9 @@ Objetivo: texto técnico natural em português do Brasil, com a terminologia do 
 |---|---|
 | stochastic dual dynamic programming | programação dinâmica dual estocástica |
 | hydrothermal dispatch | despacho hidrotérmico |
+| power system(s) | sistema(s) elétrico(s) de potência |
 | cut / Benders cut | corte / corte de Benders |
-| pool | conjunto |
+| pool (de cortes/linhas) | conjunto |
 | cut pool | conjunto de cortes |
 | terminal pool | conjunto final |
 | terminal condition | condição final |
@@ -183,7 +184,9 @@ Termos marcados como novos aguardam aprovação da cliente.
 | `WARN` | `AVISO` | novo; rótulo de nível dos avisos registrados no stderr |
 | `ERROR` | ` ERRO` | novo; rótulo de nível dos erros registrados no stderr, alinhado à direita na largura de 5 caracteres dos rótulos |
 | `->` | `->` mantido | seta das dicas |
-| rank | processo | processo MPI; "rank 0" vira "processo 0" |
+| rank | processo | aprovado como `processo`; passa a `processo (rank)` na primeira menção que nomeia um processo: "rank 0" vira "processo (rank) 0", "por processo (rank)", "entre processos (ranks)"; junto de MPI, `processo (rank MPI)`; em contagens e repetições fica `processo`; as linhas por host também (`node-a: processos 0–2  (3 processos)`) |
+| thread pool | pool de threads | novo; termo em inglês mantido; não é o conjunto de cortes |
+| simulation pool (solver pool) | pool da simulação | novo |
 | rayon thread(s) | thread(s) | "rayon" mantido como nome da biblioteca |
 | training | treinamento | |
 | simulation | simulação | |
@@ -240,7 +243,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | priced (at) | precificada (em) | novo; data de precificação da política de fronteira |
 | copied / mapped by date / dropped | copiados / mapeados por data / descartados | novo; contagens de estados da reconciliação da política de fronteira ("mapped by date" substitui "fanned out" → "replicados"); "Descartados:" também rotula a linha dos estados de origem descartados. Fora desse contexto, "mapped" e "dropped" seguem o sentido local (por exemplo "associado", "removido", "ignorado") |
 | boundary reconciliation | reconciliação da política de fronteira | novo; forma longa, só nas linhas do `validate`, que não têm título acima; a forma curta fica na ajuda e na falha de gravação (por contexto) |
-| peer (rank) | processo par | novo |
+| peer (rank) | outro processo (rank) | novo; substitui a forma aprovada sem o `(rank)` e sem `outro` |
 | fingerprint | impressão digital (fingerprint) | novo |
 | selection | seleção | novo; seleção de cortes |
 | active / generated | ativos / gerados; ativas / geradas | novo; concorda com o substantivo: "cortes ativos", "linhas da política: 480 ativas / 1200 geradas" |
@@ -257,11 +260,11 @@ Termos marcados como novos aguardam aprovação da cliente.
 | panicked | ocorreu um panic / sofreu um panic | novo; "panic" mantido como evento do Rust, pesquisável e relatável |
 | signal handler | manipulador de sinais | novo |
 | re-raise (a signal) | reenviar | novo |
-| root rank / non-root rank | processo raiz / processo não raiz | novo |
+| root rank / non-root rank | processo (rank) raiz / processo (rank) não raiz | novo; substitui a forma aprovada sem o `(rank)` |
 | internal invariant violated | invariante interna violada | novo |
 | packing (allreduce) | empacotamento | novo |
 | drain thread | thread de gravação da simulação | novo; a thread grava os resultados de cada cenário |
-| Power systems in Rust | Sistemas elétricos em Rust | novo; slogan do banner |
+| Power systems in Rust | Sistemas elétricos de potência em Rust | novo; slogan do banner |
 | arch / build (`version`) | arquitetura / compilação | novo; rótulos de `version` |
 | Valid case | Caso válido | novo; resumo de `validate` |
 | filled from storage / defaulted to 0.0 | preenchidos a partir do armazenamento / definidos como 0.0 por padrão | novo |
@@ -316,7 +319,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | overwrite | sobrescrever | novo; na ajuda, terceira pessoa: "Sobrescreve" |
 | parallel scenario processing | processamento paralelo de cenários | novo |
 | possible values | valores possíveis | novo; `[valores possíveis: a, b, c]`; título do bloco "Valores possíveis:" |
-| Power system optimization | Otimização de sistemas elétricos | novo; descrição curta do `--help`; ver "Power systems in Rust" |
+| Power system optimization | Otimização de sistemas elétricos de potência | novo; descrição curta do `--help`; ver "Power systems in Rust" |
 | print (output) | imprimir | novo; na ajuda, terceira pessoa: "Imprime" |
 | Print help | Imprime a ajuda | novo |
 | Print this message | Imprime esta mensagem | novo |
