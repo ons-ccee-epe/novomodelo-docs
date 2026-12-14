@@ -305,7 +305,7 @@ assumem o valor padrão 1,0 em todos os patamares.
 | Nome                                      | Tipo    | Obrigatório | Padrão | Unidade | Descrição                                                                                                          |
 | ----------------------------------------- | ------- | ----------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | `load_factors[].block_factors[].block_id` | inteiro | Sim         | —      | —       | Deve ser um patamar válido do estágio. Índice do patamar dentro do estágio, a partir de 0.                         |
-| `load_factors[].block_factors[].factor`   | número  | Sim         | —      | —       | Deve ser > 0 e finito. Multiplicador aplicado à realização estocástica da carga (MW) neste barramento e patamar.   |
+| `load_factors[].block_factors[].factor`   | número  | Sim         | —      | —       | Deve ser >= 0 e finito; `0.0` zera a carga neste barramento e patamar. Multiplicador aplicado à realização estocástica da carga (MW) neste barramento e patamar. |
 
 **Efeito:** `load_rhs = mean_mw * stochastic_noise_factor * block_factor`.
 Um fator igual a 1,0 mantém a carga inalterada. Valores menores que 1,0 reduzem a
@@ -361,7 +361,7 @@ fatores assumem o valor padrão 1,0 em todos os patamares.
 | Nome                                                  | Tipo    | Obrigatório | Padrão | Unidade | Descrição                                                                                                 |
 | ----------------------------------------------------- | ------- | ----------- | ------ | ------- | --------------------------------------------------------------------------------------------------------- |
 | `non_controllable_factors[].block_factors[].block_id` | inteiro | Sim         | —      | —       | Deve ser um patamar válido do estágio. Índice do patamar dentro do estágio, a partir de 0.                |
-| `non_controllable_factors[].block_factors[].factor`   | número  | Sim         | —      | —       | Deve ser > 0 e finito. Multiplicador aplicado ao limite de geração disponível do estágio para este patamar. |
+| `non_controllable_factors[].block_factors[].factor`   | número  | Sim         | —      | —       | Deve ser >= 0 e finito; `0.0` zera a geração disponível neste patamar. Multiplicador aplicado ao limite de geração disponível do estágio para este patamar. |
 
 **Efeito:** para uma fonte sem modelo estocástico de disponibilidade,
 `available_mw_block = available_generation_mw * block_factor`; para uma fonte com linhas em
@@ -370,8 +370,9 @@ razão de disponibilidade realizada no cenário, sorteada do modelo desse arquiv
 `external_ncs_scenarios.parquet`. Uma fonte sem linha nesse arquivo que obtém sua disponibilidade de
 `external_ncs_scenarios.parquet` no esquema `external` não é escalada pelos fatores.
 Um fator igual a 1,0 mantém o limite inalterado; fatores abaixo de 1,0 reduzem a
-geração disponível e fatores acima de 1,0 a elevam. O fator deve ser estritamente
-positivo — `0.0` é rejeitado na carga.
+geração disponível e fatores acima de 1,0 a elevam. Um fator `0.0` é aceito e zera
+a geração disponível do patamar, como a de uma fonte solar no patamar leve; um
+fator negativo ou não finito é rejeitado na carga.
 
 ---
 

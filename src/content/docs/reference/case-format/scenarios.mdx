@@ -304,7 +304,7 @@ to 1.0 for every block.
 | Name                                      | Type    | Required | Default | Units | Description                                                                                            |
 | ----------------------------------------- | ------- | -------- | ------- | ----- | ------------------------------------------------------------------------------------------------------ |
 | `load_factors[].block_factors[].block_id` | integer | Yes      | —       | —     | Must be a valid block for stage. Zero-based block index within the stage.                              |
-| `load_factors[].block_factors[].factor`   | number  | Yes      | —       | —     | Must be > 0, finite. Multiplier applied to the stochastic load realization (MW) at this bus and block. |
+| `load_factors[].block_factors[].factor`   | number  | Yes      | —       | —     | Must be >= 0, finite; `0.0` zeroes the load at this bus and block. Multiplier applied to the stochastic load realization (MW) at this bus and block. |
 
 **Effect:** `load_rhs = mean_mw * stochastic_noise_factor * block_factor`.
 A factor of 1.0 leaves the load unchanged. Values less than 1.0 reduce load;
@@ -359,7 +359,7 @@ for every block.
 | Name                                                  | Type    | Required | Default | Units | Description                                                                                     |
 | ----------------------------------------------------- | ------- | -------- | ------- | ----- | ----------------------------------------------------------------------------------------------- |
 | `non_controllable_factors[].block_factors[].block_id` | integer | Yes      | —       | —     | Must be a valid block for stage. Zero-based block index within the stage.                       |
-| `non_controllable_factors[].block_factors[].factor`   | number  | Yes      | —       | —     | Must be > 0, finite. Multiplier applied to the stage available generation bound for this block. |
+| `non_controllable_factors[].block_factors[].factor`   | number  | Yes      | —       | —     | Must be >= 0, finite; `0.0` zeroes the available generation in this block. Multiplier applied to the stage available generation bound for this block. |
 
 **Effect:** for a source with no stochastic availability model,
 `available_mw_block = available_generation_mw * block_factor`; for a source with rows in
@@ -368,8 +368,9 @@ realized availability ratio of the scenario, drawn from that file's model or, un
 `external_ncs_scenarios.parquet`. A source with no row in that file that draws its availability from
 `external_ncs_scenarios.parquet` under the `external` scheme is not scaled by the factors.
 A factor of 1.0 leaves the bound unchanged; factors below 1.0 reduce available
-generation and factors above 1.0 raise it. The factor must be strictly positive —
-`0.0` is rejected at load.
+generation and factors above 1.0 raise it. A factor of `0.0` is accepted and zeroes
+the block's available generation, as for a solar source in the light block; a
+negative or non-finite factor is rejected at load.
 
 ---
 
