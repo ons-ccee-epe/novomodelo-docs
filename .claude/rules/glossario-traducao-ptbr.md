@@ -354,6 +354,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 
 | Inglês | Português | Observação |
 |---|---|---|
+| 1-based / 0-based | contado a partir de 1 / contado a partir de 0 | novo; convenção de numeração de um índice impresso |
 | absolute bounds / absolute volume | limites absolutos / volume absoluto | novo |
 | activation condition | condição de ativação | novo; condição que ativa a restrição |
 | advisory range | faixa recomendada | novo |
@@ -376,6 +377,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | at the end of the expression | no fim da expressão | novo; erro de expressão que termina cedo |
 | base config | configuração base | novo |
 | basic entries | entradas básicas | novo |
+| binding counters / binding activity | contadores de atividade na solução / atividade na solução | novo; "atividade na solução" é o sentido de "binding" do glossário de referência; "contadores" não é traduzido nos rótulos (regra iv) |
 | block hours | horas do patamar | novo |
 | boundary conditions | condições de contorno | novo; "contorno" fica para "condições de contorno"; ver "boundary policy" |
 | boundary date | data de fronteira | novo; data da condição de contorno |
@@ -418,6 +420,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | dangling downstream reference | a cascata referencia uma UHE a jusante inexistente | novo; frase completa da mensagem |
 | data term | termo de dados | novo |
 | decision reach | alcance de decisão | novo |
+| declared study stage | estágio declarado do estudo | novo; o estágio é que é declarado; ver "study stage" |
 | deficit segment | segmento de déficit | novo; segmento da curva de déficit (`DeficitCurveDefect`) |
 | degenerate points | pontos degenerados | novo; pontos degenerados do ajuste |
 | delivery interval | intervalo de entrega | novo; a partir de "estágio de entrega" |
@@ -433,6 +436,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | discretization points | pontos de discretização | novo |
 | division by zero | divisão por zero | novo |
 | dormant slot | slot inativo | novo; "estava inativo na política de origem" |
+| double-relational range | intervalo com dois operadores relacionais | novo; ver "relational operator / comparison operator" |
 | doubling chain | cadeia de duplicação | novo; cadeia que dobra o tamanho a cada referência |
 | downstream reference level | nível de referência de jusante | novo |
 | draws (entities) / pins (a column) / is exempt | sorteia / fixa uma coluna / é isenta | novo; verbos do comportamento da seleção: sorteia entidades, fixa uma coluna, está isenta |
@@ -440,6 +444,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | eigenvalue | autovalor | novo |
 | element (of a buffer) | elemento | novo |
 | endpoint (of a bound) | extremo | novo |
+| endpoint shift | deslocamento do extremo | novo; "extremo" é o limite, ver "endpoint (of a bound)" |
 | endpoint buses | barramentos de extremidade | novo; barramentos nas pontas de uma linha; distinto de "extremo" (limite) |
 | ends on / starts on | termina em / começa em | novo |
 | energy conversion | conversão de energia | novo; conversão entre unidades de energia |
@@ -449,6 +454,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | enumerated forward traversal | travessia forward enumerada | novo; "forward" fica sem tradução, como no glossário |
 | enumerated scenario count | contagem de cenários enumerados | novo; cenários derivados da seleção enumerada |
 | equivalent head (mean) | queda equivalente (média) | novo; queda equivalente média |
+| evicted (cut row) | removida | novo; linha de corte removida do conjunto; não "eliminada" |
 | exactly 12 elements (one per calendar month) | exatamente 12 elementos (um por mês do calendário) | novo |
 | exceeds | excede | novo; verbo de limite superior |
 | external classes occupying a slot | classes externas que ocupam slot | novo |
@@ -497,6 +503,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | lag slot | slot de defasagem | novo; "tendência hidrológica" traduz "inflow-lag seed"; "slot" mantido, como nas páginas |
 | lag-state depth; lag depth | profundidade do estado de defasagem; profundidade de defasagem | novo; "slot de defasagem" já consta |
 | last N iterations | últimas N iterações | novo; N últimas iterações |
+| lazy solve | resolução preguiçosa (lazy) | novo; "lazy" fica entre parênteses na primeira ocorrência |
 | leading or trailing whitespace | espaços no início ou no fim | novo |
 | least squares | mínimos quadrados | novo |
 | list of hydros | lista de UHEs | novo |
@@ -545,6 +552,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | parse error | erro de análise sintática | novo |
 | partial estimation | estimação parcial | novo; estimação de parte das estatísticas |
 | path-product sum, root to leaf | soma dos produtos dos caminhos da raiz à folha | novo; probabilidades dos caminhos da árvore |
+| payload | carga útil | novo; carga transportada entre as etapas da biblioteca |
 | penalty ordering | ordenação de penalidades | novo |
 | penalty value | valor da penalidade | novo |
 | per-prefix state reconstruction | reconstrução do estado por prefixo | novo; estado reconstruído para cada prefixo |
@@ -594,11 +602,13 @@ Termos marcados como novos aguardam aprovação da cliente.
 | schema error | erro de esquema | novo |
 | season | período sazonal | novo; ver "seasonal stats" acima |
 | season descriptor | descritor sazonal | novo; descrição do período sazonal |
-| seasonal cycle | ciclo sazonal | novo; os valores `Monthly`, `Weekly` e `Custom` ficam como estão |
+| seasonal cycle | ciclo sazonal | novo; rótulos `mensal` / `semanal` / `personalizado` / `ausente` / `desconhecido`, no quadro `(ciclo do estudo: …, ciclo da origem: …)`; substitui a nota de que `Monthly`, `Weekly` e `Custom` ficam como estão |
 | seasonal mean inflow | afluência média sazonal | novo |
 | seasonal value; undeclared parameter; expression parameters | valor sazonal; parâmetro não declarado; parâmetros de expressão | novo |
 | seed-deterministic | determinística pela semente | novo; "semente" é a semente do gerador (seed (RNG)) |
 | seed (filling storage) | valor inicial | novo; substitui "semente" para o armazenamento de uma usina em enchimento; "semente" fica só para "seed (RNG)" |
+| seed window | janela de semeadura | novo; janela de estágios usada para semear o estado |
+| selection pass | seleção | novo; passagem de seleção de cortes |
 | self-describing cuts | cortes autodescritivos | novo; cortes que carregam a própria descrição |
 | serialization error for entity | erro de serialização da entidade | novo |
 | short-circuit | curto-circuito | novo |
@@ -608,6 +618,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | singleton opening set | conjunto de aberturas com um único elemento | novo; conjunto de aberturas com um só elemento |
 | slot active flag | indicador de atividade do slot | novo; "indicador de atividade" consta dentro de "binding" |
 | slot block; slot identity | bloco de slots; identidade do slot | novo; "slot" mantido, como nas páginas |
+| slot count | número de slots | novo; "slot" mantido, como nas páginas; ver "dimension mismatch / count mismatch" |
 | slot intercept | termo independente do slot | novo; termo independente de um slot na comparação de fronteira |
 | slot role | papel do slot | novo; papel de um slot na comparação de fronteira |
 | slot-occupying (external class) | que ocupa slot | novo; ver "external classes occupying a slot"; "slot" mantido |
@@ -625,6 +636,8 @@ Termos marcados como novos aguardam aprovação da cliente.
 | std ratio | razão de desvio padrão | novo |
 | stochastic error | erro estocástico | novo; rótulo de erro do diagnóstico estocástico |
 | storage / inflow-lag / transit-bucket / anticipated / other-identity (family names) | `storage` / `inflow-lag` / `transit-bucket` / `anticipated` / `other-identity` | novo; mantido em inglês; valor do relatório de reconciliação |
+| Thermal / Hydro / Line / Pumping / Contract / Bus / NonControllableSource / GenericConstraint (bound-family labels) | `Thermal` / `Hydro` / `Line` / `Pumping` / `Contract` / `Bus` / `NonControllableSource` / `GenericConstraint` | novo; mantido em inglês; rótulos de família de limites, inclusive `Hydro` para grupos de unidades hidrelétricas |
+| inflow / load / ncs (entity classes) | `inflow` / `load` / `ncs` | novo; mantido em inglês; nomes das classes de entidade |
 | storage range; useful range | faixa de armazenamento; faixa útil | novo; faixa de armazenamento do reservatório |
 | stored basis | base armazenada | novo; "bases armazenadas não usadas: {count} ..." é o prefixo que os impressores de run e validate reconhecem |
 | stored cut record | registro | novo; o glossário tem "registro de detentores" |
