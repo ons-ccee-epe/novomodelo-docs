@@ -226,7 +226,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | reconciliation | reconciliação | |
 | linearized | linearizada | novo |
 | planes | planos | novo; planos da FPHA |
-| first-try / retried / failed | de primeira / repetidas / falhas | novo |
+| first-try / retried / failed | na primeira tentativa / repetidas / falhas | novo |
 | time split | divisão do tempo | novo |
 | scenario | cenário | |
 | barrier | barreira | novo; barreira de sincronização MPI |
@@ -239,28 +239,28 @@ Termos marcados como novos aguardam aprovação da cliente.
 | backend | backend | mantido; nome do backend de comunicação, como identificador |
 | priced (at) | precificada (em) | novo; data de precificação da política de fronteira |
 | copied / mapped by date / dropped | copiados / mapeados por data / descartados | novo; contagens de estados da reconciliação da política de fronteira ("mapped by date" substitui "fanned out" → "replicados"); "Descartados:" também rotula a linha dos estados de origem descartados. Fora desse contexto, "mapped" e "dropped" seguem o sentido local (por exemplo "associado", "removido", "ignorado") |
-| boundary reconciliation | reconciliação da política de fronteira | novo; prefixo das linhas de reconciliação do `validate` |
+| boundary reconciliation | reconciliação da política de fronteira | novo; forma longa, só nas linhas do `validate`, que não têm título acima; a forma curta fica na ajuda e na falha de gravação (por contexto) |
 | peer (rank) | processo par | novo |
 | fingerprint | impressão digital (fingerprint) | novo |
 | selection | seleção | novo; seleção de cortes |
 | active / generated | ativos / gerados; ativas / geradas | novo; concorda com o substantivo: "cortes ativos", "linhas da política: 480 ativas / 1200 geradas" |
-| completed / failed | concluídos / falhos | novo |
+| completed / failed | concluídos / com falha | novo |
 | scaling (report) | escalonamento | novo |
 | artifacts | artefatos | novo |
-| LP avg (progress bar) | PL média | novo |
+| LP avg (progress bar) | PL (média): | novo; "PL" é masculino, então a média vai entre parênteses |
 | starting... | iniciando... | novo |
 | max | máx / máxima | novo; "máx" em rótulos curtos, "ordem máxima" na proveniência |
 | I/O error | erro de E/S | novo |
-| wire format | formato de transmissão | novo; formato das mensagens entre processos MPI |
+| wire format | formato de serialização | novo; formato serializado das mensagens entre processos MPI |
 | report it at <URL> | relate o problema em <URL> | novo |
 | write (checkpoint, outputs) | gravação / gravar | novo |
-| panicked | entrou em pânico | novo |
-| signal handler | tratador de sinais | novo |
-| re-raise (a signal) | reemitir | novo |
+| panicked | ocorreu um panic / sofreu um panic | novo; "panic" mantido como evento do Rust, pesquisável e relatável |
+| signal handler | manipulador de sinais | novo |
+| re-raise (a signal) | reenviar | novo |
 | root rank / non-root rank | processo raiz / processo não raiz | novo |
 | internal invariant violated | invariante interna violada | novo |
 | packing (allreduce) | empacotamento | novo |
-| drain thread | thread de drenagem | novo |
+| drain thread | thread de gravação da simulação | novo; a thread grava os resultados de cada cenário |
 | Power systems in Rust | Sistemas elétricos em Rust | novo; slogan do banner |
 | arch / build (`version`) | arquitetura / compilação | novo; rótulos de `version` |
 | Valid case | Caso válido | novo; resumo de `validate` |
@@ -287,7 +287,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | auto-detect | detecção automática | novo |
 | available templates | modelos de caso disponíveis | novo |
 | banner | banner | novo; mantido; ver "Power systems in Rust" |
-| boundary reconciliation (help text, write failure) | reconciliação da fronteira | novo; forma curta, usada no `--help` do `validate` e na falha de gravação; o prefixo das linhas do `validate` segue "reconciliação da política de fronteira" acima |
+| boundary reconciliation (help text, write failure) | reconciliação da fronteira | novo; forma curta, usada no `--help` do `validate` e na falha de gravação, onde uma opção ou mensagem de fronteira dá o contexto; o prefixo das linhas do `validate` segue "reconciliação da política de fronteira" acima |
 | built with the `mpi` feature | compilado com a feature `mpi` | novo |
 | color output | saída colorida | novo |
 | Commands (heading) | Comandos | novo; título da seção |
@@ -306,7 +306,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | input types | tipos de entrada | novo |
 | invalid UTF-8 was detected in one or more arguments | `foi detectado UTF-8 inválido em um ou mais argumentos` | novo |
 | invalid value | valor '..' inválido para '..' | novo; adjetivo depois do substantivo |
-| launched under (a launcher) | iniciado sob | novo |
+| launched under (a launcher) | iniciado por | novo |
 | list ... and exit | Lista ... e encerra | novo |
 | local backend / MPI backend | backend local / backend MPI | novo |
 | manage (files) | gerenciar | novo; na ajuda, terceira pessoa: "Gerencia" |
@@ -321,12 +321,12 @@ Termos marcados como novos aguardam aprovação da cliente.
 | Print help | Imprime a ajuda | novo |
 | Print this message | Imprime esta mensagem | novo |
 | progress bars | barras de progresso | novo |
-| scaffold (a case directory or template) | criar a estrutura | novo; estrutura de um diretório do caso ou de um modelo de caso |
+| scaffold (a case directory or template) | gerar a estrutura | novo; estrutura de um diretório do caso ou de um modelo de caso; "modelo de caso" já traduz template |
 | schema files | arquivos de esquema | novo |
 | see a summary with `-h` | veja um resumo com '-h' | novo; aspas simples, como no catálogo |
 | see more with `--help` | veja mais com '--help' | novo; aspas simples, como no catálogo |
 | single-process | processo único | novo |
-| stream (stdout/stderr, non-TTY) | fluxo | novo |
+| stream (stdout/stderr, non-TTY) | saída / canal | novo |
 | subcommand(s) | subcomando(s) | novo |
 | subcommands (possible values) | `[subcomandos: {list}]` | novo; forma entre colchetes |
 | suppress | suprimir | novo; na ajuda, terceira pessoa: "Suprime" |
@@ -337,7 +337,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | the following required arguments were not provided: | os seguintes argumentos obrigatórios não foram informados: | novo |
 | tip | dica: | novo; rótulo; o imperativo nas dicas segue a convenção (vi) |
 | tip: remove the double dash | `o subcomando {subcommand} existe; para usá-lo, remova o {dashes} antes dele` | novo; dica |
-| tip: subcommand-only argument | `{usage} existe` | novo; dica |
+| tip: subcommand-only argument | `use {usage}` | novo; dica; a dica irmã "remove the double dash" mantém a forma longa, porque explica o porquê |
 | to pass X as a value, use Y | para passar X como valor, use Y | novo |
 | unexpected argument X found | argumento X inesperado | novo |
 | unexpected value X for Y; no more were expected | `valor {value} inesperado para {arg}; nenhum outro era esperado` | novo |
@@ -384,7 +384,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | fallback | comportamento alternativo | novo |
 | field | campo | novo |
 | filling schedule | cronograma de enchimento | novo; ver "filling" do glossário de referência |
-| fishing equality | igualdade de fishing | novo; "fishing" fica em inglês, como termo técnico |
+| fishing equality | igualdade de entrega (fishing) | novo; "fishing" fica em inglês entre parênteses, como termo técnico; mesmo substantivo de "igualdade de entrega do PL" |
 | forward commitment | compromisso antecipado | novo; distinto de "commitment" (compromisso de despacho) |
 | FPHA hyperplanes | hiperplanos da FPHA | novo |
 | fused terminal slice | fatia terminal fundida | novo |
@@ -402,16 +402,16 @@ Termos marcados como novos aguardam aprovação da cliente.
 | numerical floor | piso numérico | novo |
 | Operating / Filling (lifecycle phases) | em operação / em enchimento | novo |
 | outflow window | janela de defluência | novo |
-| override (floor, warning) | sobrescrita | novo; em avisos de piso de usina; ver "override" a seguir |
-| override (row of a bound file) | substituição | novo; o catálogo usa "substituição" para linhas de `hydro_bounds` e de curva de déficit, e "sobrescrita" em outro aviso (ver "override" acima) |
-| padded (calendar) | completado | novo |
+| override (floor, warning) | sobrescrita | novo; por contexto: valor sobrescrito sem efeito, em avisos de piso de usina; ver "override" a seguir |
+| override (row of a bound file) | substituição | novo; por contexto: valor de substituição de uma linha de `hydro_bounds` ou de curva de déficit; ver "override" acima |
+| padded (calendar) | estendido | novo; a mesma mensagem já diz "estendido com cópias do último estágio" |
 | PAR stationarity check | verificação de estacionariedade do PAR | novo |
 | parallel (stage) | paralelo | novo; "o estágio N é paralelo" |
 | parse error | erro de análise sintática | novo |
 | penalty ordering | ordenação de penalidades | novo |
 | periodic autocorrelation / singular closure | autocorrelação periódica / fechamento singular | novo |
 | post-study calendar | calendário pós-estudo | novo |
-| predicate-eligible | elegível pelo predicado | novo |
+| predicate-eligible | que atende ao predicado | novo |
 | prefix coherence | coerência de prefixo | novo |
 | raw column count | contagem bruta de colunas | novo |
 | raw scenarios | cenários brutos | novo |
@@ -436,7 +436,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | supply the value from exactly one source | forneça o valor em apenas uma das fontes | novo; imperativo, como nas dicas |
 | sweeps (Jacobi method) | varreduras | novo |
 | terminal leaf | folha terminal | novo |
-| tile (stages) | ladrilhar | novo; "ladrilham" na terceira pessoa do plural, como em `error-codes.mdx` |
+| tile (stages) | cobrir | novo; "cobrir exatamente … sem lacunas nem sobreposições", como nas páginas publicadas |
 | travel-time arc | arco com tempo de viagem | novo; ver "travel time" do glossário de referência |
 | turbine capacity | capacidade de turbinamento | novo |
 | unit group | grupo de unidades geradoras | novo; mesmo termo de "hydro unit group" do glossário de referência |
