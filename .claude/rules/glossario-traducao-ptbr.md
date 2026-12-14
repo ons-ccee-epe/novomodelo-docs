@@ -357,7 +357,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | advisory range | faixa recomendada | novo |
 | affected hydro(s) | UHE afetada(s) | novo |
 | anchor (a lead to a calendar) | ancorar | novo |
-| anticipated thermal | usina termelétrica com despacho antecipado | novo; ver "anticipated dispatch" do glossário de referência |
+| anticipated thermal | usina termelétrica com despacho antecipado | novo; ver "anticipated dispatch" do glossário de referência; como qualificador: "com despacho antecipado" ("toda usina termelétrica com despacho antecipado") |
 | as drawn | como sorteadas | novo |
 | boundary conditions | condições de contorno | novo; "contorno" fica para "condições de contorno"; ver "boundary policy" |
 | buffer | buffer | novo; mantido como estrangeirismo |
@@ -378,6 +378,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | decision reach | alcance de decisão | novo |
 | delivery stage | estágio de entrega | novo |
 | deprecated | obsoleto | novo |
+| dimension-only (boundary load) | carregamento verificado apenas pelas dimensões | novo; carregamento de condições de contorno sem manifesto de entidades |
 | eigenvalue | autovalor | novo |
 | element (of a buffer) | elemento | novo |
 | endpoint (of a bound) | extremo | novo |
@@ -394,6 +395,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | historical window | janela histórica | novo |
 | hydro geometry rows | linhas de geometria do reservatório | novo |
 | I/O error reading / accessing a file | erro de E/S ao ler / ao acessar | novo; ver "I/O error" acima; o catálogo usa "erro de E/S ao ler o arquivo" |
+| inflow lags | defasagens de afluência | novo; substitui "defasagens de vazão afluente"; ver "lag slot" |
 | inflow non-negativity method | método de não negatividade da afluência | novo |
 | interior boundary | fronteira interior | novo; ver "right boundary" (fronteira direita) do glossário de referência |
 | inverted interval | intervalo invertido | novo |
@@ -401,9 +403,11 @@ Termos marcados como novos aguardam aprovação da cliente.
 | LP delivery equality | igualdade de entrega do PL | novo |
 | manifest error | erro de manifesto | novo |
 | matures / matured (column) | chega à maturação / coluna de geração maturada | novo; "maturada" é novo |
+| names (refers to) | indica | novo; verbo; substitui "nomeia"; não é o substantivo "nome" |
 | noise group | grupo de ruído | novo |
 | numerical floor | piso numérico | novo |
 | Operating / Filling (lifecycle phases) | em operação / em enchimento | novo |
+| operating / filling (pumping phase) | em operação / em enchimento | novo; fase de uma usina hidrelétrica de origem ou de destino de uma usina elevatória; ver "Operating / Filling (lifecycle phases)" |
 | outflow window | janela de defluência | novo |
 | override (floor, warning) | sobrescrita | novo; por contexto: valor sobrescrito sem efeito, em avisos de piso de usina; ver "override" a seguir |
 | override (row of a bound file) | substituição | novo; por contexto: valor de substituição de uma linha de `hydro_bounds` ou de curva de déficit; ver "override" acima |
@@ -425,8 +429,10 @@ Termos marcados como novos aguardam aprovação da cliente.
 | schema error | erro de esquema | novo |
 | season | período sazonal | novo; ver "seasonal stats" acima |
 | seasonal cycle | ciclo sazonal | novo; os valores `Monthly`, `Weekly` e `Custom` ficam como estão |
+| seed (filling storage) | valor inicial | novo; substitui "semente" para o armazenamento de uma usina em enchimento; "semente" fica só para "seed (RNG)" |
 | serialization error for entity | erro de serialização da entidade | novo |
 | short-circuit | curto-circuito | novo |
+| slot-occupying (external class) | que ocupa slot | novo; ver "external classes occupying a slot"; "slot" mantido |
 | spectral decomposition | decomposição espectral | novo |
 | spectral radius of the periodic monodromy | raio espectral da monodromia periódica | novo |
 | split plant / bus selector | usina dividida entre barramentos / seletor de barramento | novo |
