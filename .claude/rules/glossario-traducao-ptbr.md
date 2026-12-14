@@ -354,68 +354,109 @@ Termos marcados como novos aguardam aprovação da cliente.
 
 | Inglês | Português | Observação |
 |---|---|---|
+| absolute bounds / absolute volume | limites absolutos / volume absoluto | novo |
 | advisory range | faixa recomendada | novo |
 | affected hydro(s) | UHE afetada(s) | novo |
+| ancestor (directory) | ancestral | novo; diretório ancestral |
 | anchor (a lead to a calendar) | ancorar | novo |
+| angle tolerance / distance tolerance | tolerância de ângulo / tolerância de distância | novo |
 | anticipated thermal | usina termelétrica com despacho antecipado | novo; ver "anticipated dispatch" do glossário de referência; como qualificador: "com despacho antecipado" ("toda usina termelétrica com despacho antecipado") |
+| array (JSON) | array | novo; termo de JSON, mantido na prosa técnica: "no array `hydros`" |
 | as drawn | como sorteadas | novo |
+| base config | configuração base | novo |
+| block hours | horas do patamar | novo |
 | boundary conditions | condições de contorno | novo; "contorno" fica para "condições de contorno"; ver "boundary policy" |
 | buffer | buffer | novo; mantido como estrangeirismo |
+| calendar date / calendar day / calendar month | data do calendário / dia do calendário / mês do calendário | novo |
 | child node | nó filho | novo |
 | chronological blocks mode | modo de patamares cronológicos | novo |
 | clamped | limitada | novo |
+| class (sampling class) | classe | novo; classe de amostragem |
+| coefficient | coeficiente | novo |
 | collective operation (MPI) | operação coletiva | novo |
+| collides with | coincide com | novo |
 | column | coluna | novo |
 | commissioning window | janela de entrada em operação | novo; ver "commissioning" do glossário de referência |
 | commitment window | janela de compromisso | novo; ver "commitment" do glossário de referência |
 | communicator (MPI) | comunicador | novo |
 | conditioning window / pre-study period / ongoing period | janela de condicionamento / período pré-estudo / período em andamento | novo |
 | constraint violation | violação de restrição | novo; prefixo do erro de restrição de carga |
+| contains / lies inside | contém / fica dentro de | novo; relação entre diretórios (`ClearedDirRelation`); para "names", ver "names (refers to)" |
+| contiguous | contíguo(a)(s) | novo |
 | convex hull | envoltória convexa | novo |
+| correlation matrix / square / symmetric | matriz de correlação / quadrada / simétrica | novo |
 | correlation schedule / profile | cronograma de correlação / perfil | novo |
 | cumulative capacity at the minimum rate | capacidade acumulada à taxa mínima | novo |
+| CVaR object | objeto CVaR | novo |
 | data term | termo de dados | novo |
 | decision reach | alcance de decisão | novo |
 | delivery stage | estágio de entrega | novo |
 | deprecated | obsoleto | novo |
+| derive automatically | derivar automaticamente | novo |
+| diagonal entry | elemento da diagonal | novo |
+| did you mean | você quis dizer | novo |
 | dimension-only (boundary load) | carregamento verificado apenas pelas dimensões | novo; carregamento de condições de contorno sem manifesto de entidades |
+| duplicate (id, name, row, key) | duplicado(a) | novo; adjetivo depois do substantivo: "id 3 duplicado no array hydros" |
 | eigenvalue | autovalor | novo |
 | element (of a buffer) | elemento | novo |
 | endpoint (of a bound) | extremo | novo |
+| ends on / starts on | termina em / começa em | novo |
+| entry (of an array or window list) | item | novo; "item [2]" |
 | enumerated / sampled selection | seleção enumerada / amostrada | novo |
+| exactly 12 elements (one per calendar month) | exatamente 12 elementos (um por mês do calendário) | novo |
 | external classes occupying a slot | classes externas que ocupam slot | novo |
 | external library | biblioteca externa | novo |
 | fallback | comportamento alternativo | novo |
 | field | campo | novo |
 | filling schedule | cronograma de enchimento | novo; ver "filling" do glossário de referência |
+| finite / non-finite | finito / não finito | novo; valores numéricos e restrições |
 | fishing equality | igualdade de entrega (fishing) | novo; "fishing" fica em inglês entre parênteses, como termo técnico; mesmo substantivo de "igualdade de entrega do PL" |
 | forward commitment | compromisso antecipado | novo; distinto de "commitment" (compromisso de despacho) |
+| forward-pass count | número de simulações forward | novo; "forward" fica sem tradução, como no glossário |
 | FPHA hyperplanes | hiperplanos da FPHA | novo |
 | fused terminal slice | fatia terminal fundida | novo |
+| has type … but … is required | tem tipo … mas … é exigido | novo; o nome do tipo fica como impresso |
+| historical scheme | esquema histórico | novo; "esquema" é o esquema de amostragem, não o esquema JSON |
 | historical window | janela histórica | novo |
 | hydro geometry rows | linhas de geometria do reservatório | novo |
 | I/O error reading / accessing a file | erro de E/S ao ler / ao acessar | novo; ver "I/O error" acima; o catálogo usa "erro de E/S ao ler o arquivo" |
 | inflow lags | defasagens de afluência | novo; substitui "defasagens de vazão afluente"; ver "lag slot" |
 | inflow non-negativity method | método de não negatividade da afluência | novo |
 | interior boundary | fronteira interior | novo; ver "right boundary" (fronteira direita) do glossário de referência |
+| invalid date | data inválida | novo |
 | inverted interval | intervalo invertido | novo |
+| is no longer read | não é mais lida | novo |
+| kind (of a scalar parameter) | tipo | novo; o literal do tipo fica entre aspas, como impresso |
 | lag slot | slot de defasagem | novo; "tendência hidrológica" traduz "inflow-lag seed"; "slot" mantido, como nas páginas |
+| leading or trailing whitespace | espaços no início ou no fim | novo |
+| listed more than once | listada mais de uma vez | novo; "UHE {id} listada mais de uma vez em …" |
+| lists itself | lista a si mesma | novo |
 | LP delivery equality | igualdade de entrega do PL | novo |
 | manifest error | erro de manifesto | novo |
 | matures / matured (column) | chega à maturação / coluna de geração maturada | novo; "maturada" é novo |
+| must be >= 0.0, got {v} | deve ser >= 0.0; recebido {v} | novo; moldura fixa de todo modelo "got" |
+| must exceed | deve ser maior que | novo |
+| mutually exclusive | mutuamente exclusivos | novo |
 | names (refers to) | indica | novo; verbo; substitui "nomeia"; não é o substantivo "nome" |
 | noise group | grupo de ruído | novo |
+| non-negative | não negativo | novo |
+| non-null column | coluna que não aceita nulos | novo |
+| null value / must not be null | valor nulo / não pode ser nulo | novo |
 | numerical floor | piso numérico | novo |
 | Operating / Filling (lifecycle phases) | em operação / em enchimento | novo |
 | operating / filling (pumping phase) | em operação / em enchimento | novo; fase de uma usina hidrelétrica de origem ou de destino de uma usina elevatória; ver "Operating / Filling (lifecycle phases)" |
 | outflow window | janela de defluência | novo |
+| outgoing transition probabilities | probabilidades de transição de saída | novo |
+| overlapping windows | janelas sobrepostas | novo |
 | override (floor, warning) | sobrescrita | novo; por contexto: valor sobrescrito sem efeito, em avisos de piso de usina; ver "override" a seguir |
 | override (row of a bound file) | substituição | novo; por contexto: valor de substituição de uma linha de `hydro_bounds` ou de curva de déficit; ver "override" acima |
+| override key / path segment | chave de sobrescrita / segmento do caminho | novo; ver "override (floor, warning)" |
 | padded (calendar) | estendido | novo; a mesma mensagem já diz "estendido com cópias do último estágio" |
 | PAR stationarity check | verificação de estacionariedade do PAR | novo |
 | parallel (stage) | paralelo | novo; "o estágio N é paralelo" |
 | parse error | erro de análise sintática | novo |
 | penalty ordering | ordenação de penalidades | novo |
+| percentile | percentil | novo |
 | periodic autocorrelation / singular closure | autocorrelação periódica / fechamento singular | novo |
 | post-study calendar | calendário pós-estudo | novo |
 | predicate-eligible | que atende ao predicado | novo |
@@ -424,8 +465,16 @@ Termos marcados como novos aguardam aprovação da cliente.
 | raw scenarios | cenários brutos | novo |
 | realizations axis | eixo de realizações | novo |
 | refusing to write a checkpoint | gravação do checkpoint recusada | novo; `manifest.bin`, `metadata.json`, `cuts/`, `basis/` e `states/` ficam como estão |
+| removes whole | remove por inteiro | novo |
 | reported | informados | novo |
+| required column / missing required column | coluna obrigatória / coluna obrigatória ausente | novo |
+| required field is missing | campo obrigatório ausente | novo |
+| reserved and not yet supported | reservado e ainda não suportado | novo |
+| resolution level / multi-resolution | nível de resolução / multirresolução | novo |
 | resolved generation box | faixa de geração resolvida | novo |
+| resolves to no declared study stage | não corresponde a nenhum estágio declarado do estudo | novo; substitui "estágio do estudo declarado": o estágio é que é declarado; ver "declared study stage" |
+| row (of a table or file) | linha | novo; o contexto a distingue de "linha de transmissão" |
+| scalar parameter | parâmetro escalar | novo |
 | schema error | erro de esquema | novo |
 | season | período sazonal | novo; ver "seasonal stats" acima |
 | seasonal cycle | ciclo sazonal | novo; os valores `Monthly`, `Weekly` e `Custom` ficam como estão |
@@ -441,7 +490,9 @@ Termos marcados como novos aguardam aprovação da cliente.
 | standardized variance | variância padronizada | novo |
 | std ratio | razão de desvio padrão | novo |
 | stub entity | entidade fictícia (stub) | novo |
+| study stage | estágio do estudo | novo |
 | sub-stage lead | antecedência de subestágio | novo |
+| sums to zero / non-finite sum | soma zero / soma não finita | novo; defeito de soma dos pesos (`WeightSumDefect`) |
 | supply the value from exactly one source | forneça o valor em apenas uma das fontes | novo; imperativo, como nas dicas |
 | sweeps (Jacobi method) | varreduras | novo |
 | terminal leaf | folha terminal | novo |
@@ -449,9 +500,12 @@ Termos marcados como novos aguardam aprovação da cliente.
 | travel-time arc | arco com tempo de viagem | novo; ver "travel time" do glossário de referência |
 | turbine capacity | capacidade de turbinamento | novo |
 | unit group | grupo de unidades geradoras | novo; mesmo termo de "hydro unit group" do glossário de referência |
+| unknown column | coluna desconhecida | novo |
 | uprate / post-uprate | repotenciação / pós-repotenciação | novo |
+| valid ISO-8601 date | data ISO 8601 válida | novo |
 | water calendar | calendário da água | novo |
 | water withdrawal | retirada de água | novo |
+| weight vector / normalize | vetor de pesos / normalizar | novo |
 
 ### Convenções de mensagem
 
