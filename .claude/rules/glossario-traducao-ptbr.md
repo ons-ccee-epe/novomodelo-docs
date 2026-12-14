@@ -373,14 +373,14 @@ Termos marcados como novos aguardam aprovação da cliente.
 | array (JSON) | array | novo; termo de JSON, mantido na prosa técnica: "no array `hydros`" |
 | as drawn | como sorteadas | novo |
 | at position | na posição | novo; posição do erro na expressão |
-| at the boundary (side of a checkpoint comparison) | na fronteira | novo; par de "sem checkpoint" |
+| at the boundary (side of a checkpoint comparison) | na fronteira | novo; par de "no checkpoint" |
 | at the end of the expression | no fim da expressão | novo; erro de expressão que termina cedo |
 | base config | configuração base | novo |
 | basic entries | entradas básicas | novo |
 | binding counters / binding activity | contadores de atividade na solução / atividade na solução | novo; "atividade na solução" é o sentido de "binding" do glossário de referência; "contadores" não é traduzido nos rótulos (regra iv) |
 | block hours | horas do patamar | novo |
 | boundary conditions | condições de contorno | novo; "contorno" fica para "condições de contorno"; ver "boundary policy" |
-| boundary date | data de fronteira | novo; data da condição de contorno |
+| boundary date | data de fronteira | novo; data em que a política de fronteira é precificada e carregada; ver "boundary policy" |
 | boundary injection | injeção da fronteira | novo; injeção dos valores de fronteira |
 | branch (of if()) | ramo | novo; cada alternativa de if() |
 | branching; declare structurally | ramificação; declare a ramificação estruturalmente | novo; verbo e instrução: declarar a ramificação na estrutura |
@@ -414,8 +414,8 @@ Termos marcados como novos aguardam aprovação da cliente.
 | correlation schedule / profile | cronograma de correlação / perfil | novo |
 | cost scale | escala de custo | novo; escala dos custos |
 | cumulative capacity at the minimum rate | capacidade acumulada à taxa mínima | novo |
-| cut-receipt stride | passo de recebimento de cortes | novo |
 | cut row | linha de corte | novo; "linhas de corte registradas" |
+| cut-receipt stride | passo de recebimento de cortes | novo |
 | CVaR object | objeto CVaR | novo |
 | dangling downstream reference | a cascata referencia uma UHE a jusante inexistente | novo; frase completa da mensagem |
 | data term | termo de dados | novo |
@@ -444,10 +444,10 @@ Termos marcados como novos aguardam aprovação da cliente.
 | eigenvalue | autovalor | novo |
 | element (of a buffer) | elemento | novo |
 | endpoint (of a bound) | extremo | novo |
-| endpoint shift | deslocamento do extremo | novo; "extremo" é o limite, ver "endpoint (of a bound)" |
 | endpoint buses | barramentos de extremidade | novo; barramentos nas pontas de uma linha; distinto de "extremo" (limite) |
+| endpoint shift | deslocamento do extremo | novo; "extremo" é o limite, ver "endpoint (of a bound)" |
 | ends on / starts on | termina em / começa em | novo |
-| energy conversion | conversão de energia | novo; conversão entre unidades de energia |
+| energy conversion | conversão de energia | novo; conversão de vazão e volume em energia pelas produtibilidades de cada UHE e estágio |
 | entity count | número de entidades | novo; entidades contadas na leitura dos cenários |
 | entry (of an array or window list) | item | novo; "item [2]" |
 | enumerated / sampled selection | seleção enumerada / amostrada | novo |
@@ -481,30 +481,31 @@ Termos marcados como novos aguardam aprovação da cliente.
 | hydro-season pair | par UHE-período sazonal | novo |
 | hyperplane source | origem dos hiperplanos | novo; de onde vêm os hiperplanos |
 | i32 count | contagem i32 | novo; o tipo i32 fica como está |
-| insufficient data | dados insuficientes | novo; impresso com "janela histórica" e "períodos sazonais" |
-| interior branching; non-leaf node | ramificação interior; nó não folha | novo |
-| invalid data (JSON error category) | dado inválido | novo; impresso como "dado inválido na linha 30, coluna 23" |
 | I/O error reading / accessing a file | erro de E/S ao ler / ao acessar | novo; ver "I/O error" acima; o catálogo usa "erro de E/S ao ler o arquivo" |
 | identifier | identificador | novo; nome de variável ou de função na expressão |
 | implied residual variance | variância residual implícita | novo; variância do resíduo derivada das estatísticas |
 | in-sample selection | seleção dentro da amostra (in-sample) | novo; regra da prosa: termo em português e o inglês entre parênteses |
+| inflow / load / ncs (entity classes) | `inflow` / `load` / `ncs` | novo; mantido em inglês; nomes das classes de entidade |
 | inflow lags | defasagens de afluência | novo; substitui "defasagens de vazão afluente"; ver "lag slot" |
 | inflow non-negativity method | método de não negatividade da afluência | novo |
 | inflow process | processo de afluência | novo; processo de afluência |
 | inflow-lag coefficient | coeficiente de defasagem de afluência | novo; coeficiente da defasagem de afluência |
+| insufficient data | dados insuficientes | novo; impresso com "janela histórica" e "períodos sazonais" |
 | interior boundary | fronteira interior | novo; ver "right boundary" (fronteira direita) do glossário de referência |
+| interior branching; non-leaf node | ramificação interior; nó não folha | novo |
 | interrupted run | execução interrompida | novo; execução que parou antes do fim |
+| invalid data (JSON error category) | dado inválido | novo; impresso como "dado inválido na linha 30, coluna 23" |
 | invalid date | data inválida | novo |
 | inverted interval | intervalo invertido | novo |
 | is no longer read | não é mais lida | novo |
 | is not yet implemented | ainda não está implementada | novo; funcionalidade reservada, ainda sem implementação |
-| keyless family | família sem chave | novo; família de entidades sem chave de identificação |
+| keyless family | família sem chave | novo; família da tabela do canal de fuga sem nível de referência de jusante (`downstream_reference_level_m`) |
 | kind (of a scalar parameter) | tipo | novo; o literal do tipo fica entre aspas, como impresso |
 | lag slot | slot de defasagem | novo; "tendência hidrológica" traduz "inflow-lag seed"; "slot" mantido, como nas páginas |
 | lag-state depth; lag depth | profundidade do estado de defasagem; profundidade de defasagem | novo; "slot de defasagem" já consta |
 | last N iterations | últimas N iterações | novo; N últimas iterações |
 | lazy solve | resolução preguiçosa (lazy) | novo; "lazy" fica entre parênteses na primeira ocorrência |
-| leading or trailing whitespace | espaços no início ou no fim | novo |
+| leading or trailing whitespace | espaços em branco no início ou no fim | novo |
 | least squares | mínimos quadrados | novo |
 | list of hydros | lista de UHEs | novo |
 | listed more than once | listada mais de uma vez | novo; "UHE {id} listada mais de uma vez em …" |
@@ -552,7 +553,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | parse error | erro de análise sintática | novo |
 | partial estimation | estimação parcial | novo; estimação de parte das estatísticas |
 | path-product sum, root to leaf | soma dos produtos dos caminhos da raiz à folha | novo; probabilidades dos caminhos da árvore |
-| payload | carga útil | novo; carga transportada entre as etapas da biblioteca |
+| payload | carga útil | novo; dados de uma mensagem MPI do treinamento ("a carga útil do processo (rank) 0"); o adjetivo a distingue de "carga" (carga elétrica) e de "carga de dados" |
 | penalty ordering | ordenação de penalidades | novo |
 | penalty value | valor da penalidade | novo |
 | per-prefix state reconstruction | reconstrução do estado por prefixo | novo; estado reconstruído para cada prefixo |
@@ -588,7 +589,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | requires at least ...; got | exige pelo menos ...; recebido | novo; variante da moldura "deve ser ...; recebido" |
 | reserved and not yet supported | reservado e ainda não suportado | novo |
 | reservoir geometry data | dados de geometria do reservatório | novo; dados da geometria do reservatório |
-| resolution level / multi-resolution | nível de resolução / multirresolução | novo |
+| resolution level / multi-resolution | nível de resolução / com vários níveis de resolução | novo |
 | resolvable season | período sazonal resolvível | novo; período que se resolve em estágios do estudo |
 | resolved generation box | faixa de geração resolvida | novo |
 | resolves to no declared study stage | não corresponde a nenhum estágio declarado do estudo | novo; substitui "estágio do estudo declarado": o estágio é que é declarado; ver "declared study stage" |
@@ -605,15 +606,15 @@ Termos marcados como novos aguardam aprovação da cliente.
 | seasonal cycle | ciclo sazonal | novo; rótulos `mensal` / `semanal` / `personalizado` / `ausente` / `desconhecido`, no quadro `(ciclo do estudo: …, ciclo da origem: …)`; substitui a nota de que `Monthly`, `Weekly` e `Custom` ficam como estão |
 | seasonal mean inflow | afluência média sazonal | novo |
 | seasonal value; undeclared parameter; expression parameters | valor sazonal; parâmetro não declarado; parâmetros de expressão | novo |
-| seed-deterministic | determinística pela semente | novo; "semente" é a semente do gerador (seed (RNG)) |
 | seed (filling storage) | valor inicial | novo; substitui "semente" para o armazenamento de uma usina em enchimento; "semente" fica só para "seed (RNG)" |
-| seed window | janela de semeadura | novo; janela de estágios usada para semear o estado |
+| seed window | janela de semeadura | novo; janela, em iterações, que semeia o conjunto residente de cortes da resolução preguiçosa (`selection.seed_window`), como em `math/cut-management.mdx` §8.1 |
+| seed-deterministic | determinística para uma mesma semente | novo; "semente" é a semente do gerador (seed (RNG)) |
 | selection pass | seleção | novo; passagem de seleção de cortes |
 | self-describing cuts | cortes autodescritivos | novo; cortes que carregam a própria descrição |
 | serialization error for entity | erro de serialização da entidade | novo |
 | short-circuit | curto-circuito | novo |
 | sibling nodes; reserved root source; P(root→n) | nós irmãos; fonte de raiz reservada; P(raiz→n) | novo; "raiz" é traduzida dentro do símbolo |
-| sibling requirement | requisito complementar | novo; requisito entre irmãos de uma mesma seleção |
+| sibling requirement | requisito complementar | novo; requisito que acompanha o anterior: um conjunto de aberturas com um único elemento em todos os nós |
 | single-node terminal pool | conjunto final de um único nó | novo; o glossário tem "conjunto final" |
 | singleton opening set | conjunto de aberturas com um único elemento | novo; conjunto de aberturas com um só elemento |
 | slot active flag | indicador de atividade do slot | novo; "indicador de atividade" consta dentro de "binding" |
@@ -636,8 +637,6 @@ Termos marcados como novos aguardam aprovação da cliente.
 | std ratio | razão de desvio padrão | novo |
 | stochastic error | erro estocástico | novo; rótulo de erro do diagnóstico estocástico |
 | storage / inflow-lag / transit-bucket / anticipated / other-identity (family names) | `storage` / `inflow-lag` / `transit-bucket` / `anticipated` / `other-identity` | novo; mantido em inglês; valor do relatório de reconciliação |
-| Thermal / Hydro / Line / Pumping / Contract / Bus / NonControllableSource / GenericConstraint (bound-family labels) | `Thermal` / `Hydro` / `Line` / `Pumping` / `Contract` / `Bus` / `NonControllableSource` / `GenericConstraint` | novo; mantido em inglês; rótulos de família de limites, inclusive `Hydro` para grupos de unidades hidrelétricas |
-| inflow / load / ncs (entity classes) | `inflow` / `load` / `ncs` | novo; mantido em inglês; nomes das classes de entidade |
 | storage range; useful range | faixa de armazenamento; faixa útil | novo; faixa de armazenamento do reservatório |
 | stored basis | base armazenada | novo; "bases armazenadas não usadas: {count} ..." é o prefixo que os impressores de run e validate reconhecem |
 | stored cut record | registro | novo; o glossário tem "registro de detentores" |
@@ -653,6 +652,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | terminal leaf | folha terminal | novo |
 | the `policy.boundary` pool | o conjunto da `policy.boundary` | novo; o nome `policy.boundary` fica como está |
 | the engine addresses (in u32) | o motor endereça em u32 | novo; "motor" é o mecanismo que indexa cenários |
+| Thermal / Hydro / Line / Pumping / Contract / Bus / NonControllableSource / GenericConstraint (bound-family labels) | `Thermal` / `Hydro` / `Line` / `Pumping` / `Contract` / `Bus` / `NonControllableSource` / `GenericConstraint` | novo; mantido em inglês; rótulos de família de limites, inclusive `Hydro` para grupos de unidades hidrelétricas |
 | tile (stages) | cobrir | novo; "cobrir exatamente … sem lacunas nem sobreposições", como nas páginas publicadas |
 | top level | nível mais externo | novo; fora de qualquer parêntese ou chamada |
 | topological order of the cascade | ordem topológica da cascata | novo |
