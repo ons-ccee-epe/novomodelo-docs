@@ -200,6 +200,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | opening | abertura | |
 | stage | estágio | |
 | hydro | usina hidrelétrica / UHE | UHE em contagens, rótulos curtos e mensagens da biblioteca |
+| thermal | usina termelétrica / UTE | UTE em contagens e rótulos curtos |
 | policy | política | |
 | checkpoint | checkpoint | mantido |
 | warm-start | partida a quente (warm-start) | |
@@ -410,6 +411,8 @@ Termos marcados como novos aguardam aprovação da cliente.
 | contiguous | contíguo(a)(s) | novo |
 | convex hull | envoltória convexa | novo |
 | correction factor; correction factor range | fator de correção; faixa do fator de correção | novo; fator de correção da evaporação e do modelo de produção |
+| correlation entity (locator) | entidade de correlação | novo; impresso como "entidade de correlação (inflow, 3)"; a classe fica em inglês |
+| correlation group | grupo de correlação | novo; impresso como "grupo de correlação sul"; o nome do grupo fica como o usuário escreveu |
 | correlation matrix / square / symmetric | matriz de correlação / quadrada / simétrica | novo |
 | correlation schedule / profile | cronograma de correlação / perfil | novo |
 | cost scale | escala de custo | novo; escala dos custos |
@@ -477,6 +480,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | has type … but … is required | tem tipo … mas … é exigido | novo; o nome do tipo fica como impresso |
 | historical scheme | esquema historical | novo; o nome do esquema de amostragem fica como impresso; "esquema" é o esquema de amostragem, não o esquema JSON |
 | historical window | janela histórica | novo |
+| Hydro / Thermal / Bus / Line / Pumping / Contract / NonControllableSource / GenericConstraint / Stage seguidos de id | UHE / UTE / barramento / linha / usina elevatória / contrato de energia / fonte não despachável / restrição genérica / estágio seguidos de id | novo; nome de tipo do modelo seguido de id é prosa; minúsculas no início do achado, exceto UHE e UTE; artigo e contração no meio da frase ("da UHE 3"); `HydroUnitGroup` vira "UHE {h}, grupo de unidades geradoras {g}" |
 | hydro geometry rows | linhas de geometria do reservatório | novo |
 | hydro-season pair | par UHE-período sazonal | novo |
 | hyperplane source | origem dos hiperplanos | novo; de onde vêm os hiperplanos |
@@ -649,10 +653,10 @@ Termos marcados como novos aguardam aprovação da cliente.
 | sweeps (Jacobi method) | varreduras | novo |
 | tailrace segment | segmentos do canal de fuga | novo |
 | target (side of a reconciliation) | de destino | novo; lado de destino da reconciliação; o glossário só tem "diretório de destino"; "origem" consta |
+| term (of a generic-constraint expression) | termo | novo; impresso como "restrição genérica 7 termo[2]"; o índice conta os termos da expressão |
 | terminal leaf | folha terminal | novo |
 | the `policy.boundary` pool | o conjunto da `policy.boundary` | novo; o nome `policy.boundary` fica como está |
 | the engine addresses (in u32) | o motor endereça em u32 | novo; "motor" é o mecanismo que indexa cenários |
-| Thermal / Hydro / Line / Pumping / Contract / Bus / NonControllableSource / GenericConstraint (bound-family labels) | `Thermal` / `Hydro` / `Line` / `Pumping` / `Contract` / `Bus` / `NonControllableSource` / `GenericConstraint` | novo; mantido em inglês; rótulos de família de limites, inclusive `Hydro` para grupos de unidades hidrelétricas |
 | tile (stages) | cobrir | novo; "cobrir exatamente … sem lacunas nem sobreposições", como nas páginas publicadas |
 | top level | nível mais externo | novo; fora de qualquer parêntese ou chamada |
 | topological order of the cascade | ordem topológica da cascata | novo |
@@ -683,6 +687,6 @@ Termos marcados como novos aguardam aprovação da cliente.
 - (i) Rótulos em minúsculas com dois-pontos, com a mesma pontuação do inglês.
 - (ii) Contagens chegam cruas e o português flexiona número e gênero.
 - (iii) Separador decimal `.` e o mesmo formato científico do inglês; difere de propósito da regra 4.
-- (iv) Nunca traduzidos: comandos, flags, caminhos, chaves JSON, IDs de regra, tipos entre colchetes, rótulos de contadores, nomes de solver, níveis de thread MPI, datas ISO, unidades (`ms`, `s`, `%`), a URL de issues, valores de `termination_reason` e de proveniência, texto embutido de solver e serde.
+- (iv) Nunca traduzidos: comandos, flags, caminhos, chaves JSON, IDs de regra, tipos entre colchetes, rótulos de contadores, nomes de solver, níveis de thread MPI, datas ISO, unidades (`ms`, `s`, `%`), a URL de issues, valores de `termination_reason` e de proveniência, texto embutido de solver e serde. Ficam em inglês só os tokens de máquina literais: chaves e valores de enumeração dos arquivos de entrada, nomes de função das expressões (`bus_load_value`), nomes de coleção e chave JSON nos localizadores (`hydros[hydro_id=3]`) e nomes de arquivo. Nome de tipo do modelo seguido de id é prosa (`UHE 3`, `restrição genérica 1`). Nome de tipo seguido de nome também é prosa (`UHE Furnas (id=3)`); o nome fica como o usuário escreveu. Ficam em inglês, por ora, só os endereços de linha (`HydroBoundsRow[3]`).
 - (v) Acentos completos em UTF-8 pré-composto.
 - (vi) Voz presente e impessoal; imperativo nas dicas.
