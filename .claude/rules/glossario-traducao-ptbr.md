@@ -185,7 +185,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | `ERROR` | ` ERRO` | novo; rótulo de nível dos erros registrados no stderr, alinhado à direita na largura de 5 caracteres dos rótulos |
 | `->` | `->` mantido | seta das dicas |
 | rank | processo | aprovado como `processo`; passa a `processo (rank)` na primeira menção que nomeia um processo: "rank 0" vira "processo (rank) 0", "por processo (rank)", "entre processos (ranks)"; junto de MPI, `processo (rank MPI)`; em contagens e repetições fica `processo`; as linhas por host também (`node-a: processos 0–2  (3 processos)`) |
-| thread pool | pool de threads | novo; termo em inglês mantido; não é o conjunto de cortes |
+| thread pool (global) | pool global de threads | novo; "pool" mantido em inglês; sem o qualificador, "pool de threads" nas páginas; não é o conjunto de cortes |
 | simulation pool (solver pool) | pool da simulação | novo |
 | rayon thread(s) | thread(s) | "rayon" mantido como nome da biblioteca |
 | training | treinamento | |
@@ -199,7 +199,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | cut(s) | corte(s) | |
 | opening | abertura | |
 | stage | estágio | |
-| hydro | usina hidrelétrica / UHE | UHE em contagens e rótulos curtos |
+| hydro | usina hidrelétrica / UHE | UHE em contagens, rótulos curtos e mensagens da biblioteca |
 | policy | política | |
 | checkpoint | checkpoint | mantido |
 | warm-start | partida a quente (warm-start) | |
@@ -363,7 +363,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | ancestor (directory) | ancestral | novo; diretório ancestral |
 | anchor (a lead to a calendar) | ancorar | novo |
 | and N more | e mais N | novo; último item da lista de UHEs |
-| angle tolerance / distance tolerance | tolerância de ângulo / tolerância de distância | novo |
+| angle tolerance / distance tolerance | tolerance_deg do método "angle" / tolerance_pct do método "distance" | novo; nomes de campo e de método ficam como impressos; "tolerância de ângulo" e "tolerância de distância" não são impressos |
 | annual component | componente anual | novo; parte anual do modelo sazonal |
 | anticipated thermal | usina termelétrica com despacho antecipado | novo; ver "anticipated dispatch" do glossário de referência; como qualificador: "com despacho antecipado" ("toda usina termelétrica com despacho antecipado") |
 | appears in both | aparece em ambos | novo; mesmo item em duas fontes |
@@ -401,7 +401,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | commitment window | janela de compromisso | novo; ver "commitment" do glossário de referência |
 | communicator (MPI) | comunicador | novo |
 | compose / composing | compor / ao compor | novo; montar a restrição a partir dos dados |
-| computed FPHA fit | ajuste calculado da FPHA | novo; "ajuste" já consta para fit; "calculado" ainda não |
+| computed FPHA fit | ajuste da FPHA com source: "computed" | novo; "ajuste" já consta para fit; a origem do ajuste fica como impressa |
 | conditional mean | média condicional | novo |
 | conditioning window / pre-study period / ongoing period | janela de condicionamento / período pré-estudo / período em andamento | novo |
 | configuration validation error | erro de validação da configuração | novo; rótulo de erro do diagnóstico de validação da configuração |
@@ -435,7 +435,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | dimension-only (boundary load) | carregamento verificado apenas pelas dimensões | novo; carregamento de condições de contorno sem manifesto de entidades |
 | discretization points | pontos de discretização | novo |
 | division by zero | divisão por zero | novo |
-| dormant slot | slot inativo | novo; "estava inativo na política de origem" |
+| dormant slot | slot … estava inativo | novo; "o slot (…) estava inativo na política de origem" |
 | double-relational range | intervalo com dois operadores relacionais | novo; ver "relational operator / comparison operator" |
 | doubling chain | cadeia de duplicação | novo; cadeia que dobra o tamanho a cada referência |
 | downstream reference level | nível de referência de jusante | novo |
@@ -453,7 +453,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | enumerated / sampled selection | seleção enumerada / amostrada | novo |
 | enumerated forward traversal | travessia forward enumerada | novo; "forward" fica sem tradução, como no glossário |
 | enumerated scenario count | contagem de cenários enumerados | novo; cenários derivados da seleção enumerada |
-| equivalent head (mean) | queda equivalente (média) | novo; queda equivalente média |
+| equivalent head (mean) | queda equivalente média | novo; queda equivalente média |
 | evicted (cut row) | removida | novo; linha de corte removida do conjunto; não "eliminada" |
 | exactly 12 elements (one per calendar month) | exatamente 12 elementos (um por mês do calendário) | novo |
 | exceeds | excede | novo; verbo de limite superior |
@@ -468,14 +468,14 @@ Termos marcados como novos aguardam aprovação da cliente.
 | fitting window | janela de ajuste | novo; janela do ajuste da FPHA |
 | forebay table | tabela de nível de montante | novo; ver "forebay level" (nível de montante) |
 | forward commitment | compromisso antecipado | novo; distinto de "commitment" (compromisso de despacho) |
-| forward-family slot | slot da família forward | novo; segue "janela da família forward" |
+| forward-family slot | slot de origem da família forward | novo; segue "janela da família forward"; impresso como "o slot de origem da família forward da política de fronteira" |
 | forward-pass count | número de simulações forward | novo; "forward" fica sem tradução, como no glossário |
 | FPHA hyperplanes | hiperplanos da FPHA | novo |
 | fused terminal slice | fatia terminal fundida | novo |
 | global all-stage rows | linhas globais para todos os estágios | novo; linhas válidas para todos os estágios |
 | graph manifest; manifest length; entity manifest | manifesto do grafo; tamanho do manifesto; manifesto de entidades | novo; o glossário só lista "manifesto" |
 | has type … but … is required | tem tipo … mas … é exigido | novo; o nome do tipo fica como impresso |
-| historical scheme | esquema histórico | novo; "esquema" é o esquema de amostragem, não o esquema JSON |
+| historical scheme | esquema historical | novo; o nome do esquema de amostragem fica como impresso; "esquema" é o esquema de amostragem, não o esquema JSON |
 | historical window | janela histórica | novo |
 | hydro geometry rows | linhas de geometria do reservatório | novo |
 | hydro-season pair | par UHE-período sazonal | novo |
@@ -522,14 +522,14 @@ Termos marcados como novos aguardam aprovação da cliente.
 | named expression | expressão nomeada | novo; expressão de restrição referenciada por nome |
 | names (refers to) | indica | novo; verbo; substitui "nomeia"; não é o substantivo "nome" |
 | namespace | espaço de nomes | novo; escopo dos nomes de expressões |
-| nests deeper than | aninha mais de | novo; limite de profundidade de aninhamento |
+| nests deeper than | mais de … níveis de aninhamento | novo; limite de profundidade de aninhamento |
 | noise group | grupo de ruído | novo |
 | non-negative | não negativo | novo |
 | non-null column | coluna que não aceita nulos | novo |
 | non-positive | não positivo(a) | novo; segue "não positivo" do catálogo |
 | non-stationary process | processo não estacionário | novo; processo estocástico sem estacionariedade |
 | normal residual | resíduo normal | novo |
-| not linear | não linear | novo; expressão que não é linear nas variáveis |
+| not linear | não é linear | novo; expressão que não é linear nas variáveis |
 | null value / must not be null | valor nulo / não pode ser nulo | novo |
 | numeric literal / number literal | literal numérico | novo; número escrito direto na expressão |
 | numerical floor | piso numérico | novo |
@@ -544,7 +544,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | overlapping windows | janelas sobrepostas | novo |
 | override (floor, warning) | sobrescrita | novo; por contexto: valor sobrescrito sem efeito, em avisos de piso de usina; ver "override" a seguir |
 | override (row of a bound file) | substituição | novo; por contexto: valor de substituição de uma linha de `hydro_bounds` ou de curva de déficit; ver "override" acima |
-| override key / path segment | chave de sobrescrita / segmento do caminho | novo; ver "override (floor, warning)" |
+| override key / path segment | chave de sobrescrita / segmento de caminho | novo; ver "override (floor, warning)" |
 | padded (calendar) | estendido | novo; a mesma mensagem já diz "estendido com cópias do último estágio" |
 | pair form | forma de par | novo; forma (source_bus=, target_bus=) que indica uma linha |
 | PAR order | ordem do modelo PAR | novo; o glossário tem "ordem do modelo AR" |
@@ -577,7 +577,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | realizations axis | eixo de realizações | novo |
 | recombination join; single predecessor per node | junção de recombinação; um único predecessor por nó | novo; forma de grafo recusada pela seleção enumerada |
 | reference cycle | ciclo de referências | novo; expressões nomeadas que se referenciam em círculo |
-| references a different past than the current study | referencia um passado diferente do estudo atual | novo; verbo "referencia" |
+| references a different past than the current study | referencia um passado diferente daquele do estudo atual | novo; verbo "referencia" |
 | refusing to write a checkpoint | gravação do checkpoint recusada | novo; `manifest.bin`, `metadata.json`, `cuts/`, `basis/` e `states/` ficam como estão |
 | relational operator / comparison operator | operador relacional / operador de comparação | novo; comparadores de uma expressão de restrição |
 | Remediation: | Correção: | novo; rótulo da lista numerada de correções |
@@ -613,7 +613,7 @@ Termos marcados como novos aguardam aprovação da cliente.
 | self-describing cuts | cortes autodescritivos | novo; cortes que carregam a própria descrição |
 | serialization error for entity | erro de serialização da entidade | novo |
 | short-circuit | curto-circuito | novo |
-| sibling nodes; reserved root source; P(root→n) | nós irmãos; fonte de raiz reservada; P(raiz→n) | novo; "raiz" é traduzida dentro do símbolo |
+| sibling nodes; reserved root source; P(root→n) | nós irmãos; fonte de raiz reservada; P(root→n) | novo; o símbolo fica como impresso, sem traduzir "root" |
 | sibling requirement | requisito complementar | novo; requisito que acompanha o anterior: um conjunto de aberturas com um único elemento em todos os nós |
 | single-node terminal pool | conjunto final de um único nó | novo; o glossário tem "conjunto final" |
 | singleton opening set | conjunto de aberturas com um único elemento | novo; conjunto de aberturas com um só elemento |
@@ -661,9 +661,9 @@ Termos marcados como novos aguardam aprovação da cliente.
 | triple (of a per-stage, per-block parameter) | tripla | novo; valores de um parâmetro por estágio e por patamar |
 | turbine capacity | capacidade de turbinamento | novo |
 | two or more processes (world >= 2) | dois ou mais processos (ranks) | novo; marca "(ranks)" na abertura da mensagem; o token `world >= 2` é descartado |
-| uncapped (final segment) | sem limite (segmento final) | novo; segmento final sem limite superior |
+| uncapped (final segment) | segmento final sem limite | novo; segmento final sem limite superior |
 | undecodable (date stamp) | não decodificável | novo; carimbo de data que não pôde ser lido |
-| unexpected character / unexpected token | caractere inesperado / token inesperado | novo; erro de análise sintática da expressão |
+| unexpected character / unexpected token | caractere inesperado / … inesperado | novo; erro de análise sintática da expressão; o item é descrito como número, nome, parâmetro ou símbolo, e a palavra "token" não é impressa |
 | unexpected end of file (JSON error category) | fim inesperado do arquivo | novo; impresso como "fim inesperado do arquivo na linha 2, coluna 38" |
 | unit group | grupo de unidades geradoras | novo; mesmo termo de "hydro unit group" do glossário de referência |
 | unknown | desconhecido | novo; impresso para um esquema desconhecido |
