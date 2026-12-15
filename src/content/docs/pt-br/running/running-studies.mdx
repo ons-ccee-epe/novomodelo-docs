@@ -45,7 +45,7 @@ novomodelo validate /path/to/my_study
 
 Uma validação bem-sucedida imprime as contagens de entidades e sai com código 0:
 
-{/* capture: novomodelo validate my_study | novomodelo   v0.23.2 | binary: novomodelo-cli --features pt-br sha256 3f9768e0 | case: novomodelo init --template 1dtoy my_study, no diff; run from an empty working directory with a relative case path; exit 0, stderr empty */}
+{/* capture: novomodelo validate my_study | novomodelo build 04202f6b | binary: novomodelo-cli --features pt-br sha256 9216bada | case: novomodelo init --template 1dtoy my_study, no diff; run from an empty working directory with a relative case path; exit 0, stderr empty */}
 
 ```text
 Caso válido: 1 barramento, 1 UHE, 2 UTE, 0 linhas
@@ -59,11 +59,11 @@ mostra apenas o campo ausente, porque a leitura de `system/hydros.json` para
 ali, antes que qualquer valor seja verificado. O valor negativo é reportado depois que o
 campo é restaurado:
 
-{/* capture: novomodelo validate my_study 2>&1 | novomodelo   v0.23.2 | binary: novomodelo-cli --features pt-br sha256 3f9768e0 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; system/hydros.json edited with jq: .hydros[0] |= del(.reservoir), then .hydros[0].generation.max_turbined_m3s = -5.0); run from an empty working directory with a relative case path; exit 1, stderr empty */}
+{/* capture: novomodelo validate my_study 2>&1 | novomodelo build 04202f6b | binary: novomodelo-cli --features pt-br sha256 9216bada | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; system/hydros.json edited with jq: .hydros[0] |= del(.reservoir), then .hydros[0].generation.max_turbined_m3s = -5.0); run from an empty working directory with a relative case path; exit 1, stderr empty */}
 
 ```text
 Validação: 1 erro, 0 avisos em my_study
-erro: [SchemaViolation] system/hydros.json: campo reservoir: missing field `reservoir` at line 31 column 5
+erro: [SchemaViolation] system/hydros.json: campo reservoir: dado inválido na linha 31, coluna 5: missing field `reservoir`
 ```
 
 Corrija os erros reportados antes de prosseguir. Veja
@@ -160,7 +160,7 @@ Um trecho da saída de `novomodelo run my_study` sobre o caso gerado, com stdout
 e stderr enviadas ao mesmo arquivo. Ele omite o
 cabeçalho, a linha `Host` e as linhas de progresso entre a primeira e a última de cada fase:
 
-{/* capture: novomodelo run my_study 2>&1 | novomodelo   v0.23.2 | binary: novomodelo-cli --features pt-br sha256 3f9768e0 | case: novomodelo init --template 1dtoy my_study, no diff; run from an empty working directory with a relative case path and stderr redirected to a file; excerpt: the banner, the Host line and the progress lines between the first and the last of each phase are not quoted */}
+{/* capture: novomodelo run my_study 2>&1 | novomodelo build 04202f6b | binary: novomodelo-cli --features pt-br sha256 9216bada | case: novomodelo init --template 1dtoy my_study, no diff; run from an empty working directory with a relative case path and stderr redirected to a file; excerpt: the banner, the Host line and the progress lines between the first and the last of each phase are not quoted */}
 
 ```text
 Execução
@@ -191,23 +191,23 @@ Treinamento concluído em 0.4s (128 iterações, iteration_limit)
   Limite superior:     5.79592e5 +/- 0.00000e0 $/estágio
   Gap:                 -97.18865% (iniciou em 72.91002%)
   Linhas da política:  384 ativas / 384 geradas
-  Resoluções de PL:    5632 (5632 de primeira, 0 repetidas, 0 falhas)
+  Resoluções de PL:    5632 (5632 na primeira tentativa, 0 repetidas, 0 falhas)
   Média/iteração:      3ms
   Divisão do tempo:    Forward  1ms (<1%)   resolução 1ms · espera 0ms (0% da fase)
-                       Backward 188ms (44%)   resolução 188ms · espera 0ms (0% da fase)
-                       Serial   242ms (56%)   limite 51ms · seleção 0ms · outros 191ms
+                       Backward 186ms (43%)   resolução 186ms · espera 0ms (0% da fase)
+                       Serial   242ms (56%)   limite 44ms · seleção 0ms · outros 198ms
 Gravando os arquivos de saída do treinamento...
 Saída gravada em my_study/output/ (0.0s)
 Simulação   iniciando... (100 cenários em 1 processo × 1 thread)
-Simulação   1/100 cenários  PL média: 0.7ms  [00:00:00 < 00:00:00]
-Simulação   100/100 cenários  PL média: 0.7ms  [00:00:00]
-Simulação concluída em 0.2s (100 cenários)
-  Concluídos: 100  Falhos: 0
+Simulação   1/100 cenários  PL (média): 0.7ms  [00:00:00 < 00:00:00]
+Simulação   100/100 cenários  PL (média): 0.6ms  [00:00:00]
+Simulação concluída em 0.3s (100 cenários)
+  Concluídos: 100  Com falha: 0
   Custo esperado:      1.28652e7 +/- 5.74102e6 (desvio padrão: 2.92909e7)
-  Resoluções de PL:    400 (400 de primeira, 0 repetidas, 0 falhas)
+  Resoluções de PL:    400 (400 na primeira tentativa, 0 repetidas, 0 falhas)
   Média/cenário:       0.003s
-  Divisão do tempo:    Solver 272ms (93%)
-                       Outros 20ms (7%)
+  Divisão do tempo:    Solver 243ms (77%)
+                       Outros 73ms (23%)
 Gravando os arquivos de saída da simulação...
 Saída gravada em my_study/output/ (0.0s)
 ```
@@ -326,17 +326,17 @@ O trecho abaixo compara uma thread com quatro no caso gerado, com
 definido como `1000`. Cada bloco começa com o comando que o produziu, e o trecho mantém
 apenas a linha `Threads` e a linha de conclusão de cada fase. Os tempos são de uma única máquina:
 
-{/* capture: novomodelo run my_study --threads 1 2>&1; novomodelo run my_study --threads 4 2>&1 | novomodelo   v0.23.2 | binary: novomodelo-cli --features pt-br sha256 3f9768e0 | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; config.json edited with jq: training.selection.forward_passes 8 and simulation.selection.num_scenarios 1000); run from an empty working directory with a relative case path, the output directory emptied between the runs, both runs exit 0; excerpt: per run, the Threads line and the two phase completion lines are quoted, the rest of the run including the Host line is not */}
+{/* capture: novomodelo run my_study --threads 1 2>&1; novomodelo run my_study --threads 4 2>&1 | novomodelo build 04202f6b | binary: novomodelo-cli --features pt-br sha256 9216bada | case: temporary 1dtoy derivative (novomodelo init --template 1dtoy; config.json edited with jq: training.selection.forward_passes 8 and simulation.selection.num_scenarios 1000); run from an empty working directory with a relative case path, the output directory emptied between the runs, both runs exit 0; excerpt: per run, the Threads line and the two phase completion lines are quoted, the rest of the run including the Host line is not */}
 
 ```text
 $ novomodelo run my_study --threads 1
   Threads:      1 thread rayon
 Treinamento concluído em 7.0s (128 iterações, iteration_limit)
-Simulação concluída em 11.3s (1000 cenários)
+Simulação concluída em 11.2s (1000 cenários)
 
 $ novomodelo run my_study --threads 4
   Threads:      4 threads rayon
-Treinamento concluído em 2.4s (128 iterações, iteration_limit)
+Treinamento concluído em 2.3s (128 iterações, iteration_limit)
 Simulação concluída em 2.8s (1000 cenários)
 ```
 
