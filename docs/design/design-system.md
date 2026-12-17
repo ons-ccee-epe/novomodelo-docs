@@ -71,7 +71,7 @@ token or drops it.
 | `rgba(20, 26, 28, .18/.32)` | `.btn--ghost-light` background | `--color-ghost-bg` |
 | `rgba(255, 255, 255, .06)` | Nav hover on graphite | `--color-hover-on-dark` |
 | `rgba(134, 183, 179, .08–.8)` | Accent tints: repo-card hover, focus halo, shadow-run bars | `--color-primary-a*` alphas |
-| `#B5453E`, `#568BC2`, `#8A9598` | Tests progress status fills (`--st-rp`, `--st-an`, `--st-ca`, declared on `#andamento-testes`, with `--st-re` = `#B88A2E`) | section-local, keep |
+| `#9CCB5A`, `#B5453E`, `#568BC2`, `#8A9598` | Tests progress status fills (`--st-re`, `--st-rp`, `--st-an`, `--st-ca`, declared on `#andamento-testes`) | section-local, keep |
 | `rgba(0, 0, 0, .25)` | Hatch of the cancelled status | section-local, keep |
 | `rgba(20, 30, 32, …)`, `rgba(0, 0, 0, .08/.2/.35/.5)` | Shadows | see §5.2 |
 
@@ -114,7 +114,7 @@ higher ratio, and every label passes 4.5:1.
 | Status | Fill | Ink | Ratio |
 | --- | --- | --- | --- |
 | Aprovado | `--color-accent` `#2F6C67` | white | 6.07 |
-| Aprovado com ressalvas | `#B88A2E` | `--color-on-primary` | 5.35 |
+| Aprovado com ressalvas | `#9CCB5A` | `--color-on-primary` | 8.85 |
 | Reprovado | `#B5453E` | white | 5.40 |
 | Em andamento | `#568BC2` | `--color-on-primary` | 4.68 |
 | Não iniciado | `--color-border-strong` `#C3CCCC` | `--color-on-primary` | 10.23 |

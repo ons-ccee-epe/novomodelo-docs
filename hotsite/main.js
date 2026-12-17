@@ -517,7 +517,7 @@
         { l: 'Total de testes', v: T, s: state.items.length - T ? 'sem contar ' + (state.items.length - T) + ' teste-mãe' : '', f: null },
         { l: 'Concluídos', v: pct(done, T) + '%', s: done + ' de ' + T + ' aprovados ou com ressalvas', f: ['Aprovado', 'Aprovado com ressalvas'] },
         { l: 'Aprovados', v: c['Aprovado'], s: pct(c['Aprovado'], T) + '% do total', f: ['Aprovado'], col: 'var(--st-ap)' },
-        { l: 'Aprovados com ressalvas', v: c['Aprovado com ressalvas'], s: pct(c['Aprovado com ressalvas'], T) + '% do total', f: ['Aprovado com ressalvas'], col: 'var(--st-re)' },
+        { l: 'Aprovados com ressalvas', v: c['Aprovado com ressalvas'], s: pct(c['Aprovado com ressalvas'], T) + '% do total', f: ['Aprovado com ressalvas'], col: 'var(--st-re)', n: 'As ressalvas não impedem o uso da ferramenta oficialmente' },
         { l: 'Reprovados', v: c['Reprovado'], s: pct(c['Reprovado'], T) + '% do total', f: ['Reprovado'], col: 'var(--st-rp)' },
         { l: 'Em andamento', v: c['Em andamento'], s: pct(c['Em andamento'], T) + '% do total', f: ['Em andamento'], col: 'var(--st-an)' },
         { l: 'Não iniciados', v: c['Não iniciado'], s: pct(c['Não iniciado'], T) + '% do total', f: ['Não iniciado'], col: 'var(--st-ni)' }
@@ -530,6 +530,7 @@
         if (d.col) { var dt = el('span', 'tests-dot'); dt.style.background = d.col; l.appendChild(dt); }
         l.appendChild(document.createTextNode(d.l));
         b.appendChild(l); b.appendChild(el('span', 'tests-kpi-v', String(d.v))); b.appendChild(el('span', 'tests-kpi-s', d.s));
+        if (d.n) b.appendChild(el('span', 'tests-kpi-n', d.n));
         var active = d.f ? (on.length === d.f.length && d.f.every(function (k) { return state.st[k]; })) : (!on.length && !state.tipo && !state.q);
         b.setAttribute('aria-pressed', String(active));
         b.addEventListener('click', function () {
